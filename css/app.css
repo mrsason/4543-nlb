@@ -197,3 +197,17 @@ main{padding:12px 12px calc(var(--tab) + 24px + env(safe-area-inset-bottom))}
 .sec-h{font-weight:800;font-size:16px;margin:18px 4px 8px;display:flex;justify-content:space-between;align-items:center}
 .tchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.tchips span{font-size:11.5px;font-weight:700;border-radius:8px;padding:2px 7px;background:#e7f1fd;color:var(--navy)}
 .ib2{flex:none;text-decoration:none;font-size:20px;width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:#f1f5f8}
+/* ảnh báo cáo LKNV / Realtime */
+.rimgs{display:grid;gap:14px}.rimg{display:grid;gap:8px}.rimg-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.rimg-h small{color:var(--mut);font-size:12px}
+.rimg img{width:100%;border-radius:10px;border:1px solid var(--line);background:#f3f5f7;cursor:zoom-in}
+@media(min-width:720px){.rimgs{grid-template-columns:1fr 1fr}}
+/* cỡ chạm trên điện thoại: nút ≥ 40–48px, ô nhập 16px (iPhone không tự phóng to) */
+input,textarea,select{font-size:16px}
+.btn{min-height:48px;font-size:15.5px}.btn.sm{min-height:40px}
+.link-btn{min-height:44px;display:inline-flex;align-items:center;padding:8px 4px}
+.seg button{min-height:42px}.seg.sm button{min-height:40px;font-size:13.5px}
+.chip-b{min-height:40px}
+.nm{min-height:36px;display:inline-flex;align-items:center}.legend .nm{min-height:0}
+label.pick{min-height:56px}
+.rimg img{max-height:320px;object-fit:cover;object-position:top}
+.th b{width:30px;height:30px;font-size:14px;display:grid;place-items:center;top:-8px;right:-8px}
