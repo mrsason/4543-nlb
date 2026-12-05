@@ -1,0 +1,207 @@
+/* Lớp dữ liệu: Supabase thật, hoặc bản xem thử (?demo) chạy trong máy với số liệu mẫu */
+import { SUPABASE_URL, SUPABASE_ANON, QL_LOGIN } from './config.js';
+import { fold, vnDate, addDays, compress } from './ui.js';
+
+const DEMO = new URLSearchParams(location.search).has('demo') || SUPABASE_URL.startsWith('__');
+export const isDemo = DEMO;
+
+const emailOf = id => id === QL_LOGIN.id ? 'ql23989@dmx4543.app' : 'nv' + fold(id) + '@dmx4543.app';
+const pwOf = (id, input) => id === QL_LOGIN.id ? input : 'dmx4543#' + fold(input);
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+
+/* =====================================================================
+   Supabase thật
+   ===================================================================== */
+async function real() {
+  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON, { auth: { persistSession: true, storageKey: 'dmx4543-auth' } });
+  const chk = ({ data, error }) => { if (error) throw error; return data; };
+  let ME = null;
+  const api = {
+    sb,
+    async session() {
+      const { data } = await sb.auth.getSession(); if (!data.session) return null;
+      const em = data.session.user.email;
+      ME = chk(await sb.from('staff').select('*').eq('email', em).maybeSingle());
+      return ME;
+    },
+    async login(id, input) {
+      const { error } = await sb.auth.signInWithPassword({ email: emailOf(id), password: pwOf(id, input) });
+      if (error) throw new Error(/Invalid login/i.test(error.message) ? 'Sai mật khẩu' : error.message);
+      const me = await api.session(); if (!me) { await sb.auth.signOut(); throw new Error('Tài khoản chưa được kích hoạt'); }
+      return me;
+    },
+    async logout() { await sb.auth.signOut(); ME = null; },
+    async loginList() { return chk(await sb.rpc('login_list')) || []; },
+    async staff() { return chk(await sb.from('staff').select('*').eq('active', true).order('sort')); },
+    async settings() { const r = chk(await sb.from('settings').select('key,val')); return Object.fromEntries(r.map(x => [x.key, x.val])); },
+    async kv() {
+      const t = vnDate(), m2 = addDays(t, -62);
+      const [a, b, c, d] = await Promise.all([
+        sb.from('kv').select('key,val').not('key', 'like', 'lk|%').not('key', 'like', 'rt|%').not('key', 'like', 'bccn|%').not('key', 'like', 'img|%').not('key', 'like', 'arch|%'),
+        sb.from('kv').select('key,val').gte('key', 'lk|' + m2).lt('key', 'lk|~'),
+        sb.from('kv').select('key,val').gte('key', 'bccn|' + m2).lt('key', 'bccn|~'),
+        sb.from('kv').select('key,val').gte('key', 'rt|' + addDays(t, -2)).lt('key', 'rt|~'),
+      ]);
+      const o = {}; for (const r of [a, b, c, d]) for (const x of chk(r)) o[x.key] = x.val; return o;
+    },
+    async generate(day) { try { await sb.rpc('rt_generate', { p_day: day }); } catch (e) { /* không chặn */ } },
+    async jobs(from, to = from) { return chk(await sb.from('jobs').select('*').gte('day', from).lte('day', to).order('due_at')); },
+    async seen(ids) { if (ids.length) await sb.rpc('job_seen', { p_ids: ids }); },
+    async submit(job, files, note, onStep) {
+      const photos = []; let tk = null;
+      if (files.length) try { tk = chk(await sb.rpc('upload_ticket', { p_id: job.id })); } catch (e) { tk = null; }
+      const one = async (f, i) => {
+        const blob = f.type === 'image/jpeg' && f.size < 350e3 ? f : await compress(f);
+        if (tk && tk.url) { // lưu thẳng vào Google Drive của quản lý (đúng thư mục)
+          const b = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+          const res = await (await fetch(tk.url, { method: 'POST', body: JSON.stringify({ m: tk.m, h: tk.h, i, b }) })).json();
+          if (!res.ok) throw new Error('Lưu Drive lỗi: ' + res.error);
+          return { u: res.u, f: res.id, t: new Date().toISOString() };
+        }
+        const path = `${job.staff_id}/${job.day}/${uid()}.jpg`;
+        chk(await sb.storage.from('proof').upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
+        return { u: sb.storage.from('proof').getPublicUrl(path).data.publicUrl, t: new Date().toISOString() };
+      };
+      let done = 0; const list = [...files]; const res = new Array(list.length);
+      await Promise.all([0, 1, 2].map(async w => { for (let i = w; i < list.length; i += 3) { res[i] = await one(list[i], i); onStep && onStep(++done, list.length); } }));
+      photos.push(...res);
+      return chk(await sb.rpc('job_submit', { p_id: job.id, p_photos: photos, p_note: note || null }));
+    },
+    async dayOff(on, day) { chk(await sb.rpc('day_off', { p_day: day || null, p_on: on })); },
+    async isOff(day) { return !!chk(await sb.from('day_offs').select('day').eq('staff_id', ME.id).eq('day', day)).length; },
+    async assign(p) { const r = chk(await sb.rpc('job_assign', { p })); api.notify(r.batch).catch(() => {}); return r; },
+    async notify(batch) { return sb.functions.invoke('push', { body: { mode: 'notify', batch } }); },
+    async updateJob(id, patch, grp) { chk(grp ? await sb.from('jobs').update(patch).eq('grp', grp) : await sb.from('jobs').update(patch).eq('id', id)); },
+    async setSetting(key, val) { chk(await sb.from('settings').upsert({ key, val, updated_at: new Date().toISOString() })); },
+    async setPrivate(key, val) { chk(await sb.rpc('set_private', { p_key: key, p_val: val })); },
+    async privateStatus() { return chk(await sb.rpc('private_status')) || {}; },
+    async jobsBy(f) { let q = sb.from('jobs').select('*').gte('day', f.from); if (f.cat) q = q.eq('cat', f.cat); return chk(await q.order('day', { ascending: false }).limit(500)); },
+    async deleteJob(id) { chk(await sb.from('jobs').delete().eq('id', id)); },
+    async templates() { return chk(await sb.from('job_templates').select('*').order('sort')); },
+    async saveTemplate(t) { const { id, ...rest } = t; chk(id ? await sb.from('job_templates').update(rest).eq('id', id) : await sb.from('job_templates').insert(rest)); },
+    async deleteTemplate(id) { chk(await sb.from('job_templates').delete().eq('id', id)); },
+    async routes() { return chk(await sb.from('routes').select('*').eq('active', true).order('km')); },
+    async rounds() { return chk(await sb.from('commit_rounds').select('*').gte('to_d', addDays(vnDate(), -45)).order('from_d', { ascending: false })); },
+    async commitments(ids) { return ids.length ? chk(await sb.from('commitments').select('*').in('round_id', ids)) : []; },
+    async commitSave(round, target, plan) { chk(await sb.rpc('commit_save', { p_round: round, p_target: target, p_plan: plan })); },
+    async roundSave(r) { const { id, ...rest } = r; return chk(id ? await sb.from('commit_rounds').update(rest).eq('id', id).select().single() : await sb.from('commit_rounds').insert({ ...rest, created_by: ME.id }).select().single()); },
+    async roundDelete(id) { chk(await sb.from('commit_rounds').delete().eq('id', id)); },
+    async pushKey() { const s = await api.settings(); return s.VAPID_PUBLIC || null; },
+    async pushSave(sub) { const j = sub.toJSON(); chk(await sb.rpc('push_subscribe', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_ua: navigator.userAgent.slice(0, 120) })); },
+    async pushTest() { return sb.functions.invoke('push', { body: { mode: 'test' } }); },
+    async notifs() { return chk(await sb.from('push_log').select('*').eq('staff_id', ME.id).gte('created_at', new Date(Date.now() - 30 * 864e5).toISOString()).order('created_at', { ascending: false }).limit(100)); },
+    async notifRead(id) { await sb.rpc('notif_read', { p_id: id || null }); },
+    async pushStatus() { return chk(await sb.rpc('push_status')); },
+    async syncSecret() { return chk(await sb.rpc('get_sync_secret')); },
+    async staffSave(s) { chk(await sb.rpc('staff_save', { p_id: s.id, p_ten: s.ten, p_ngan: s.ngan, p_role: s.role, p_active: s.active !== false })); },
+    async resetPw(id) { chk(await sb.rpc('staff_reset_pw', { p_id: id })); },
+    url: SUPABASE_URL,
+  };
+  return api;
+}
+
+/* =====================================================================
+   Bản xem thử: dữ liệu trong máy (không lưu), số liệu mẫu từ kho số
+   ===================================================================== */
+async function demo() {
+  let KV = {};
+  try { KV = (await import('./demo-data.js')).default; } catch (e) { KV = {}; }
+  const today = vnDate();
+  const S = [
+    ['nv1', 'Nhân viên A', 'An', 'nv'], ['nv2', 'Nhân viên B', 'Bình', 'nv'], ['nv3', 'Nhân viên C', 'Chi', 'nv'],
+    ['nv4', 'Nhân viên D', 'Dũng', 'nv'], ['pg-a', 'PG E', 'Em', 'pg'], ['ql', 'Quản lý', 'QL', 'ql'],
+  ].map(([id, ten, ngan, role], i) => ({ id, ten, ngan, role, active: true, sort: i }));
+  const T = [
+    { id: 1, title: 'Share bài ca sáng', icon: '📣', cat: 'share', who: 'all', dows: [1, 2, 3, 4, 5, 6, 7], open_hm: '09:00', due_hm: '11:00', proof: 'photo', min_photos: 1, max_photos: 5, note: 'Share 5 bài mới nhất + bài ghim, mỗi bài 10 lần. Up ảnh chụp màn hình đã share.', link: 'https://www.facebook.com/profile.php?id=61583970256246', sort: 1, active: true },
+    { id: 2, title: 'Share bài ca chiều', icon: '📣', cat: 'share', who: 'all', dows: [1, 2, 3, 4, 5, 6, 7], open_hm: '13:30', due_hm: '19:00', proof: 'photo', min_photos: 1, max_photos: 5, note: 'Share các bài mới + bài ghim, mỗi bài 10 lần.', link: 'https://www.facebook.com/profile.php?id=61583970256246', sort: 2, active: true },
+    { id: 3, title: 'Vệ sinh siêu thị', icon: '🧹', cat: 'vesinh', who: 'all', dows: [1, 2, 3, 4, 5, 6, 7], open_hm: '07:30', due_hm: '21:30', proof: 'photo', min_photos: 1, max_photos: 5, note: 'Vệ sinh khu vực phụ trách, up ảnh sau khi làm xong.', link: null, sort: 3, active: true },
+  ];
+  const CA = [['Chuyển kho Online / Giao hàng qua đối tác', '⛔', 'Đầu ca sáng', '07:30', '08:00', [1, 2]], ['Thay đổi giá · Sắp tủ Phone & khoá tủ', '⛔', 'Đầu ca sáng', '07:30', '08:30', [1, 2]],
+    ['Dọn dẹp quầy bàn ghế, sàn sau HTKT – Thu ngân', '📌', 'Đầu ca sáng', '07:30', '09:00', [1, 2]], ['Off đèn kho · bật Line tivi Vách + 2 line gần gương', '📌', 'Đầu ca sáng', '07:30', '09:00', [1, 2]],
+    ['Chuyển kho Online (ca chiều)', '⛔', 'Đầu ca chiều', '14:00', '15:30', [4]], ['Giao hàng qua đối tác (ca chiều)', '🚚', 'Đầu ca chiều', '14:00', '15:30', [4]],
+    ['Sắp tủ Phone & khoá tủ (ca chiều)', '⛔', 'Đầu ca chiều', '14:00', '15:30', [4]], ['Dọn dẹp quầy bàn ghế, sàn sau HTKT – Thu ngân (ca chiều)', '📌', 'Đầu ca chiều', '14:00', '15:30', [4]],
+    ['Cuối ngày · Chuyển kho online', '🌙', 'Cuối ngày', '20:30', '21:50', [5, 6]], ['Cuối ngày · Nhập PO', '🌙', 'Cuối ngày', '20:30', '21:50', [5, 6]], ['Cuối ngày · Up hình máy cũ', '🌙', 'Cuối ngày', '20:30', '21:50', [5, 6]],
+    ['Cuối ngày · Tạo Job chuyển kho + thống kê Job tồn', '🌙', 'Cuối ngày', '20:30', '21:50', [5, 6]], ['Cuối ngày · Dọn dẹp quầy bàn ghế', '🌙', 'Cuối ngày', '20:30', '21:50', [5, 6]]];
+  CA.forEach(([title, icon, nhom, open_hm, due_hm, slots], i) => T.push({ id: 10 + i, title, icon, cat: 'ca', who: 'nv', scope: 'shift', slots, nhom, dows: [1, 2, 3, 4, 5, 6, 7], open_hm, due_hm, proof: 'photo', min_photos: 1, max_photos: 5, note: 'Up ảnh để hoàn tất. Chỉ cần 1 người trong ca nộp.', ai_check: true, sort: 10 + i, active: true }));
+  T.slice(0, 3).forEach(t => { t.nhom = 'Hằng ngày'; t.scope = 'each'; });
+  const ts = (d, hm) => new Date(d + 'T' + hm + ':00+07:00').toISOString();
+  const ph = (t, c) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="300" height="400" fill="${c}"/><text x="150" y="200" font-family="Arial" font-size="22" fill="#fff" text-anchor="middle">${t}</text></svg>`);
+  let J = [], seq = 1;
+  const nowHM = new Date();
+  for (const d of [addDays(today, -1), today]) for (const t of T.filter(x => x.scope !== 'shift')) for (const s of S.filter(x => x.role !== 'ql')) {
+    const due = ts(d, t.due_hm), past = new Date(due) < nowHM, k = (s.sort * 7 + t.id * 3) % 10;
+    const done = past ? k < 8 : (new Date(ts(d, t.open_hm)) < nowHM && k < 4);
+    J.push({ id: seq++, title: t.title, icon: t.icon, cat: t.cat, staff_id: s.id, day: d, open_at: ts(d, t.open_hm), due_at: due, proof: 'photo', min_photos: 1, max_photos: 5, note: t.note, link: t.link, template_id: t.id,
+      status: s.id === 'pg-lan' && d === today ? 'off' : done ? 'done' : 'todo', off_reason: s.id === 'pg-lan' && d === today ? 'Lịch OFF' : null,
+      done_at: done ? new Date(new Date(ts(d, t.open_hm)).getTime() + (k * 17 + 10) * 60000).toISOString() : null, late: done && k === 7,
+      nhom: 'Hằng ngày', photos: done ? [{ u: ph(t.icon === '🧹' ? 'Ảnh vệ sinh' : 'Ảnh share', t.icon === '🧹' ? '#7b1e3a' : '#1f4e9c') }] : [] });
+  }
+  const SANG = ['nv1', 'nv2'], CHIEU = ['nv3', 'nv4'];
+  for (const d of [addDays(today, -1), today]) for (const t of T.filter(x => x.scope === 'shift')) {
+    const mem = t.slots[0] <= 2 ? SANG : CHIEU, grp = 'tpl:' + t.id + ':' + d, due = ts(d, t.due_hm), past = new Date(due) < nowHM;
+    const k = (t.id * 5 + (d === today ? 1 : 3)) % 7, done = past ? k !== 3 : (new Date(ts(d, t.open_hm)) < nowHM && k < 3), by = mem[k % mem.length];
+    for (const sid of mem) J.push({ id: seq++, title: t.title, icon: t.icon, cat: 'ca', nhom: t.nhom, grp, staff_id: sid, day: d, open_at: ts(d, t.open_hm), due_at: due, proof: 'photo', min_photos: 1, max_photos: 5, note: t.note, template_id: t.id,
+      status: done ? 'done' : 'todo', done_by: done ? by : null, done_at: done ? new Date(new Date(due).getTime() - (k + 2) * 6e5).toISOString() : null, late: false, ai_check: true,
+      ai_status: done ? (k === 1 ? 'bad' : 'ok') : null, ai_note: done && k === 1 ? 'Ảnh không thấy tủ điện thoại' : null,
+      photos: done ? [{ u: ph('Ảnh ' + t.icon, '#0f7c8c') }] : [] });
+  }
+  J.push({ id: seq++, title: 'Phát tờ rơi: Trần Tân', icon: '📄', cat: 'toroi', staff_id: 'nv3', day: today, open_at: ts(today, '00:00'), due_at: ts(today, '18:00'), proof: 'photo', min_photos: 1, max_photos: 10, note: '40 tờ · Hải Vân · 2,5 km', link: 'https://maps.app.goo.gl/2FcGFPUBhzyrgNp87', status: 'todo', photos: [], batch: 'b1' });
+  J.push({ id: seq++, title: 'Kiểm kê kho phụ kiện', icon: '📦', cat: 'khac', staff_id: 'nv3', day: today, open_at: ts(today, '00:00'), due_at: ts(today, '16:00'), proof: 'tick', min_photos: 0, max_photos: 0, note: 'Đếm lại kệ ốp lưng, cáp sạc. Ghi số lệch vào ghi chú.', status: 'todo', photos: [], batch: 'b2' });
+  const routes = [
+    ['Liên Chiểu', 'Kiệt khu Bàu Mạc - Phan Văn Định, gần Kiệt 14 Bùi Chát', 60, 1.6, null], ['Hải Vân', 'Kiệt khu TDP Xuân Thiều 1, gần Kiệt 14 Bùi Chát / Nguyễn Lương Bằng', 55, 1.6, null],
+    ['Liên Chiểu', 'Phan Văn Định', 50, 1.7, null], ['Liên Chiểu', 'K72 Phan Văn Định', 50, 1.7, null], ['Hải Vân', 'Hàm Trung 4, 5, 6', 50, 2.4, null],
+    ['Hải Vân', 'Trần Tân', 50, 2.5, null], ['Liên Chiểu', 'Bàu Vàng 1, 2, 3 - Phạm Văn Ngôn', 55, 0.1, '2026-11-17'], ['Liên Chiểu', 'Bàu Mạc 2, 3', 30, 1.3, '2026-12-02'],
+    ['Hải Vân', 'Xuân Thiều 2, 3, 5 Chợ Nam Ô', 50, 3.4, null], ['Hải Vân', 'Kiệt 884 Nguyễn Lương Bằng', 50, 3.4, null],
+  ].map(([phuong, ten, so_nha, km, last_date], i) => ({ id: i + 1, phuong, ten, so_nha, km, last_date, last_by: last_date ? 'Ẩn' : null, link: 'https://maps.google.com', active: true }));
+  const rounds = [{ id: 1, from_d: addDays(today, -1), to_d: addDays(today, 2), deadline: ts(addDays(today, -1), '10:00'), note: 'Kỳ thử', created_by: 'ql' }];
+  let C = [{ round_id: 1, staff_id: 'nv2', target: 160, plan: 'Chốt 2 tủ lạnh + 1 TV' }, { round_id: 1, staff_id: 'nv4', target: 140, plan: 'Bám khách trả chậm' }, { round_id: 1, staff_id: 'nv3', target: 120, plan: '' }];
+  const OFF = new Set(); let ME = null;
+  const N = [{ id: 1, staff_id: '*', kind: 'new', title: '📌 Việc mới: Kiểm kê kho phụ kiện', body: 'Hạn 16:00 hôm nay', created_at: new Date(Date.now() - 50 * 60000).toISOString(), read_at: null, url: '#home' },
+    { id: 2, staff_id: '*', kind: 'remind', title: '⏰ Còn 30 phút: Share bài ca sáng', body: 'Hạn 11:00', created_at: new Date(Date.now() - 4 * 3600e3).toISOString(), read_at: new Date().toISOString(), url: '#home' }];
+  const wait = (v, ms = 120) => new Promise(r => setTimeout(() => r(v), ms));
+  const api = {
+    demo: true,
+    async session() { const id = sessionStorage.getItem('demo-me'); ME = S.find(s => s.id === id) || null; return ME; },
+    async login(id, input) {
+      const s = S.find(x => x.id === id); if (!s) throw new Error('Không có tài khoản');
+      if (s.role !== 'ql' && fold(input) !== fold([...s.ngan].reverse().join(''))) throw new Error('Sai mật khẩu');
+      if (s.role === 'ql' && !input) throw new Error('Nhập mật khẩu');
+      sessionStorage.setItem('demo-me', id); ME = s; return wait(s);
+    },
+    async logout() { sessionStorage.removeItem('demo-me'); ME = null; },
+    async loginList() { return S.filter(s => s.role !== 'ql').map(({ id, ngan, role }) => ({ id, ngan, role })); },
+    async staff() { return S; }, async settings() { return { LAST_SYNC: new Date().toISOString(), LINKS: { diemDanh: 'https://is.gd/diemdanh4543', toRoi: 'https://tinyurl.com/toroi4543', baoCao: 'https://is.gd/dmxhkb' } }; },
+    async kv() { return wait(KV); }, async generate() { },
+    async jobs(from, to = from) { return wait(J.filter(j => j.day >= from && j.day <= to).sort((a, b) => a.due_at.localeCompare(b.due_at))); },
+    async seen() { },
+    async submit(job, files, note) {
+      const j = J.find(x => x.id === job.id); const photos = files.map(f => ({ u: URL.createObjectURL(f) }));
+      if (j.proof === 'photo' && photos.length < j.min_photos) throw new Error('Cần ít nhất ' + j.min_photos + ' ảnh');
+      if (j.grp && j.status === 'done' && ME.role !== 'ql') throw new Error('Ca đã có người nộp rồi');
+      const patch = { status: 'done', done_at: new Date().toISOString(), late: new Date() > new Date(j.due_at), photos, done_note: note, done_by: ME.id, ai_status: null };
+      J.filter(x => x === j || (j.grp && x.grp === j.grp && x.status !== 'off')).forEach(x => Object.assign(x, patch)); return wait({ late: patch.late }, 500);
+    },
+    async dayOff(on, day = today) { if (on) OFF.add(ME.id + day); else OFF.delete(ME.id + day); J.filter(j => j.staff_id === ME.id && j.day === day && j.template_id).forEach(j => { if (on && j.status === 'todo') { j.status = 'off'; j.off_reason = 'Nghỉ'; } if (!on && j.off_reason === 'Nghỉ') { j.status = 'todo'; j.off_reason = null; } }); },
+    async isOff(day = today) { return OFF.has(ME.id + day); },
+    async assign(p) { const b = uid(); for (const s of p.staff) for (const d of p.days) J.push({ id: seq++, title: p.title, icon: p.icon || '📌', cat: p.cat || 'khac', staff_id: s, day: d, open_at: ts(d, p.open_hm || '00:00'), due_at: ts(d, p.due_hm || '21:30'), proof: p.proof || 'photo', min_photos: +p.min_photos || 1, max_photos: +p.max_photos || 5, note: p.note, link: p.link, route_id: p.route_id, ref: p.ref, nhom: p.cat === 'toroi' ? 'Tờ rơi' : p.cat === 'roadshow' ? 'Roadshow' : 'Việc được giao', status: 'todo', photos: [], batch: b });
+      if (p.route_id) { /* demo: đánh dấu khi xong */ } return { batch: b, n: p.staff.length * p.days.length }; },
+    async notify() { }, async updateJob(id, patch, grp) { J.filter(j => grp ? j.grp === grp : j.id === id).forEach(j => Object.assign(j, patch)); }, async deleteJob(id) { J = J.filter(j => j.id !== id); },
+    async setSetting() { }, async setPrivate() { }, async privateStatus() { return { GEMINI_KEY: false }; },
+    async jobsBy(f) { return J.filter(j => j.day >= f.from && (!f.cat || j.cat === f.cat)); },
+    async templates() { return T; }, async saveTemplate(t) { if (t.id) Object.assign(T.find(x => x.id === t.id), t); else T.push({ ...t, id: T.length + 1 }); }, async deleteTemplate(id) { T.splice(T.findIndex(t => t.id === id), 1); },
+    async routes() { return routes; },
+    async rounds() { return rounds; }, async commitments(ids) { return C.filter(c => ids.includes(c.round_id)); },
+    async commitSave(round, target, plan) { C = C.filter(c => !(c.round_id === round && c.staff_id === ME.id)); C.push({ round_id: round, staff_id: ME.id, target, plan, updated_at: new Date().toISOString() }); },
+    async roundSave(r) { if (r.id) { Object.assign(rounds.find(x => x.id === r.id), r); return r; } const n = { ...r, id: rounds.length + 1 }; rounds.unshift(n); return n; },
+    async roundDelete(id) { rounds.splice(rounds.findIndex(r => r.id === id), 1); },
+    async pushKey() { return null; }, async pushSave() { }, async pushTest() { },
+    async notifs() { return N; }, async notifRead() { N.forEach(n => n.read_at = n.read_at || new Date().toISOString()); },
+    async pushStatus() { return S.map((s, i) => ({ staff_id: s.id, n: i % 4 === 0 ? 0 : 1 })); },
+    async syncSecret() { return 'demo-ma-dong-bo'; }, async staffSave() { }, async resetPw() { },
+    url: 'https://demo.supabase.co',
+  };
+  return api;
+}
+
+export const api = await (DEMO ? demo() : real());

@@ -1,0 +1,225 @@
+/* 📋 Giao việc (QL): Hôm nay · Giao mới · Tờ rơi · Việc lặp lại · Thống kê */
+import { api } from '../api.js';
+import { S, workers, nameOf } from '../state.js';
+import { esc, fmt, vnDate, addDays, dm, dayLabel, DOW, seg, card, empty, toast, errMsg, sheet, confirmBox, avatar, pct, cls } from '../ui.js';
+import { stateOf, openSubmit, sortJobs } from '../jobs.js';
+import { go } from '../app.js';
+import { RS } from '../roadshow-routes.js';
+
+let TAB = 'hom', DAY = null;
+export async function render(v, [sub]) {
+  if (sub) TAB = sub; DAY ||= vnDate();
+  v.innerHTML = seg('gv', [['hom', 'Hôm nay'], ['new', '➕ Giao'], ['toroi', 'Tờ rơi'], ['mau', 'Lặp lại'], ['tk', 'Thống kê']], TAB) + '<div id="gvv"></div>';
+  v.querySelector('[data-seg="gv"]').onclick = e => { const b = e.target.closest('button'); if (b) { TAB = b.dataset.v; history.replaceState(null, '', '#giao/' + TAB); render(v, []); } };
+  const w = v.querySelector('#gvv');
+  await ({ hom, new: form, toroi, mau, tk })[TAB](w);
+}
+
+/* ---------- bảng hôm nay: từng NV, chip từng việc ---------- */
+async function hom(w) {
+  await api.generate(DAY);
+  const jobs = await api.jobs(DAY);
+  const ppl = workers();
+  w.innerHTML = `<div class="dnav"><button data-d="-1">‹</button><b>${dayLabel(DAY)}${DAY === vnDate() ? ' · hôm nay' : ''}</b><button data-d="1">›</button></div>` +
+    ppl.map(s => { const list = sortJobs(jobs.filter(j => j.staff_id === s.id)); const live = list.filter(j => j.status !== 'off');
+      const n = live.filter(j => j.status === 'done').length, o = live.filter(j => stateOf(j).k === 'over').length;
+      return `<section class="card pr"><div class="pr-h">${avatar(s.ngan, s.id)}<b>${esc(s.ngan)}</b><small>${n}/${live.length} xong${o ? ` · <b class="low-t">${o} quá hạn</b>` : ''}</small></div>
+      <div class="names">${list.map(j => { const st = stateOf(j); return `<button class="nm ${st.c}" data-job="${j.id}">${esc(j.icon)} ${esc(j.title)}</button>`; }).join('') || '<span class="mut">Không có việc</span>'}</div></section>`; }).join('');
+  w.onclick = e => {
+    const d = e.target.closest('[data-d]'); if (d) { DAY = addDays(DAY, +d.dataset.d); return hom(w); }
+    const j = e.target.closest('[data-job]'); if (j) openSubmit(jobs.find(x => x.id == j.dataset.job), () => hom(w));
+  };
+}
+
+/* ---------- giao việc mới ---------- */
+const ICONS = ['📌', '🧹', '📣', '📄', '🏃', '📦', '🎯', '📸', '🛒', '📞'];
+const PRESET = {
+  roadshow: { title: 'Roadshow', icon: '🏃', note: 'Chạy tuyến roadshow (~7 km, có vào kiệt). Up ảnh Strava sau khi chạy để kiểm tra đúng tuyến.', min: 1, max: 5, due: '09:30' },
+  kiemke: { title: 'Kiểm kê', icon: '📦', note: '', min: 1, max: 5, due: '17:00' },
+};
+async function form(w, pre = {}) {
+  const ppl = workers(); const t = vnDate();
+  w.innerHTML = `<section class="card"><div class="cb">
+    <div class="chips">${Object.entries(PRESET).map(([k, p]) => `<button class="chip-b" data-pre="${k}">${p.icon} ${p.title}</button>`).join('')}<button class="chip-b" data-go="giao/toroi">📄 Tờ rơi</button></div>
+    <label class="fl">Tên việc</label><input id="ft" value="${esc(pre.title || '')}" placeholder="vd: Dán poster khuyến mãi máy lạnh">
+    <div class="icons">${ICONS.map(i => `<button class="${i === (pre.icon || '📌') ? 'on' : ''}" data-ic="${i}">${i}</button>`).join('')}</div>
+    <label class="fl">Ai làm</label>
+    <div class="chips"><button class="chip-b" data-all="nv">Tất cả NV</button><button class="chip-b" data-all="pg">Tất cả PG</button><button class="chip-b" data-all="all">Cả shop</button><button class="chip-b" data-all="none">Bỏ chọn</button></div>
+    <div class="pick-ppl">${ppl.map(s => `<label><input type="checkbox" value="${s.id}" ${(pre.staff || []).includes(s.id) ? 'checked' : ''}><span>${avatar(s.ngan, s.id)}${esc(s.ngan)}</span></label>`).join('')}</div>
+    <div class="row2"><div><label class="fl">Ngày</label><input id="fd" type="date" value="${pre.day || t}"></div><div><label class="fl">Lặp đến ngày</label><input id="fe" type="date" min="${t}"></div></div>
+    <div class="row2"><div><label class="fl">Mở nộp từ</label><input id="fo" type="time"></div><div><label class="fl">Hạn hoàn thành</label><input id="fh" type="time" value="${pre.due || '21:00'}"></div></div>
+    <label class="fl">Cách báo cáo</label>
+    <div class="seg sm" id="fp"><button class="on" data-v="photo">📷 Nộp ảnh</button><button data-v="tick">☑️ Bấm xong</button></div>
+    <div id="fpn" class="row2"><div><label class="fl">Ảnh tối thiểu</label><input id="fmin" type="number" min="1" max="30" value="${pre.min || 1}"></div><div><label class="fl">Tối đa</label><input id="fmax" type="number" min="1" max="30" value="${pre.max || 5}"></div></div>
+    <label class="fl">Hướng dẫn</label><textarea id="fn" rows="3" placeholder="Làm gì, ở đâu, chụp ảnh thế nào">${esc(pre.note || '')}</textarea>
+    <label class="fl">Link (tuỳ chọn)</label><input id="fl" value="${esc(pre.link || '')}" placeholder="https://…">
+    <button class="btn wide" id="fs">Giao việc & báo ngay</button>
+    <p class="mut sm c">NV được giao nhận thông báo ngay trên điện thoại, nhắc lại trước hạn 30 phút và khi quá hạn.</p></div></section>`;
+  let icon = pre.icon || '📌', proof = 'photo';
+  const box = w.querySelector('.pick-ppl');
+  w.onclick = e => {
+    const p = e.target.closest('[data-pre]'); if (p) { const x = PRESET[p.dataset.pre]; return form(w, { title: x.title, icon: x.icon, note: x.note, min: x.min, max: x.max, due: x.due }); }
+    const g = e.target.closest('[data-go]'); if (g) { TAB = 'toroi'; return go(g.dataset.go); }
+    const ic = e.target.closest('[data-ic]'); if (ic) { icon = ic.dataset.ic; w.querySelectorAll('[data-ic]').forEach(b => b.classList.toggle('on', b === ic)); }
+    const a = e.target.closest('[data-all]'); if (a) box.querySelectorAll('input').forEach(i => { const s = ppl.find(x => x.id === i.value); i.checked = a.dataset.all === 'all' || s.role === a.dataset.all; });
+    const pv = e.target.closest('#fp button'); if (pv) { proof = pv.dataset.v; w.querySelectorAll('#fp button').forEach(b => b.classList.toggle('on', b === pv)); w.querySelector('#fpn').hidden = proof !== 'photo'; }
+  };
+  w.querySelector('#fs').onclick = async () => {
+    const staff = [...box.querySelectorAll('input:checked')].map(i => i.value), d0 = w.querySelector('#fd').value, d1 = w.querySelector('#fe').value;
+    const days = []; for (let d = d0; d && d <= (d1 && d1 > d0 ? d1 : d0) && days.length < 31; d = addDays(d, 1)) days.push(d);
+    const p = { title: w.querySelector('#ft').value.trim(), icon, staff, days, open_hm: w.querySelector('#fo').value, due_hm: w.querySelector('#fh').value || '21:00', proof,
+      min_photos: proof === 'photo' ? +w.querySelector('#fmin').value || 1 : 0, max_photos: proof === 'photo' ? Math.max(+w.querySelector('#fmax').value || 5, +w.querySelector('#fmin').value || 1) : 0,
+      note: w.querySelector('#fn').value.trim(), link: w.querySelector('#fl').value.trim(), cat: icon === '🏃' ? 'roadshow' : 'khac' };
+    if (!p.title) return toast('Nhập tên việc', 'err'); if (!staff.length) return toast('Chọn người làm', 'err'); if (!days.length) return toast('Chọn ngày', 'err');
+    try { const r = await api.assign(p); toast(`Đã giao ${r.n} việc, đang báo NV`, 'ok'); TAB = 'hom'; DAY = d0; go('giao/hom'); } catch (e) { toast(errMsg(e), 'err'); }
+  };
+}
+
+/* ---------- tờ rơi: gợi ý tuyến lâu chưa phát (như web Tờ rơi), đổi được từng tuyến · roadshow ở dưới ---------- */
+const TR = { staff: [], per: 1, day: null, due: '18:00', qty: 40, off: 0, pick: new Map(), ward: 'all' };
+async function toroi(w) {
+  const t = vnDate(); TR.day ||= t;
+  const [rs, recent] = await Promise.all([api.routes(), api.jobsBy({ from: addDays(t, -120) })]);
+  const busy = new Set(recent.filter(j => j.cat === 'toroi' && j.status === 'todo' && j.route_id).map(j => j.route_id));
+  const rsRuns = recent.filter(j => j.cat === 'roadshow');
+  const age = r => r.last_date ? Math.round((new Date(t) - new Date(r.last_date)) / 864e5) : null;
+  const cand = () => rs.filter(r => !busy.has(r.id) && (TR.ward === 'all' || r.phuong === TR.ward))
+    .sort((a, b) => (!a.last_date !== !b.last_date ? (a.last_date ? 1 : -1) : (a.last_date || '').localeCompare(b.last_date || '')) || ((+a.km || 0) - (+b.km || 0)));
+  const suggest = () => { TR.pick.clear(); const c = cand(); let k = TR.off;
+    for (let i = 0; i < TR.per; i++) for (const s of TR.staff) if (k < c.length) TR.pick.set(c[k++].id, s); };
+  const ppl = workers();
+  const draw = () => {
+    const c = cand(); const shown = [...c.filter(r => TR.pick.has(r.id)), ...c.filter(r => !TR.pick.has(r.id)).slice(0, 25)];
+    const opt = sel => '<option value="">—</option>' + ppl.map(s => `<option value="${s.id}" ${sel === s.id ? 'selected' : ''}>${esc(s.ngan)}</option>`).join('');
+    w.innerHTML = `<section class="card"><div class="band g"><span>📄 Lên lịch phát tờ rơi</span><small>${rs.length} tuyến · ${busy.size} đang giao</small></div><div class="cb">
+      <label class="fl">1. Chọn người phát</label>
+      <div class="pick-ppl" id="trp">${ppl.map(s => `<label><input type="checkbox" value="${s.id}" ${TR.staff.includes(s.id) ? 'checked' : ''}><span>${avatar(s.ngan, s.id)}${esc(s.ngan)}</span></label>`).join('')}</div>
+      <div class="row2"><div><label class="fl">Số tuyến mỗi người</label><input id="trn" type="number" min="1" max="5" value="${TR.per}"></div><div><label class="fl">Số tờ mỗi tuyến</label><input id="trq" type="number" value="${TR.qty}"></div></div>
+      <div class="row2"><div><label class="fl">Ngày phát</label><input id="trd" type="date" value="${TR.day}"></div><div><label class="fl">Hạn</label><input id="trh" type="time" value="${TR.due}"></div></div>
+      <label class="fl">2. Tuyến gợi ý <span class="mut">(lâu chưa phát lên đầu, gần cửa hàng trước — bỏ tick / đổi người tuỳ ý)</span></label>
+      <div class="seg sm" id="trw">${['all', 'Liên Chiểu', 'Hải Vân'].map(x => `<button class="${x === TR.ward ? 'on' : ''}" data-w="${x}">${x === 'all' ? 'Tất cả' : x}</button>`).join('')}</div>
+      <div class="row2" style="margin-bottom:8px"><button class="btn ghost" id="tro">🔄 Gợi ý khác</button><button class="btn ghost" id="trs">✨ Gợi ý lại</button></div>
+      <div class="routes">${shown.map(r => { const p = TR.pick.get(r.id), a = age(r); return `<div class="sug" data-r="${r.id}"><input type="checkbox" ${p ? 'checked' : ''}>
+        <span><b>${esc(r.ten)}</b><small>${esc(r.phuong || '')} · ${fmt(r.km, 1)} km${r.so_nha ? ' · ~' + r.so_nha + ' nhà' : ''}</small><small class="${a == null || a > 30 ? 'low-t' : ''}">${a == null ? 'Chưa phát lần nào' : `Phát ${dm(r.last_date)}${r.last_by ? ' · ' + esc(r.last_by) : ''} · ${a} ngày trước`}</small></span>
+        <select>${opt(p)}</select><a class="ib2" href="${esc(r.link)}" target="_blank" rel="noopener" title="Bản đồ">🗺️</a></div>`; }).join('') || empty('Không còn tuyến trống.')}</div>
+      <div class="sticky-act"><button class="btn wide" id="tra">Giao ${TR.pick.size} tuyến · ~${TR.pick.size * TR.qty} tờ</button></div></div></section>
+      <div class="sec-h">🏃 Roadshow <small class="mut">${RS.length} tuyến ~7 km, có vào kiệt</small></div>
+      ${RS.map(r => { const runs = rsRuns.filter(j => j.ref === r.id); const last = runs.filter(j => j.status === 'done').map(j => j.day).sort().pop(); const next = runs.filter(j => j.status === 'todo').map(j => j.day).sort()[0];
+        return `<div class="rs"><h4>${r.id} · ${esc(r.n)}</h4><div class="m"><span>🛵 ${fmt(r.km, 1)} km</span><span>⏱ ~${r.min} phút</span><span>🏘 ${fmt(r.kiet, 1)} km kiệt</span><span>${last ? 'Chạy gần nhất ' + dm(last) : 'Chưa chạy'}</span>${next ? `<span class="ok-t">Đã lên lịch ${dm(next)}</span>` : ''}</div>
+        ${r.spots.length ? `<div class="m">Đi qua: ${esc(r.spots.join(' · '))}</div>` : ''}<ol hidden>${r.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
+        <div class="row3"><button class="btn ghost sm" data-st>📋 ${r.steps.length} bước</button><a class="btn ghost sm" href="${esc(r.gm)}" target="_blank" rel="noopener">🗺️ Bản đồ</a><button class="btn sm" data-rs="${r.id}">＋ Lên lịch</button></div></div>`; }).join('')}`;
+  };
+  if (!TR.pick.size && TR.staff.length) suggest(); draw();
+  w.onchange = e => {
+    if (e.target.closest('#trp')) { TR.staff = [...w.querySelectorAll('#trp input:checked')].map(i => i.value); TR.off = 0; suggest(); return draw(); }
+    if (e.target.id === 'trn') { TR.per = Math.max(1, +e.target.value || 1); suggest(); return draw(); }
+    if (e.target.id === 'trq') { TR.qty = +e.target.value || 40; return draw(); }
+    if (e.target.id === 'trd') TR.day = e.target.value; if (e.target.id === 'trh') TR.due = e.target.value;
+    const row = e.target.closest('[data-r]'); if (row) { const id = +row.dataset.r, sel = row.querySelector('select').value;
+      if (e.target.type === 'checkbox') { if (e.target.checked) TR.pick.set(id, sel || TR.staff[0] || ''); else TR.pick.delete(id); }
+      else { if (sel) TR.pick.set(id, sel); else TR.pick.delete(id); } draw(); }
+  };
+  w.onclick = async e => {
+    const wd = e.target.closest('[data-w]'); if (wd) { TR.ward = wd.dataset.w; TR.off = 0; suggest(); return draw(); }
+    if (e.target.closest('#tro')) { TR.off += Math.max(1, TR.staff.length * TR.per); if (TR.off >= cand().length) TR.off = 0; suggest(); return draw(); }
+    if (e.target.closest('#trs')) { TR.off = 0; suggest(); return draw(); }
+    const stb = e.target.closest('[data-st]'); if (stb) { const ol = stb.closest('.rs').querySelector('ol'); ol.hidden = !ol.hidden; return; }
+    const rb = e.target.closest('[data-rs]'); if (rb) return rsForm(RS.find(r => r.id === rb.dataset.rs), () => toroi(w));
+    if (e.target.closest('#tra')) {
+      const list = [...TR.pick.entries()].filter(([, s]) => s); if (!list.length) return toast('Chọn người và tuyến', 'err');
+      if (list.length < TR.pick.size) return toast('Còn tuyến chưa chọn người phát', 'err');
+      const b = e.target.closest('#tra'); b.disabled = true; b.textContent = 'Đang giao…';
+      try { for (const [rid, sid] of list) { const r = rs.find(x => x.id === rid);
+          await api.assign({ title: 'Phát tờ rơi: ' + r.ten, icon: '📄', cat: 'toroi', staff: [sid], days: [TR.day], due_hm: TR.due, proof: 'photo', min_photos: 1, max_photos: 30,
+            note: `${TR.qty} tờ · ${r.phuong || ''} · ${fmt(r.km, 1)} km. Phát xong up ảnh (tối đa 30).`, link: r.link, route_id: r.id }); }
+        toast(`Đã giao ${list.length} tuyến, đang báo NV`, 'ok'); TR.pick.clear(); TR.staff = []; TAB = 'hom'; DAY = TR.day; go('giao/hom');
+      } catch (err) { toast(errMsg(err), 'err'); b.disabled = false; }
+    }
+  };
+}
+function rsForm(r, after) {
+  const ppl = workers(); const t = vnDate();
+  const sh = sheet(`<p><b>${r.id} · ${esc(r.n)}</b><br><span class="mut sm">${fmt(r.km, 1)} km · ~${r.min} phút · xuất phát ${esc(r.start)}</span></p>
+    <div class="row2"><div><label class="fl">Ngày chạy</label><input id="rd" type="date" value="${t}"></div><div><label class="fl">Giờ chạy</label><input id="rt" type="time" value="06:50"></div></div>
+    <div class="chips"><button class="chip-b" data-h="06:50">🌅 Ca sáng 6:50</button><button class="chip-b" data-h="16:30">🌇 Ca chiều 16:30</button></div>
+    <label class="fl">Người chạy (nhiều người cùng chạy được)</label>
+    <div class="pick-ppl">${ppl.map(s => `<label><input type="checkbox" value="${s.id}"><span>${avatar(s.ngan, s.id)}${esc(s.ngan)}</span></label>`).join('')}</div>
+    <label class="fl">Ghi chú</label><textarea id="rn" rows="2" placeholder="vd: mang loa + bảng siêu thị, phát phiếu mua hàng"></textarea>
+    <p class="mut sm">Mỗi người nhận 1 việc: chạy đúng tuyến rồi up ảnh Strava trong 2 giờ sau giờ chạy. Nhắc trước 60 phút.</p>
+    <button class="btn wide" id="rg">Lên lịch & báo ngay</button>`, { title: '🏃 Lên lịch roadshow' });
+  sh.el.addEventListener('click', e => { const h = e.target.closest('[data-h]'); if (h) sh.el.querySelector('#rt').value = h.dataset.h; });
+  sh.el.querySelector('#rg').onclick = async () => {
+    const who = [...sh.el.querySelectorAll('.pick-ppl input:checked')].map(i => i.value); if (!who.length) return toast('Chọn người chạy', 'err');
+    const day = sh.el.querySelector('#rd').value, hm = sh.el.querySelector('#rt').value || '06:50';
+    const [hh, mm] = hm.split(':').map(Number); const due = String(Math.min(hh + 2, 23)).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+    try { await api.assign({ title: `Roadshow ${r.id} · ${r.n}`, icon: '🏃', cat: 'roadshow', ref: r.id, staff: who, days: [day], open_hm: hm, due_hm: due, proof: 'photo', min_photos: 1, max_photos: 6,
+        note: `Chạy tuyến ${r.id} (${fmt(r.km, 1)} km, có vào kiệt) lúc ${hm}. Xong up ảnh Strava để kiểm tra đúng tuyến.${sh.el.querySelector('#rn').value.trim() ? '\n' + sh.el.querySelector('#rn').value.trim() : ''}`, link: r.gm });
+      toast('Đã lên lịch roadshow', 'ok'); sh.close(); after(); } catch (e) { toast(errMsg(e), 'err'); }
+  };
+}
+
+/* ---------- việc lặp lại ---------- */
+const NHOM = ['Đầu ca sáng', 'Hằng ngày', 'Đầu ca chiều', 'Định kỳ tuần', 'Cuối ngày'];
+async function mau(w) {
+  const T = await api.templates();
+  const by = {}; T.forEach(t => (by[t.nhom || 'Hằng ngày'] ||= []).push(t));
+  w.innerHTML = `<p class="mut sm">Tool tự giao các việc này đúng ngày. <b>👥 Cả ca</b> = giao cho người làm ca đó (theo lịch tuần), 1 người nộp ảnh là xong. <b>👤 Mỗi người</b> = ai đi làm cũng phải nộp (OFF tự miễn). Nhắc trước hạn 60 phút.</p>` +
+    Object.keys(by).sort((a, b) => ((NHOM.indexOf(a) + 1 || 9) - (NHOM.indexOf(b) + 1 || 9))).map(k => `<div class="jg-h" style="margin-top:14px">${esc(k)}</div>` + by[k].map(t => `<button class="tpl ${t.active ? '' : 'dim'}" data-t="${t.id}"><span class="ji">${esc(t.icon)}</span><span><b>${esc(t.title)}</b>
+      <small>${t.open_hm}–${t.due_hm} · ${t.dows.length === 7 ? 'hằng ngày' : t.dows.map(d => DOW[d]).join(' ')}${t.active ? '' : ' · đang tắt'}</small>
+      <span class="tchips"><span>${t.scope === 'shift' ? '👥 cả ca' + (t.slots ? ' ' + t.slots.join(',') : '') : '👤 mỗi người'}</span><span>${t.who === 'all' ? 'NV + PG' : t.who === 'nv' ? 'NV' : 'PG'}</span>${t.ai_check ? '<span>🤖 AI xem ảnh</span>' : ''}</span></span><i>›</i></button>`).join('')).join('') +
+    `<button class="btn wide" data-t="new">➕ Thêm việc lặp lại</button>`;
+  w.onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; tplForm(b.dataset.t === 'new' ? null : T.find(x => x.id == b.dataset.t), () => mau(w)); };
+}
+function tplForm(t, after) {
+  t ||= { title: '', icon: '📌', cat: 'khac', who: 'nv', scope: 'shift', slots: [1, 2], nhom: 'Hằng ngày', dows: [1, 2, 3, 4, 5, 6, 7], open_hm: '08:00', due_hm: '21:00', proof: 'photo', min_photos: 1, max_photos: 5, note: '', link: '', active: true, ai_check: true, ai_hint: '' };
+  const segB = (id, opts, cur) => `<div class="seg sm" id="${id}">${opts.map(([v, l]) => `<button class="${cur === v ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>`;
+  const sh = sheet(`<label class="fl">Tên việc</label><input id="a1" value="${esc(t.title)}">
+    <div class="icons">${ICONS.concat(['⛔', '🌙', '🚚', '🔧', '📋']).map(i => `<button class="${i === t.icon ? 'on' : ''}" data-ic="${i}">${i}</button>`).join('')}</div>
+    <label class="fl">Nhóm</label><select id="a0">${NHOM.map(n => `<option ${n === (t.nhom || 'Hằng ngày') ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <label class="fl">Ai làm</label>${segB('a2', [['nv', 'Chỉ NV'], ['all', 'NV + PG'], ['pg', 'Chỉ PG']], t.who)}
+    <label class="fl">Cách hoàn tất</label>${segB('ascope', [['shift', '👥 1 người trong ca'], ['each', '👤 Mỗi người']], t.scope || 'each')}
+    <div id="aslots" ${t.scope === 'shift' ? '' : 'hidden'}><label class="fl">Giao cho người làm ca (HRM)</label><div class="dows">${[1, 2, 3, 4, 5, 6].map(d => `<label><input type="checkbox" value="${d}" ${(t.slots || []).includes(d) ? 'checked' : ''}><span>Ca ${d}</span></label>`).join('')}</div>
+      <p class="mut sm">Ca 1 7:30–9 · 2 9–12 · 3 12–15 · 4 15–18 · 5 18–21 · 6 21–22. Không ai khớp ca → giao mọi người đi làm hôm đó.</p></div>
+    <label class="fl">Ngày trong tuần</label><div class="dows">${[1, 2, 3, 4, 5, 6, 7].map(d => `<label><input type="checkbox" value="${d}" ${t.dows.includes(d) ? 'checked' : ''}><span>${DOW[d]}</span></label>`).join('')}</div>
+    <div class="row2"><div><label class="fl">Mở nộp / nhắc việc lúc</label><input id="a3" type="time" value="${t.open_hm}"></div><div><label class="fl">Hạn</label><input id="a4" type="time" value="${t.due_hm}"></div></div>
+    <div class="row2"><div><label class="fl">Ảnh tối thiểu</label><input id="a5" type="number" min="0" value="${t.min_photos}"></div><div><label class="fl">Tối đa</label><input id="a6" type="number" min="0" value="${t.max_photos}"></div></div>
+    <label class="fl">Hướng dẫn</label><textarea id="a7" rows="3">${esc(t.note || '')}</textarea>
+    <label class="sw"><input type="checkbox" id="aai" ${t.ai_check ? 'checked' : ''}> 🤖 AI xem ảnh có đúng việc không</label>
+    <label class="fl">Ảnh đúng phải thể hiện gì (cho AI)</label><input id="ah" value="${esc(t.ai_hint || '')}" placeholder="vd: ảnh màn hình danh sách chuyển kho online">
+    <label class="fl">Link</label><input id="a8" value="${esc(t.link || '')}">
+    <label class="sw"><input type="checkbox" id="a9" ${t.active ? 'checked' : ''}> Đang dùng</label>
+    <div class="row2">${t.id ? '<button class="btn ghost danger" id="ad">Xoá</button>' : '<span></span>'}<button class="btn" id="as">Lưu</button></div>
+    <p class="mut sm">Đổi giờ áp dụng từ ngày mai (việc hôm nay đã tạo giữ nguyên).</p>`, { title: t.id ? 'Sửa việc lặp lại' : 'Việc lặp lại mới' });
+  let icon = t.icon, who = t.who, scope = t.scope || 'each';
+  sh.el.addEventListener('click', e => { const ic = e.target.closest('[data-ic]'); if (ic) { icon = ic.dataset.ic; sh.el.querySelectorAll('[data-ic]').forEach(b => b.classList.toggle('on', b === ic)); }
+    const wv = e.target.closest('#a2 button'); if (wv) { who = wv.dataset.v; sh.el.querySelectorAll('#a2 button').forEach(b => b.classList.toggle('on', b === wv)); }
+    const sv = e.target.closest('#ascope button'); if (sv) { scope = sv.dataset.v; sh.el.querySelectorAll('#ascope button').forEach(b => b.classList.toggle('on', b === sv)); sh.el.querySelector('#aslots').hidden = scope !== 'shift'; } });
+  sh.el.querySelector('#as').onclick = async () => {
+    const mn = +sh.el.querySelector('#a5').value || 0; const slots = [...sh.el.querySelectorAll('#aslots input:checked')].map(i => +i.value);
+    const x = { ...(t.id ? { id: t.id } : {}), title: sh.el.querySelector('#a1').value.trim(), icon, who, scope, slots: scope === 'shift' && slots.length ? slots : null, nhom: sh.el.querySelector('#a0').value,
+      open_hm: sh.el.querySelector('#a3').value || '00:00', due_hm: sh.el.querySelector('#a4').value || '21:00', proof: mn > 0 ? 'photo' : 'tick', min_photos: mn, max_photos: Math.max(mn, +sh.el.querySelector('#a6').value || 0),
+      note: sh.el.querySelector('#a7').value.trim() || null, link: sh.el.querySelector('#a8').value.trim() || null, active: sh.el.querySelector('#a9').checked,
+      ai_check: sh.el.querySelector('#aai').checked, ai_hint: sh.el.querySelector('#ah').value.trim() || null,
+      cat: icon === '🧹' ? 'vesinh' : icon === '📣' ? 'share' : scope === 'shift' ? 'ca' : 'khac' };
+    x.dows = [...new Set([...sh.el.querySelectorAll('.dows')].filter(d => !d.closest('#aslots')).flatMap(d => [...d.querySelectorAll('input:checked')].map(i => +i.value)))];
+    if (!x.title || !x.dows.length) return toast('Nhập tên và chọn ngày', 'err');
+    try { await api.saveTemplate(x); toast('Đã lưu', 'ok'); sh.close(); after(); } catch (e) { toast(errMsg(e), 'err'); }
+  };
+  const del = sh.el.querySelector('#ad'); if (del) del.onclick = async () => { if (!await confirmBox('Xoá việc lặp lại này? Việc đã giao giữ nguyên.', 'Xoá')) return; try { await api.deleteTemplate(t.id); sh.close(); after(); } catch (e) { toast(errMsg(e), 'err'); } };
+}
+
+/* ---------- thống kê ---------- */
+let RANGE = 7;
+async function tk(w) {
+  const to = vnDate(), from = addDays(to, -(RANGE - 1)); const jobs = await api.jobs(from, to); const now = Date.now();
+  const rows = workers().map(s => { const l = jobs.filter(j => j.staff_id === s.id && j.status !== 'off' && !(j.grp && j.status === 'done' && j.done_by !== s.id));
+    const due = l.filter(j => new Date(j.due_at) < now || j.status === 'done');
+    const ontime = due.filter(j => j.status === 'done' && !j.late).length, late = due.filter(j => j.status === 'done' && j.late).length, miss = due.filter(j => j.status !== 'done').length;
+    return { s, n: due.length, ontime, late, miss, p: due.length ? ontime / due.length * 100 : null }; }).sort((a, b) => (b.p ?? -1) - (a.p ?? -1));
+  w.innerHTML = `<div class="seg sm" id="tr">${[7, 30].map(x => `<button class="${x === RANGE ? 'on' : ''}" data-r="${x}">${x} ngày</button>`).join('')}</div>
+    ${card(`${dm(from)} → ${dm(to)}`, `<table class="tb"><thead><tr><th class="l">Người</th><th>Tới hạn</th><th>Đúng hạn</th><th>Trễ</th><th>Bỏ lỡ</th><th>%</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td class="l"><b>${esc(r.s.ngan)}</b></td><td>${r.n}</td><td>${r.ontime}</td><td>${r.late || ''}</td><td>${r.miss ? `<b class="low-t">${r.miss}</b>` : ''}</td><td><span class="pl ${cls(r.p)}">${pct(r.p)}</span></td></tr>`).join('')}</tbody></table>
+    <div class="mut sm">Chỉ tính việc đã tới hạn, bỏ việc được miễn / OFF. Việc chung của ca: người nộp được tính, ca không ai nộp thì cả ca bị tính bỏ lỡ.</div>`, 'g')}`;
+  w.onclick = e => { const b = e.target.closest('[data-r]'); if (b) { RANGE = +b.dataset.r; tk(w); } };
+}
+export { nameOf };

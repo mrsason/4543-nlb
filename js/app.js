@@ -1,0 +1,95 @@
+/* Khung app: đăng nhập, thanh dưới, điều hướng */
+import { api, isDemo } from './api.js';
+import { S, loadAll, isQL, isPG } from './state.js';
+import { $, esc, toast, errMsg, avatar, fold } from './ui.js';
+import { QL_LOGIN, SHOP, APP_VER, APP_NAME } from './config.js';
+import { ICON } from './icons.js';
+
+const PAGES = {
+  home: () => import('./pages/home.js'), dt: () => import('./pages/dt.js'), td: () => import('./pages/td.js'),
+  rank: () => import('./pages/rank.js'), lich: () => import('./pages/lich.js'), more: () => import('./pages/more.js'),
+  notif: () => import('./pages/notif.js'), ql: () => import('./pages/ql.js'), giao: () => import('./pages/giao.js'),
+  so: () => import('./pages/so.js'), nv: () => import('./pages/nv.js'), caidat: () => import('./pages/caidat.js'),
+};
+const TABS = {
+  nv: [['home', 'Ca của tôi', 'home'], ['dt', 'Doanh thu', 'money'], ['+', 'Nộp', 'plus'], ['td', 'Thi đua', 'flag'], ['rank', 'Hạng', 'trophy']],
+  pg: [['home', 'Ca của tôi', 'home'], ['lich', 'Lịch', 'cal'], ['+', 'Nộp', 'plus'], ['dt', 'Siêu thị', 'money'], ['more', 'Thêm', 'menu']],
+  ql: [['ql', 'Điều hành', 'home'], ['giao', 'Giao việc', 'list'], ['+', 'Tạo', 'plus'], ['so', 'Số liệu', 'chart'], ['more', 'Thêm', 'menu']],
+};
+const TITLES = { home: 'Ca của tôi', dt: 'Doanh thu', td: 'Thi đua', rank: 'Xếp hạng', lich: 'Lịch làm việc', more: 'Thêm', notif: 'Thông báo', ql: 'Bàn điều hành', giao: 'Giao việc', so: 'Số liệu', nv: 'Nhân viên', caidat: 'Cài đặt' };
+
+const app = $('#app');
+let LOGIN_LIST = [];
+async function loadLogin() { try { LOGIN_LIST = await api.loginList(); } catch (e) { LOGIN_LIST = []; } }
+
+/* ---------------- đăng nhập ---------------- */
+function loginView(pick) {
+  const who = pick ? (pick === QL_LOGIN.id ? { id: 'ql', ngan: 'Quản lý' } : LOGIN_LIST.find(x => x.id === pick)) : null;
+  app.innerHTML = `<div class="login">
+    <div class="brand"><div class="logo">${ICON.logo}</div><h1>${esc(APP_NAME)}</h1><p>${esc(SHOP.ten)} · P. Liên Chiểu</p></div>
+    ${!who ? `<div class="lg-card"><div class="lg-t">Bạn là ai?</div>
+      <div class="lg-grid">${LOGIN_LIST.filter(x => x.role === 'nv').map(x => `<button data-p="${x.id}">${avatar(x.ngan, x.id)}<span>${esc(x.ngan)}</span></button>`).join('')}</div>
+      <div class="lg-t sm">PG</div>
+      <div class="lg-grid">${LOGIN_LIST.filter(x => x.role === 'pg').map(x => `<button data-p="${x.id}">${avatar(x.ngan, x.id)}<span>${esc(x.ngan)}</span></button>`).join('')}</div>
+      <button class="lg-ql" data-p="ql">🔑 Quản lý</button></div>`
+    : `<div class="lg-card"><button class="lg-back">‹ Chọn lại</button>
+      <div class="lg-who">${avatar(who.ngan, who.id)}<b>${esc(who.ngan)}</b></div>
+      ${who.id === 'ql' ? '<div class="mut c">Mã quản lý 23989</div>' : ''}
+      <form id="lf"><input id="pw" type="password" autocomplete="current-password" placeholder="Mật khẩu" autofocus>
+      <button class="btn wide" id="lb">Đăng nhập</button><div class="err" id="le"></div></form></div>`}
+    ${isDemo ? '<div class="demo-tag">Bản xem thử · số liệu mẫu, không lưu</div>' : ''}
+    <div class="ver">v${APP_VER}</div></div>`;
+  app.onclick = e => { const b = e.target.closest('[data-p]'); if (b) loginView(b.dataset.p); if (e.target.closest('.lg-back')) loginView(); };
+  const f = $('#lf'); if (!f) return;
+  f.onsubmit = async e => { e.preventDefault(); const pw = $('#pw').value; if (!pw.trim()) return;
+    $('#lb').disabled = true; $('#lb').textContent = 'Đang vào…';
+    try { S.me = await api.login(who.id, pw); localStorage.setItem('dmx4543-last', who.id); start(); }
+    catch (err) { $('#le').textContent = errMsg(err); $('#lb').disabled = false; $('#lb').textContent = 'Đăng nhập'; $('#pw').select(); } };
+}
+
+/* ---------------- khung chính ---------------- */
+let CUR = null;
+function shell() {
+  const tabs = TABS[S.me.role] || TABS.nv;
+  app.innerHTML = `<header class="top"><div class="tl"><span class="logo sm">${ICON.logo}</span><b id="ttl"></b></div>
+    <div class="tr"><button class="ib" id="bell" aria-label="Thông báo">${ICON.bell}<i id="bn" hidden></i></button>
+    <button class="me-btn" id="mebtn">${avatar(S.me.ngan, S.me.id)}</button></div></header>
+    ${isDemo ? '<div class="demo-bar">Bản xem thử · số liệu mẫu từ kho số, thao tác không lưu</div>' : ''}
+    <main id="view"></main>
+    <nav class="tabbar">${tabs.map(([k, l, ic]) => `<a href="${k === '+' ? '#plus' : '#' + k}" data-t="${k}" class="${k === '+' ? 'plus' : ''}">${ICON[ic]}<span>${l}</span></a>`).join('')}</nav>`;
+  $('#bell').onclick = () => go('notif');
+  $('#mebtn').onclick = () => go('more');
+}
+export function go(h) { if (location.hash === '#' + h) route(); else location.hash = h; }
+async function route() {
+  let [k, ...rest] = location.hash.slice(1).split('/');
+  if (k === 'plus') { const m = await import('./pages/plus.js'); history.replaceState(null, '', '#' + (CUR || home())); return m.run(); }
+  if (!PAGES[k]) k = home();
+  if (['ql', 'giao', 'nv', 'caidat'].includes(k) && !isQL()) k = 'home';
+  CUR = k;
+  document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('on', a.dataset.t === k));
+  $('#ttl').textContent = TITLES[k] || '';
+  const v = $('#view'); v.innerHTML = '<div class="loading"><i></i><i></i><i></i></div>'; window.scrollTo(0, 0);
+  try { const m = await PAGES[k](); await loadAll(); if (CUR !== k) return; await m.render(v, rest); }
+  catch (e) { console.error(e); v.innerHTML = `<div class="empty">Lỗi tải trang: ${esc(errMsg(e))}<br><button class="btn" onclick="location.reload()">Tải lại</button></div>`; }
+  bell();
+}
+export const refresh = () => route();
+const home = () => isQL() ? 'ql' : 'home';
+async function bell() { try { const n = (await api.notifs()).filter(x => !x.read_at).length; const b = $('#bn'); if (b) { b.hidden = !n; b.textContent = n > 9 ? '9+' : n; } } catch (e) { } }
+
+async function start() {
+  shell();
+  window.onhashchange = route;
+  await loadAll(true).catch(e => toast(errMsg(e), 'err'));
+  route();
+  import('./push.js').then(m => m.registerSW()).catch(() => {});
+  // quay lại app sau ≥ 60 giây thì tải lại số
+  let hid = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hid = Date.now(); else if (hid && Date.now() - hid > 60e3) { S.loadedAt = 0; route(); } });
+}
+
+(async () => {
+  try { S.me = await api.session(); } catch (e) { S.me = null; }
+  if (S.me) start(); else { await loadLogin(); loginView(new URLSearchParams(location.search).get('u') || null); }
+})();
+export { fold };

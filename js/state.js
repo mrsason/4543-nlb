@@ -1,0 +1,84 @@
+/* Trạng thái dùng chung + các phép tính từ kho số (dùng bộ máy E của web cũ) */
+import { api } from './api.js';
+import { E } from './engine.js';
+import { fold, vnDate, addDays, mondayOf, dowOf } from './ui.js';
+import { SLOTS } from './config.js';
+
+export const S = { me: null, staff: [], kv: {}, settings: {}, loadedAt: 0 };
+
+export async function loadAll(force) {
+  if (!force && Date.now() - S.loadedAt < 30e3) return S;
+  const [staff, kv, settings] = await Promise.all([api.staff(), api.kv(), api.settings().catch(() => ({}))]);
+  S.staff = staff; S.kv = kv; S.settings = settings; S.loadedAt = Date.now();
+  E.load(kv);
+  return S;
+}
+export const isQL = () => S.me?.role === 'ql';
+export const isPG = () => S.me?.role === 'pg';
+export const staffById = id => S.staff.find(s => s.id === id);
+export const nameOf = id => staffById(id)?.ngan || id;
+export const workers = () => S.staff.filter(s => s.role !== 'ql');
+
+/* ---- Lũy kế (LKNV) ---- */
+export function lk() { const s = E.lastLK(); return s ? E.calcLK(s) : null; }
+export function myLK(c = lk(), id = S.me?.id) {
+  if (!c) return null; const st = staffById(id); if (!st) return null;
+  return c.nv.find(n => String(n.ma) === String(st.id)) || c.nv.find(n => fold(n.ten) === fold(st.ten)) || null;
+}
+/* Xếp hạng tổng = điểm thi đua (số môn dự kiến về đích ÷ tổng môn × 100) + điểm doanh thu (% dự kiến hoàn thành) */
+export function ranking(c = lk()) {
+  if (!c) return [];
+  const tot = c.rows.length || 1;
+  const list = c.nv.map(n => ({ ...n, dTD: n.somon / tot * 100, dDT: n.p, diem: n.somon / tot * 100 + n.p }));
+  list.forEach(a => a.hang = 1 + list.filter(b => b.diem > a.diem + 1e-9).length);
+  return list.sort((a, b) => a.hang - b.hang);
+}
+
+/* ---- Doanh thu trong ngày ---- */
+export function today() { const rt = E.lastOf('rt'), bc = E.lastOf('bccn'); const t = vnDate();
+  const r = bc && bc.ngay === t ? bc : rt && rt.ngay === t ? rt : null; if (!r) return null;
+  return { r, x: E.calcDay(r, r === bc ? 'bccn' : 'rt'), kind: r === bc ? 'bccn' : 'rt' }; }
+
+/* ---- Lịch ca ---- */
+export function weekOf(L, day) { // trả chỉ số cột của ngày trong lịch tuần L (theo "dd/mm"), -1 nếu không có
+  if (!L || !L.ngay) return -1; const k = day.slice(8, 10) + '/' + day.slice(5, 7); return L.ngay.findIndex(n => n.includes(k));
+}
+const slotTxt = a => { if (!a || !a.length) return null; const s = [...a].sort((x, y) => x - y); const parts = []; let st = s[0], pv = s[0];
+  for (const x of s.slice(1).concat([99])) { if (x !== pv + 1) { parts.push(SLOTS[st][0] + '–' + SLOTS[pv][1]); st = x; } pv = x; } return parts.join(', '); };
+export function shiftOf(staff, day) { // {off, txt, label}
+  if (!staff) return null;
+  if (staff.role === 'pg') {
+    const L = S.kv.lichPG, i = weekOf(L, day); if (i < 0) return null;
+    const row = L.pg.find(r => fold(r[0]) === fold(staff.ngan)); if (!row) return null;
+    const v = row[1][i] || ''; if (!v || /off/i.test(v)) return { off: true, label: 'OFF', txt: 'Nghỉ' };
+    const gio = { 'Sáng': row[2], 'Chiều': row[3], 'Gãy': row[4] }[v] || ''; return { off: false, label: v, txt: gio || v };
+  }
+  const L = S.kv.lichNV, i = weekOf(L, day); if (i < 0) return null;
+  const row = L.nv.find(r => fold(r[0]) === fold(staff.ten)); if (!row) return null;
+  const a = row[2][i] || []; if (!a.length) return { off: true, label: 'OFF', txt: 'Nghỉ' };
+  const k = [...a].sort().join(''); const label = k === '123' ? 'Sáng' : (k === '456' || k === '45') ? 'Chiều' : a.length >= 5 ? 'Cả ngày' : 'Ca ' + a.join(',');
+  return { off: false, label, txt: slotTxt(a), slots: a };
+}
+export const weekDays = (day = vnDate()) => { const m = mondayOf(day); return [0, 1, 2, 3, 4, 5, 6].map(i => addDays(m, i)); };
+
+/* ---- Cam kết doanh thu: đã bán trong kỳ = cộng DT từng ngày theo BCCN (hôm nay chưa chốt thì lấy realtime mới nhất) ---- */
+export function soldIn(staff, from, to) {
+  const t = vnDate(); let sum = 0, days = 0, last = null;
+  for (let d = from; d <= to && d <= t; d = addDays(d, 1)) {
+    let r = S.kv['bccn|' + d];
+    if (!r && d === t) { const rt = E.lastOf('rt'); if (rt && rt.ngay === t) r = rt; }
+    if (!r || !r.nv) continue;
+    const k = Object.keys(r.nv).find(n => fold(n) === fold(staff.ten)); days++;
+    if (k) sum += +r.nv[k].dt || 0; last = d;
+  }
+  return { sum, days, last };
+}
+export function roundInfo(r) {
+  const t = vnDate(); const total = Math.round((new Date(r.to_d) - new Date(r.from_d)) / 864e5) + 1;
+  const left = t > r.to_d ? 0 : Math.round((new Date(r.to_d) - new Date(t > r.from_d ? t : r.from_d)) / 864e5) + 1;
+  return { total, left, running: t >= r.from_d && t <= r.to_d, upcoming: t < r.from_d, ended: t > r.to_d };
+}
+export function suggestCommit(staff, r) { // gợi ý = cần mỗi ngày (LKNV) × số ngày của kỳ
+  const me = myLK(lk(), staff.id); if (!me) return null; const { total } = roundInfo(r); return Math.ceil(me.tday * total);
+}
+export { E, dowOf };
