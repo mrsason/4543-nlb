@@ -37,7 +37,7 @@ function loginView(pick) {
       ${who.id === 'ql' ? '<div class="mut c">Mã quản lý 23989</div>' : ''}
       <form id="lf"><input id="pw" type="password" autocomplete="current-password" placeholder="Mật khẩu" autofocus>
       <button class="btn wide" id="lb">Đăng nhập</button><div class="err" id="le"></div></form></div>`}
-    ${isDemo ? '<div class="demo-tag">Bản xem thử · số liệu mẫu, không lưu</div>' : ''}
+    ${isDemo ? '<div class="demo-tag">Bản xem thử · Số liệu mẫu, không lưu</div>' : ''}
     <div class="ver">v${APP_VER}</div></div>`;
   app.onclick = e => { const b = e.target.closest('[data-p]'); if (b) loginView(b.dataset.p); if (e.target.closest('.lg-back')) loginView(); };
   const f = $('#lf'); if (!f) return;
@@ -54,7 +54,7 @@ function shell() {
   app.innerHTML = `<header class="top"><div class="tl"><span class="logo sm">${ICON.logo}</span><b id="ttl"></b></div>
     <div class="tr"><button class="ib" id="bell" aria-label="Thông báo">${ICON.bell}<i id="bn" hidden></i></button>
     <button class="me-btn" id="mebtn">${avatar(S.me.ngan, S.me.id)}</button></div></header>
-    ${isDemo ? '<div class="demo-bar">Bản xem thử · số liệu mẫu từ kho số, thao tác không lưu</div>' : ''}
+    ${isDemo ? '<div class="demo-bar">Bản xem thử · Số liệu mẫu từ kho số, thao tác không lưu</div>' : ''}
     <main id="view"></main>
     <nav class="tabbar">${tabs.map(([k, l, ic]) => `<a href="${k === '+' ? '#plus' : '#' + k}" data-t="${k}" class="${k === '+' ? 'plus' : ''}">${ICON[ic]}<span>${l}</span></a>`).join('')}</nav>`;
   $('#bell').onclick = () => go('notif');

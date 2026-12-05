@@ -22,7 +22,7 @@ export function jobCard(j, { who = false } = {}) {
   const st = stateOf(j);
   return `<button class="job ${st.k}" data-job="${j.id}">
     <span class="ji">${esc(j.icon || '📌')}</span>
-    <span class="jt"><b>${esc(j.title)}</b><small>${who ? esc(nameOf(j.staff_id)) + ' · ' : ''}${j.grp ? '👥 cả ca · ' : ''}${j.proof === 'photo' ? '📷 Ảnh' : '☑️ Bấm xong'} · hạn ${vnHM(j.due_at)}</small></span>
+    <span class="jt"><b>${esc(j.title)}</b><small>${who ? esc(nameOf(j.staff_id)) + ' · ' : ''}${j.grp ? '👥 Cả ca · ' : ''}${j.proof === 'photo' ? '📷 Ảnh' : '☑️ Bấm xong'} · Hạn ${vnHM(j.due_at)}</small></span>
     <span class="chip ${st.c}">${esc(st.t)}</span></button>`;
 }
 
@@ -33,7 +33,7 @@ export async function openSubmit(j, after) {
   if (j.grp) try { mates = (await api.jobs(j.day)).filter(x => x.grp === j.grp).map(x => nameOf(x.staff_id)); } catch (e) { }
   const photos = (j.photos || []).map(p => `<img src="${esc(p.u)}" data-z="${esc(p.u)}" alt="ảnh">`).join('');
   const head = `<div class="jh"><span class="ji big">${esc(j.icon || '📌')}</span><div><b>${esc(j.title)}</b>
-    <div class="mut">${esc(nameOf(j.staff_id))} · mở ${vnHM(j.open_at)} · hạn ${when(j.due_at)}</div></div><span class="chip ${st.c}">${esc(st.t)}</span></div>
+    <div class="mut">${esc(nameOf(j.staff_id))} · Mở ${vnHM(j.open_at)} · Hạn ${when(j.due_at)}</div></div><span class="chip ${st.c}">${esc(st.t)}</span></div>
     ${j.grp ? `<div class="note grp">👥 <b>Việc chung của ca</b>${mates.length ? ': ' + mates.map(esc).join(', ') : ''}. Chỉ cần 1 người nộp ảnh là xong cho cả ca.</div>` : ''}
     ${j.note ? `<div class="note">${esc(j.note).replace(/\n/g, '<br>')}</div>` : ''}
     ${j.ai_check && j.status !== 'done' ? `<div class="mut sm">🤖 AI sẽ xem ảnh có đúng việc không. Chụp rõ nội dung công việc.</div>` : ''}
@@ -49,7 +49,7 @@ export async function openSubmit(j, after) {
   } else if (st.k === 'wait' && !ql) {
     body += `<div class="note">🔒 Chưa tới giờ nộp. Mở lúc ${vnHM(j.open_at)}.</div>`;
   } else if (mine || ql) {
-    if (j.proof === 'photo') body += `<label class="pick">📷 Chụp / chọn ảnh <small>(${j.min_photos}–${j.max_photos} ảnh)</small>
+    if (j.proof === 'photo') body += `<label class="pick">📷 Chụp hoặc chọn ảnh <small>Từ ${j.min_photos} đến ${j.max_photos} ảnh</small>
         <input type="file" accept="image/*" multiple hidden></label><div class="thumbs" id="pv"></div>`;
     body += `<textarea id="jn" rows="2" placeholder="Ghi chú (không bắt buộc)"></textarea>
       <button class="btn wide" id="go" ${j.proof === 'photo' ? 'disabled' : ''}>${j.proof === 'photo' ? 'Nộp ảnh' : '✅ Đã làm xong'}${!mine ? ' (nộp hộ)' : ''}</button>`;

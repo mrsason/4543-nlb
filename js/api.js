@@ -39,6 +39,12 @@ async function real() {
       const me = await api.session(); if (!me) { await sb.auth.signOut(); throw new Error('Tài khoản chưa được kích hoạt'); }
       return me;
     },
+    async imgUpload(kind, file) {
+      const blob = await compress(file, 1800, 0.85); // ảnh báo cáo cần nét chữ
+      const path = `baocao/${kind}-${Date.now()}.jpg`;
+      chk(await sb.storage.from('proof').upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
+      chk(await sb.rpc('img_set', { p_kind: kind, p_url: sb.storage.from('proof').getPublicUrl(path).data.publicUrl, p_name: file.name || null }));
+    },
     async changePw(pw) { const { error } = await sb.auth.updateUser({ password: 'dmx4543#' + fold(pw) }); if (error) throw new Error(error.message); },
     async logout() { await sb.auth.signOut(); ME = null; },
     async loginList() { return chk(await sb.rpc('login_list')) || []; },
@@ -47,7 +53,7 @@ async function real() {
     async kv() {
       const t = vnDate(), m2 = addDays(t, -62);
       const [a, b, c, d] = await Promise.all([
-        sb.from('kv').select('key,val').not('key', 'like', 'lk|%').not('key', 'like', 'rt|%').not('key', 'like', 'bccn|%').not('key', 'like', 'img|%').not('key', 'like', 'arch|%'),
+        sb.from('kv').select('key,val').not('key', 'like', 'lk|%').not('key', 'like', 'rt|%').not('key', 'like', 'bccn|%').not('key', 'like', 'arch|%'),
         sb.from('kv').select('key,val').gte('key', 'lk|' + m2).lt('key', 'lk|~'),
         sb.from('kv').select('key,val').gte('key', 'bccn|' + m2).lt('key', 'bccn|~'),
         sb.from('kv').select('key,val').gte('key', 'rt|' + addDays(t, -2)).lt('key', 'rt|~'),
@@ -61,7 +67,7 @@ async function real() {
       const photos = []; let tk = null;
       if (files.length) try { tk = chk(await sb.rpc('upload_ticket', { p_id: job.id })); } catch (e) { tk = null; }
       const one = async (f, i) => {
-        const blob = f.type === 'image/jpeg' && f.size < 350e3 ? f : await compress(f);
+        const blob = f.type === 'image/jpeg' && f.size < 120e3 ? f : await compress(f);
         if (tk && tk.url) { // lưu thẳng vào Google Drive của quản lý (đúng thư mục)
           const b = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
           const res = await (await fetch(tk.url, { method: 'POST', body: JSON.stringify({ m: tk.m, h: tk.h, i, b }) })).json();
@@ -122,9 +128,10 @@ async function demo() {
     ['nv4', 'Nhân viên D', 'Dũng', 'nv'], ['pg-a', 'PG E', 'Em', 'pg'], ['ql', 'Quản lý', 'QL', 'ql'],
   ].map(([id, ten, ngan, role], i) => ({ id, ten, ngan, role, active: true, sort: i }));
   const T = [
-    { id: 1, title: 'Share bài ca sáng', icon: '📣', cat: 'share', who: 'all', dows: [1, 2, 3, 4, 5, 6, 7], open_hm: '09:00', due_hm: '11:00', proof: 'photo', min_photos: 1, max_photos: 5, note: 'Share 5 bài mới nhất + bài ghim, mỗi bài 10 lần. Up ảnh chụp màn hình đã share.', link: 'https://www.facebook.com/profile.php?id=61583970256246', sort: 1, active: true },
-    { id: 2, title: 'Share bài ca chiều', icon: '📣', cat: 'share', who: 'all', dows: [1, 2, 3, 4, 5, 6, 7], open_hm: '13:30', due_hm: '19:00', proof: 'photo', min_photos: 1, max_photos: 5, note: 'Share các bài mới + bài ghim, mỗi bài 10 lần.', link: 'https://www.facebook.com/profile.php?id=61583970256246', sort: 2, active: true },
-    { id: 3, title: 'Vệ sinh siêu thị', icon: '🧹', cat: 'vesinh', who: 'all', dows: [1, 2, 3, 4, 5, 6, 7], open_hm: '07:30', due_hm: '21:30', proof: 'photo', min_photos: 1, max_photos: 5, note: 'Vệ sinh khu vực phụ trách, up ảnh sau khi làm xong.', link: null, sort: 3, active: true },
+    { id: 1, title: 'Share bài ca sáng', icon: '📣', cat: 'share', who: 'all', dows: [1, 2, 3, 4, 5, 6, 7], open_hm: '09:00', due_hm: '11:00', proof: 'photo', min_photos: 1, max_photos: 3, note: 'Share 5 bài mới nhất + bài ghim, mỗi bài 10 lần. Up ảnh chụp màn hình đã share.', link: 'https://www.facebook.com/profile.php?id=61583970256246', sort: 1, active: true },
+    { id: 2, title: 'Share bài ca chiều', icon: '📣', cat: 'share', who: 'all', dows: [1, 2, 3, 4, 5, 6, 7], open_hm: '13:30', due_hm: '19:00', proof: 'photo', min_photos: 1, max_photos: 3, note: 'Share các bài mới + bài ghim, mỗi bài 10 lần.', link: 'https://www.facebook.com/profile.php?id=61583970256246', sort: 2, active: true },
+    { id: 3, title: 'Vệ sinh siêu thị', icon: '🧹', cat: 'vesinh', who: 'all', dows: [1, 2, 3, 4, 5, 6, 7], open_hm: '07:30', due_hm: '21:30', proof: 'photo', min_photos: 1, max_photos: 3, note: 'Vệ sinh khu vực phụ trách, up ảnh sau khi làm xong.', link: null, sort: 3, active: true },
+    { id: 4, title: 'Up hình tác phong', icon: '👔', cat: 'tacphong', who: 'all', dows: [1, 2, 3, 4, 5, 6, 7], open_hm: '06:00', due_hm: '09:00', proof: 'photo', min_photos: 1, max_photos: 3, due_mode: 'vao_ca', active: true, note: 'Chụp ảnh tác phong lúc vào ca: đầu tóc gọn gàng, đeo bảng tên, quần áo thẳng; nữ đánh son. Hạn là giờ vào ca theo lịch (không có giờ cụ thể: sáng 9h, chiều 15h).' },
   ];
   const CA = [['Chuyển kho Online / Giao hàng qua đối tác', '⛔', 'Đầu ca sáng', '07:30', '08:00', [1, 2]], ['Thay đổi giá · Sắp tủ Phone & khoá tủ', '⛔', 'Đầu ca sáng', '07:30', '08:30', [1, 2]],
     ['Dọn dẹp quầy bàn ghế, sàn sau HTKT – Thu ngân', '📌', 'Đầu ca sáng', '07:30', '09:00', [1, 2]], ['Off đèn kho · bật Line tivi Vách + 2 line gần gương', '📌', 'Đầu ca sáng', '07:30', '09:00', [1, 2]],
@@ -132,8 +139,8 @@ async function demo() {
     ['Sắp tủ Phone & khoá tủ (ca chiều)', '⛔', 'Đầu ca chiều', '14:00', '15:30', [4]], ['Dọn dẹp quầy bàn ghế, sàn sau HTKT – Thu ngân (ca chiều)', '📌', 'Đầu ca chiều', '14:00', '15:30', [4]],
     ['Cuối ngày · Chuyển kho online', '🌙', 'Cuối ngày', '20:30', '21:50', [5, 6]], ['Cuối ngày · Nhập PO', '🌙', 'Cuối ngày', '20:30', '21:50', [5, 6]], ['Cuối ngày · Up hình máy cũ', '🌙', 'Cuối ngày', '20:30', '21:50', [5, 6]],
     ['Cuối ngày · Tạo Job chuyển kho + thống kê Job tồn', '🌙', 'Cuối ngày', '20:30', '21:50', [5, 6]], ['Cuối ngày · Dọn dẹp quầy bàn ghế', '🌙', 'Cuối ngày', '20:30', '21:50', [5, 6]]];
-  CA.forEach(([title, icon, nhom, open_hm, due_hm, slots], i) => T.push({ id: 10 + i, title, icon, cat: 'ca', who: 'nv', scope: 'shift', slots, nhom, dows: [1, 2, 3, 4, 5, 6, 7], open_hm, due_hm, proof: 'photo', min_photos: 1, max_photos: 5, note: 'Up ảnh để hoàn tất. Chỉ cần 1 người trong ca nộp.', ai_check: true, sort: 10 + i, active: true }));
-  T.slice(0, 3).forEach(t => { t.nhom = 'Hằng ngày'; t.scope = 'each'; });
+  CA.forEach(([title, icon, nhom, open_hm, due_hm, slots], i) => T.push({ id: 10 + i, title, icon, cat: 'ca', who: 'nv', scope: 'shift', slots, nhom, dows: [1, 2, 3, 4, 5, 6, 7], open_hm, due_hm, proof: 'photo', min_photos: 1, max_photos: 3, note: 'Up ảnh để hoàn tất. Chỉ cần 1 người trong ca nộp.', ai_check: true, sort: 10 + i, active: true }));
+  T.slice(0, 3).forEach(t => { t.nhom = 'Hằng ngày'; t.scope = 'each'; }); T[3].nhom = 'Vào ca'; T[3].scope = 'each';
   const ts = (d, hm) => new Date(d + 'T' + hm + ':00+07:00').toISOString();
   const ph = (t, c) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="300" height="400" fill="${c}"/><text x="150" y="200" font-family="Arial" font-size="22" fill="#fff" text-anchor="middle">${t}</text></svg>`);
   let J = [], seq = 1;
@@ -141,16 +148,16 @@ async function demo() {
   for (const d of [addDays(today, -1), today]) for (const t of T.filter(x => x.scope !== 'shift')) for (const s of S.filter(x => x.role !== 'ql')) {
     const due = ts(d, t.due_hm), past = new Date(due) < nowHM, k = (s.sort * 7 + t.id * 3) % 10;
     const done = past ? k < 8 : (new Date(ts(d, t.open_hm)) < nowHM && k < 4);
-    J.push({ id: seq++, title: t.title, icon: t.icon, cat: t.cat, staff_id: s.id, day: d, open_at: ts(d, t.open_hm), due_at: due, proof: 'photo', min_photos: 1, max_photos: 5, note: t.note, link: t.link, template_id: t.id,
+    J.push({ id: seq++, title: t.title, icon: t.icon, cat: t.cat, staff_id: s.id, day: d, open_at: ts(d, t.open_hm), due_at: due, proof: 'photo', min_photos: 1, max_photos: 3, note: t.note, link: t.link, template_id: t.id,
       status: s.id === 'pg-lan' && d === today ? 'off' : done ? 'done' : 'todo', off_reason: s.id === 'pg-lan' && d === today ? 'Lịch OFF' : null,
       done_at: done ? new Date(new Date(ts(d, t.open_hm)).getTime() + (k * 17 + 10) * 60000).toISOString() : null, late: done && k === 7,
-      nhom: 'Hằng ngày', photos: done ? [{ u: ph(t.icon === '🧹' ? 'Ảnh vệ sinh' : 'Ảnh share', t.icon === '🧹' ? '#7b1e3a' : '#1f4e9c') }] : [] });
+      nhom: t.nhom || 'Hằng ngày', photos: done ? [{ u: ph(t.icon === '🧹' ? 'Ảnh vệ sinh' : 'Ảnh share', t.icon === '🧹' ? '#7b1e3a' : '#1f4e9c') }] : [] });
   }
   const SANG = ['nv1', 'nv2'], CHIEU = ['nv3', 'nv4'];
   for (const d of [addDays(today, -1), today]) for (const t of T.filter(x => x.scope === 'shift')) {
     const mem = t.slots[0] <= 2 ? SANG : CHIEU, grp = 'tpl:' + t.id + ':' + d, due = ts(d, t.due_hm), past = new Date(due) < nowHM;
     const k = (t.id * 5 + (d === today ? 1 : 3)) % 7, done = past ? k !== 3 : (new Date(ts(d, t.open_hm)) < nowHM && k < 3), by = mem[k % mem.length];
-    for (const sid of mem) J.push({ id: seq++, title: t.title, icon: t.icon, cat: 'ca', nhom: t.nhom, grp, staff_id: sid, day: d, open_at: ts(d, t.open_hm), due_at: due, proof: 'photo', min_photos: 1, max_photos: 5, note: t.note, template_id: t.id,
+    for (const sid of mem) J.push({ id: seq++, title: t.title, icon: t.icon, cat: 'ca', nhom: t.nhom, grp, staff_id: sid, day: d, open_at: ts(d, t.open_hm), due_at: due, proof: 'photo', min_photos: 1, max_photos: 3, note: t.note, template_id: t.id,
       status: done ? 'done' : 'todo', done_by: done ? by : null, done_at: done ? new Date(new Date(due).getTime() - (k + 2) * 6e5).toISOString() : null, late: false, ai_check: true,
       ai_status: done ? (k === 1 ? 'bad' : 'ok') : null, ai_note: done && k === 1 ? 'Ảnh không thấy tủ điện thoại' : null,
       photos: done ? [{ u: ph('Ảnh ' + t.icon, '#0f7c8c') }] : [] });
@@ -179,6 +186,7 @@ async function demo() {
     },
     async logout() { sessionStorage.removeItem('demo-me'); ME = null; },
     async changePw() { },
+    async imgUpload() { },
     async loginList() { return S.filter(s => s.role !== 'ql').map(({ id, ngan, role }) => ({ id, ngan, role })); },
     async staff() { return S; }, async settings() { return { LAST_SYNC: new Date().toISOString(), LINKS: { diemDanh: 'https://is.gd/diemdanh4543', toRoi: 'https://tinyurl.com/toroi4543', baoCao: 'https://is.gd/dmxhkb' } }; },
     async kv() { return wait(KV); }, async generate() { },

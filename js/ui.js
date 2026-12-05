@@ -51,7 +51,7 @@ export function zoom(src) {
 }
 
 /* ---- nén ảnh trước khi tải lên (≈ 1280px, JPEG 0.72) ---- */
-export function compress(file, max = 1280, q = 0.72) {
+export function compress(file, max = 1024, q = 0.6) {
   return new Promise((ok, no) => {
     const url = URL.createObjectURL(file); const im = new Image();
     im.onload = () => {
