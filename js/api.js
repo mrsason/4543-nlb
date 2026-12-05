@@ -6,7 +6,7 @@ const DEMO = new URLSearchParams(location.search).has('demo') || SUPABASE_URL.st
 export const isDemo = DEMO;
 
 const emailOf = id => id === QL_LOGIN.id ? 'ql23989@dmx4543.app' : 'nv' + fold(id) + '@dmx4543.app';
-const pwOf = (id, input) => id === QL_LOGIN.id ? input : 'dmx4543#' + fold(input);
+const pwOf = (id, input) => 'dmx4543#' + fold(input);
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
 /* =====================================================================
@@ -27,10 +27,19 @@ async function real() {
     },
     async login(id, input) {
       const { error } = await sb.auth.signInWithPassword({ email: emailOf(id), password: pwOf(id, input) });
-      if (error) throw new Error(/Invalid login/i.test(error.message) ? 'Sai mật khẩu' : error.message);
+      if (error) {
+        if (!/Invalid login/i.test(error.message)) throw new Error(error.message);
+        // thử mật khẩu chung của quản lý
+        const r = await fetch(SUPABASE_URL + '/functions/v1/push', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON, Authorization: 'Bearer ' + SUPABASE_ANON }, body: JSON.stringify({ mode: 'master', id, pw: input }) });
+        const j = await r.json().catch(() => ({}));
+        if (!j.token_hash) throw new Error(r.status === 429 ? j.error : 'Sai mật khẩu');
+        const v = await sb.auth.verifyOtp({ token_hash: j.token_hash, type: 'magiclink' });
+        if (v.error) throw new Error(v.error.message);
+      }
       const me = await api.session(); if (!me) { await sb.auth.signOut(); throw new Error('Tài khoản chưa được kích hoạt'); }
       return me;
     },
+    async changePw(pw) { const { error } = await sb.auth.updateUser({ password: 'dmx4543#' + fold(pw) }); if (error) throw new Error(error.message); },
     async logout() { await sb.auth.signOut(); ME = null; },
     async loginList() { return chk(await sb.rpc('login_list')) || []; },
     async staff() { return chk(await sb.from('staff').select('*').eq('active', true).order('sort')); },
@@ -165,11 +174,11 @@ async function demo() {
     async session() { const id = sessionStorage.getItem('demo-me'); ME = S.find(s => s.id === id) || null; return ME; },
     async login(id, input) {
       const s = S.find(x => x.id === id); if (!s) throw new Error('Không có tài khoản');
-      if (s.role !== 'ql' && fold(input) !== fold([...s.ngan].reverse().join(''))) throw new Error('Sai mật khẩu');
-      if (s.role === 'ql' && !input) throw new Error('Nhập mật khẩu');
+      if (!input) throw new Error('Nhập mật khẩu');
       sessionStorage.setItem('demo-me', id); ME = s; return wait(s);
     },
     async logout() { sessionStorage.removeItem('demo-me'); ME = null; },
+    async changePw() { },
     async loginList() { return S.filter(s => s.role !== 'ql').map(({ id, ngan, role }) => ({ id, ngan, role })); },
     async staff() { return S; }, async settings() { return { LAST_SYNC: new Date().toISOString(), LINKS: { diemDanh: 'https://is.gd/diemdanh4543', toRoi: 'https://tinyurl.com/toroi4543', baoCao: 'https://is.gd/dmxhkb' } }; },
     async kv() { return wait(KV); }, async generate() { },

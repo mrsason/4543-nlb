@@ -33,10 +33,11 @@ export async function render(v) {
       <button class="btn" data-job="${next.id}">${next.proof === 'photo' ? '📷 Nộp ngay' : '✅ Xong'}</button></section>`; }
 
   const NH = ['Đầu ca sáng', 'Hằng ngày', 'Đầu ca chiều', 'Định kỳ tuần', 'Cuối ngày'];
-  const groups = {}; mine.forEach(j => (groups[j.nhom || (j.template_id ? 'Hằng ngày' : 'Việc được giao')] ||= []).push(j));
+  const todo = mine.filter(j => j.status !== 'done' && j.status !== 'off');
+  const groups = {}; todo.forEach(j => (groups[j.nhom || (j.template_id ? 'Hằng ngày' : 'Việc được giao')] ||= []).push(j));
   const keys = Object.keys(groups).sort((a, b) => ((NH.indexOf(a) + 1 || 9) - (NH.indexOf(b) + 1 || 9)));
-  h += card('Việc hôm nay', (mine.length ? keys.map(k => `<div class="jg"><div class="jg-h">${esc(k)}<small>${groups[k].filter(j => j.status === 'done').length}/${groups[k].filter(j => j.status !== 'off').length}</small></div><div class="jobs">${groups[k].map(j => jobCard(j)).join('')}</div></div>`).join('') : empty('Hôm nay chưa có việc.'))
-    + `<button class="link-btn" id="off">${off ? '↩️ Bỏ "Hôm nay nghỉ"' : '🌙 Hôm nay nghỉ (không tính trễ)'}</button>`, 'g', `${doneN}/${needN} xong`);
+  h += card('Việc hôm nay', (todo.length ? keys.map(k => `<div class="jg"><div class="jg-h">${esc(k)}<small>còn ${groups[k].length}</small></div><div class="jobs">${groups[k].map(j => jobCard(j)).join('')}</div></div>`).join('') : empty(needN ? 'Đã xong hết việc hôm nay 👍' : 'Hôm nay chưa có việc.'))
+    + `<button class="link-btn" id="off">${off ? '↩️ Bỏ "Hôm nay nghỉ"' : '🌙 Hôm nay nghỉ (không tính trễ)'}</button>`, 'g', `còn ${todo.length} việc`);
 
   const r = rounds.find(x => !roundInfo(x).ended);
   if (r && !isPG()) h += await commitCard(r);

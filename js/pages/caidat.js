@@ -27,7 +27,7 @@ export async function render(v) {
     <label class="fl">Dán khoá Gemini (lấy ở aistudio.google.com → Get API key, hoặc khoá đang dùng cho web Dữ Liệu 4543)</label>
     <input id="gk" type="password" placeholder="AIza…" autocomplete="off"><button class="btn wide ghost" id="gss">Lưu khoá</button>
     <p class="mut sm">Khoá lưu trên máy chủ, web không đọc lại được.</p>`, 'p')
-  + card('ℹ️ Đăng nhập', `<p>NV/PG: chọn tên → mật khẩu là tên gọi viết ngược, không dấu (Sử → <b>us</b>, Thuận → <b>nauht</b>).</p><p>Quản lý: chọn 🔑 Quản lý → mật khẩu anh tự đặt trong Supabase.</p>`, 'b');
+  + card('ℹ️ Đăng nhập', `<p>NV/PG: chọn tên → mật khẩu mặc định <b>4543</b>, tự đổi trong ☰ Thêm.</p><p>Quản lý: chọn 🔑 Quản lý → mật khẩu chung của anh. Mật khẩu chung này cũng vào được tài khoản của mọi NV/PG.</p>`, 'b');
   v.querySelector('#gs').onclick = async () => {
     try { const code = script(api.url, await api.syncSecret()); const pre = v.querySelector('#code'); pre.textContent = code; pre.hidden = false;
       await navigator.clipboard.writeText(code); toast('Đã chép mã, dán vào Apps Script', 'ok'); } catch (e) { toast(errMsg(e), 'err'); }

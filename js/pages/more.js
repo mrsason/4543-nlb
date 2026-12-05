@@ -1,7 +1,7 @@
 /* ☰ Thêm */
 import { api, isDemo } from '../api.js';
 import { S, isQL, isPG } from '../state.js';
-import { esc, avatar, confirmBox } from '../ui.js';
+import { esc, avatar, confirmBox, toast, errMsg } from '../ui.js';
 import { APP_VER, APP_NAME } from '../config.js';
 
 export async function render(v) {
@@ -20,7 +20,16 @@ export async function render(v) {
     ${L.toRoi ? item(L.toRoi, '📄', 'Tờ rơi 4543') : ''}
     ${L.pmh ? item(L.pmh, '🎟️', 'Phiếu mua hàng giờ vàng') : ''}
   </div></section>`;
+  if (!isQL()) h += `<section class="card"><div class="band b"><span>🔑 Đổi mật khẩu</span></div><div class="cb">
+    <p class="mut sm">Mật khẩu mặc định là 4543. Đổi hay không tuỳ bạn.</p>
+    <input id="p1" type="password" autocomplete="new-password" placeholder="Mật khẩu mới (ít nhất 4 ký tự)">
+    <input id="p2" type="password" autocomplete="new-password" placeholder="Nhập lại mật khẩu mới">
+    <button class="btn wide" id="cp">Lưu mật khẩu mới</button></div></section>`;
   h += `<button class="btn ghost wide danger" id="lo">Đăng xuất</button><p class="mut c sm">${APP_NAME} · v${APP_VER}${isDemo ? ' · bản xem thử' : ''}</p>`;
   v.innerHTML = h;
+  const cp = v.querySelector('#cp');
+  if (cp) cp.onclick = async () => { const a = v.querySelector('#p1').value.trim(), b = v.querySelector('#p2').value.trim();
+    if (a.length < 4) return toast('Mật khẩu ít nhất 4 ký tự', 'err'); if (a !== b) return toast('Hai lần nhập không khớp', 'err');
+    cp.disabled = true; try { await api.changePw(a); toast('Đã đổi mật khẩu', 'ok'); v.querySelector('#p1').value = v.querySelector('#p2').value = ''; } catch (e) { toast(errMsg(e), 'err'); } cp.disabled = false; };
   v.querySelector('#lo').onclick = async () => { if (await confirmBox('Đăng xuất khỏi máy này?', 'Đăng xuất')) { await api.logout(); location.hash = ''; location.reload(); } };
 }
