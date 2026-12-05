@@ -12,7 +12,7 @@ export async function render(v) {
   if (N) {
     h += card('Lịch nhân viên', `<div class="legend"><span class="ca s">Sáng 7:30–15:00</span><span class="ca c">Chiều 15:00–22:00</span><span class="ca g">Ca ghép</span><span class="ca o">OFF</span></div>
     <div class="scroll"><table class="lich"><thead><tr><th class="l">NV</th>${dayHead(N.ngay)}</tr></thead><tbody>${N.nv.map(([t, g, d]) => `<tr class="${fold(t) === fold(me.ten) ? 'me' : ''}"><td class="l"><b>${esc(t.split(' ').pop())}</b><small>${String(g).replace('.', ',')}h</small></td>${d.map(a => { const [x, c] = lab(a); const hh = (a || []).reduce((s, i) => s + (H[i] || 0), 0); return `<td><span class="ca ${c}">${x}</span>${hh ? `<small>${String(hh).replace('.', ',')}h</small>` : ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
-    <div class="mut sm">Ca 1 ${SLOTS[1].join('–')} · 2 ${SLOTS[2].join('–')} · 3 ${SLOTS[3].join('–')} · 4 ${SLOTS[4].join('–')} · 5 ${SLOTS[5].join('–')} · 6 ${SLOTS[6].join('–')}${N.capNhat ? ' · cập nhật ' + esc(N.capNhat) : ''}</div>`, 'b', 'Tuần ' + esc(N.tuan));
+    <div class="mut sm">Ca 1 ${SLOTS[1].join('–')} · 2 ${SLOTS[2].join('–')} · 3 ${SLOTS[3].join('–')} · 4 ${SLOTS[4].join('–')} · 5 ${SLOTS[5].join('–')} · 6 ${SLOTS[6].join('–')}${N.capNhat ? ' · Cập nhật ' + esc(N.capNhat) : ''}</div>`, 'b', 'Tuần ' + esc(N.tuan));
   }
   if (L) {
     const c = { 'Sáng': 's', 'Chiều': 'c', 'Gãy': 'g', 'Off': 'o' };

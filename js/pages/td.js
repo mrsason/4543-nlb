@@ -9,7 +9,7 @@ export async function render(v, [sub]) {
   const c = lk();
   let h = isQL() ? '' : seg('td', [['me', 'Của tôi'], ['st', 'Siêu thị']], TAB);
   if (!c) { v.innerHTML = h + empty('Chưa có số lũy kế.'); return; }
-  h += `<div class="upd">🕒 Lũy kế đến hết ${dm(c.s.den)} · ${c.dq}/${c.N} ngày · môn sắp theo % dự kiến cao → thấp</div>`;
+  h += `<div class="upd">🕒 Lũy kế đến hết ${dm(c.s.den)} · ${c.dq}/${c.N} ngày · Môn sắp theo % dự kiến cao → thấp</div>`;
   h += TAB === 'me' ? mine(c) : store(c);
   v.innerHTML = h;
   v.onclick = e => { const b = e.target.closest('[data-seg="td"] button'); if (b) { TAB = b.dataset.v; render(v, []); } };

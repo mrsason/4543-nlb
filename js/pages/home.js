@@ -22,9 +22,9 @@ export async function render(v) {
   let h = `<section class="hero">
     <div class="hr1">${avatar(me.ngan, me.id)}<div><div class="hi">Chào ${esc(me.ngan)} 👋</div>
     <div class="hs">${DOWL[dowOf(t)]}, ${dm(t)} · ${sh ? (sh.off ? '<b>Hôm nay OFF</b>' : `Ca <b>${esc(sh.label)}</b> ${esc(sh.txt || '')}`) : 'Chưa có lịch ca tuần này'}</div></div></div>
-    <div class="hr2"><div><b>${doneN}/${needN}</b><span>việc xong</span></div>
+    <div class="hr2"><div><b>${doneN}/${needN}</b><span>Việc xong</span></div>
       ${my ? `<div><b>${pct(my.p)}</b><span>DT dự kiến</span></div><div><b>${my.somon}/${c.rows.length}</b><span>môn về đích</span></div><div><b>#${rk?.hang ?? '–'}</b><span>hạng tổng</span></div>`
-        : `<div><b>${mine.filter(j => stateOf(j).k === 'over').length}</b><span>quá hạn</span></div>`}</div></section>`;
+        : `<div><b>${mine.filter(j => stateOf(j).k === 'over').length}</b><span>Quá hạn</span></div>`}</div></section>`;
 
   h += await pushCard();
 
@@ -32,12 +32,12 @@ export async function render(v) {
     h += `<section class="next ${st.k}"><div class="nx-l"><span class="nx-tag">Việc tiếp theo</span><b>${esc(next.icon)} ${esc(next.title)}</b><small>${esc(st.t)}</small></div>
       <button class="btn" data-job="${next.id}">${next.proof === 'photo' ? '📷 Nộp ngay' : '✅ Xong'}</button></section>`; }
 
-  const NH = ['Đầu ca sáng', 'Hằng ngày', 'Đầu ca chiều', 'Định kỳ tuần', 'Cuối ngày'];
+  const NH = ['Vào ca', 'Đầu ca sáng', 'Hằng ngày', 'Đầu ca chiều', 'Định kỳ tuần', 'Cuối ngày'];
   const todo = mine.filter(j => j.status !== 'done' && j.status !== 'off');
   const groups = {}; todo.forEach(j => (groups[j.nhom || (j.template_id ? 'Hằng ngày' : 'Việc được giao')] ||= []).push(j));
   const keys = Object.keys(groups).sort((a, b) => ((NH.indexOf(a) + 1 || 9) - (NH.indexOf(b) + 1 || 9)));
-  h += card('Việc hôm nay', (todo.length ? keys.map(k => `<div class="jg"><div class="jg-h">${esc(k)}<small>còn ${groups[k].length}</small></div><div class="jobs">${groups[k].map(j => jobCard(j)).join('')}</div></div>`).join('') : empty(needN ? 'Đã xong hết việc hôm nay 👍' : 'Hôm nay chưa có việc.'))
-    + `<button class="link-btn" id="off">${off ? '↩️ Bỏ "Hôm nay nghỉ"' : '🌙 Hôm nay nghỉ (không tính trễ)'}</button>`, 'g', `còn ${todo.length} việc`);
+  h += card('Việc hôm nay', (todo.length ? keys.map(k => `<div class="jg"><div class="jg-h">${esc(k)}<small>Còn ${groups[k].length}</small></div><div class="jobs">${groups[k].map(j => jobCard(j)).join('')}</div></div>`).join('') : empty(needN ? 'Đã xong hết việc hôm nay 👍' : 'Hôm nay chưa có việc.'))
+    + `<button class="link-btn" id="off">${off ? '↩️ Bỏ "Hôm nay nghỉ"' : '🌙 Hôm nay nghỉ (không tính trễ)'}</button>`, 'g', `Còn ${todo.length} việc`);
 
   const r = rounds.find(x => !roundInfo(x).ended);
   if (r && !isPG()) h += await commitCard(r);

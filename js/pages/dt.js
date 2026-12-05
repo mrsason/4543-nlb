@@ -1,6 +1,7 @@
 /* 💰 Doanh thu: Của tôi / Siêu thị */
 import { S, isPG, isQL, lk, myLK, today as todayDT, staffById } from '../state.js';
 import { E } from '../engine.js';
+import { reportImgs, bindReportImgs } from './anh.js';
 import { esc, fmt, pct, dm, kpi, card, bar, cls, seg, empty, addDays, vnDate, dayLabel } from '../ui.js';
 
 let TAB = 'me';
@@ -8,12 +9,14 @@ export async function render(v, [sub]) {
   if (sub) TAB = sub; if (isPG() || isQL()) TAB = 'st';
   const c = lk();
   let h = (isPG() || isQL()) ? '' : seg('dt', [['me', 'Của tôi'], ['st', 'Siêu thị']], TAB);
-  if (!c) { v.innerHTML = h + empty('Chưa có số lũy kế. Số sẽ hiện sau khi Kha cập nhật LKNV.'); return; }
+  if (TAB === 'st') h += reportImgs();
+  if (!v.__ri) { v.__ri = 1; bindReportImgs(v, () => render(v, [])); }
+  if (!c) { v.innerHTML = h + empty('Chưa có số lũy kế. Số sẽ hiện sau khi quản lý cập nhật LKNV.'); return; }
   h += TAB === 'me' ? mine(c) : store(c);
   v.innerHTML = h;
   v.onclick = e => { const b = e.target.closest('[data-seg="dt"] button'); if (b) { TAB = b.dataset.v; render(v, []); } };
 }
-const upd = c => `<div class="upd">🕒 Lũy kế đến hết ${dm(c.s.den)} · ${c.dq}/${c.N} ngày${c.s.luc ? ' · cập nhật ' + esc(c.s.luc) : ''}</div>`;
+const upd = c => `<div class="upd">🕒 Lũy kế đến hết ${dm(c.s.den)} · ${c.dq}/${c.N} ngày${c.s.luc ? ' · Cập nhật ' + esc(c.s.luc) : ''}</div>`;
 
 function mine(c) {
   const me = myLK(c); if (!me) return empty('Chưa có số của bạn trong LKNV.');

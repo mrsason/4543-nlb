@@ -12,8 +12,8 @@ export async function render(v) {
   const ps = await api.privateStatus().catch(() => ({}));
   v.innerHTML = card('1 · Apps Script: đồng bộ kho số + lưu ảnh vào Drive', `
     <p>Số LKNV / realtime / BCCN / lịch tuần vẫn nhập vào sheet <b>Dữ Liệu 4543 – Kho dữ liệu</b> như cũ. Một Apps Script của anh tự đẩy sang app 5 phút / lần, và nhận ảnh NV nộp để lưu vào Drive của anh.</p>
-    <div class="kps k2"><div class="kp ${last ? 'ok' : 'low'}"><div class="l">Đồng bộ gần nhất</div><div class="v sm">${last ? when(last) : 'chưa có'}</div></div>
-      <div class="kp ${drive ? 'ok' : 'low'}"><div class="l">Lưu ảnh vào Drive</div><div class="v sm">${drive ? 'đã nối' : 'chưa nối'}</div></div></div>
+    <div class="kps k2"><div class="kp ${last ? 'ok' : 'low'}"><div class="l">Đồng bộ gần nhất</div><div class="v sm">${last ? when(last) : 'Chưa có'}</div></div>
+      <div class="kp ${drive ? 'ok' : 'low'}"><div class="l">Lưu ảnh vào Drive</div><div class="v sm">${drive ? 'Đã nối' : 'Chưa nối'}</div></div></div>
     <ol class="steps"><li>Mở <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com → Dự án mới</a>, đặt tên <b>App 4543</b>.</li>
     <li>Xoá mã mẫu, dán mã (bấm <b>Chép mã</b>), 💾 Lưu.</li>
     <li>Chọn hàm <b>caiDat</b> → ▶ Chạy → cho phép quyền (Sheet + Drive).</li>
@@ -21,9 +21,9 @@ export async function render(v) {
     <button class="btn wide" id="gs">📋 Chép mã Apps Script</button><pre class="code" id="code" hidden></pre>
     <label class="fl">URL ứng dụng web (…/exec)</label><input id="du" value="${esc(drive)}" placeholder="https://script.google.com/macros/s/…/exec">
     <button class="btn wide ghost" id="ds">Lưu URL</button>
-    <p class="mut sm">Ảnh lưu: share bài / vệ sinh → <b>Pic_DiemDanh4543 / tháng / ngày / Share bài | Vệ sinh</b> · tờ rơi, roadshow → <b>Ảnh Tờ rơi & Roadshow 4543 / tháng / …</b> · việc khác → <b>Ảnh công việc 4543 / Mã - Tên NV / Tên việc</b>. Chưa nối thì ảnh tạm lưu trên Supabase.</p>`, 'g')
+    <p class="mut sm">Ảnh lưu: share bài / vệ sinh → <b>Pic_DiemDanh4543 / tháng / ngày / Share bài | Vệ sinh</b> · Tờ rơi, roadshow → <b>Ảnh Tờ rơi & Roadshow 4543 / tháng / …</b> · Việc khác → <b>Ảnh công việc 4543 / Mã - Tên NV / Tên việc</b>. Chưa nối thì ảnh tạm lưu trên Supabase.</p>`, 'g')
   + card('2 · AI kiểm ảnh (Gemini)', `<p>AI xem ảnh các việc cố định có đúng việc không. Ảnh sai → báo anh và người nộp, anh bấm <b>✅ Ảnh đúng</b> hoặc <b>↩️ Bắt nộp lại</b>.</p>
-    <div class="kp ${ps.GEMINI_KEY ? 'ok' : 'low'}"><div class="l">Khoá Gemini</div><div class="v sm">${ps.GEMINI_KEY ? 'đã có' : 'chưa có'}${tick ? ' · máy chủ chạy ' + when(tick) : ''}</div></div>
+    <div class="kp ${ps.GEMINI_KEY ? 'ok' : 'low'}"><div class="l">Khoá Gemini</div><div class="v sm">${ps.GEMINI_KEY ? 'Đã có' : 'Chưa có'}${tick ? ' · Máy chủ chạy ' + when(tick) : ''}</div></div>
     <label class="fl">Dán khoá Gemini (lấy ở aistudio.google.com → Get API key, hoặc khoá đang dùng cho web Dữ Liệu 4543)</label>
     <input id="gk" type="password" placeholder="AIza…" autocomplete="off"><button class="btn wide ghost" id="gss">Lưu khoá</button>
     <p class="mut sm">Khoá lưu trên máy chủ, web không đọc lại được.</p>`, 'p')

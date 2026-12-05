@@ -6,7 +6,7 @@ import { esc, card, avatar, toast, errMsg, confirmBox, sheet } from '../ui.js';
 export async function render(v) {
   const ps = await api.pushStatus().catch(() => []);
   const on = id => (ps.find(p => p.staff_id === id)?.n || 0) > 0;
-  v.innerHTML = card(`Nhân viên · ${workers().length}`, `<div class="plist">${workers().map(s => `<div class="pi">${avatar(s.ngan, s.id)}<span><b>${esc(s.ten)}</b><small>${s.role === 'pg' ? 'PG' : 'Mã ' + esc(s.id)} · ${on(s.id) ? '🔔 đã bật thông báo' : '🔕 chưa bật thông báo'}</small></span>
+  v.innerHTML = card(`Nhân viên · ${workers().length}`, `<div class="plist">${workers().map(s => `<div class="pi">${avatar(s.ngan, s.id)}<span><b>${esc(s.ten)}</b><small>${s.role === 'pg' ? 'PG' : 'Mã ' + esc(s.id)} · ${on(s.id) ? '🔔 Đã bật thông báo' : '🔕 Chưa bật thông báo'}</small></span>
     <button class="btn sm ghost" data-rs="${s.id}">Đặt lại MK</button></div>`).join('')}</div>
     <p class="mut sm">Mật khẩu mặc định <b>4543</b>; NV tự đổi trong ☰ Thêm. "Đặt lại MK" đưa về 4543. Mật khẩu chung của anh vào được mọi tài khoản.</p>
     <button class="btn wide ghost" id="add">➕ Thêm nhân viên</button>`, 'g');

@@ -33,6 +33,6 @@ const short = t => t.split(' ').slice(-1)[0];
 function detail(c, x) {
   if (!x) return;
   sheet(`<div class="kps k3"><div class="kp"><div class="l">Hạng tổng</div><div class="v">#${x.hang}</div></div><div class="kp ${cls(x.p)}"><div class="l">DT dự kiến</div><div class="v">${pct(x.p)}</div></div><div class="kp ok"><div class="l">Môn về đích</div><div class="v">${x.somon}/${c.rows.length}</div></div></div>
-    <div class="mut sm">DT lũy kế ${fmt(x.dt, 1)} tr · cần ${fmt(x.tday, 1)} tr/ngày · hạng DT #${x.hDT} · hạng thi đua #${x.hTD}</div>${tdMine(c, x)}`, { title: esc(x.ten) });
+    <div class="mut sm">DT lũy kế ${fmt(x.dt, 1)} tr · Cần ${fmt(x.tday, 1)} tr/ngày · Hạng DT #${x.hDT} · Hạng thi đua #${x.hTD}</div>${tdMine(c, x)}`, { title: esc(x.ten) });
 }
 export { fold };

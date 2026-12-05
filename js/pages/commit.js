@@ -22,7 +22,7 @@ export async function commitCard(r) {
   let b;
   if (!mine) {
     const sg = suggestCommit(S.me, r);
-    b = `<div class="cm-empty"><b>Bạn chưa cam kết doanh thu kỳ này</b><div class="mut">${info.upcoming ? 'Kỳ bắt đầu ' + dayLabel(r.from_d) : 'Còn ' + info.left + ' ngày'} · hạn nhập ${when(r.deadline)}${late ? ' <b class="low-t">(đã quá hạn, vẫn nhập được)</b>' : ''}</div>
+    b = `<div class="cm-empty"><b>Bạn chưa cam kết doanh thu kỳ này</b><div class="mut">${info.upcoming ? 'Kỳ bắt đầu ' + dayLabel(r.from_d) : 'Còn ' + info.left + ' ngày'} · Hạn nhập ${when(r.deadline)}${late ? ' <b class="low-t">(đã quá hạn, vẫn nhập được)</b>' : ''}</div>
       ${sg ? `<div class="mut">Gợi ý theo chỉ tiêu: <b>${fmt(sg)} tr</b> (${info.total} ngày × cần ${fmt(sg / info.total, 1)} tr/ngày)</div>` : ''}
       <button class="btn wide" data-cm="${r.id}">🎯 Cam kết ngay</button></div>`;
   } else {
