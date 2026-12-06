@@ -6,7 +6,7 @@ import { esc, sheet, toast, errMsg, when, minsTxt, vnHM, zoom, confirmBox, compr
 export function stateOf(j, now = Date.now()) {
   if (j.status === 'off') return { k: 'off', t: j.off_reason || 'Miễn', c: 'na' };
   if (j.status === 'done') { const by = j.grp && j.done_by && j.done_by !== j.staff_id ? nameOf(j.done_by) + ' ' : '';
-    if (j.ai_status === 'bad') return { k: 'late', t: '🤖 Ảnh cần xem', c: 'low' };
+    if (j.ai_status === 'bad') return { k: 'late', t: '🤖 Báo cáo cần xem', c: 'low' };
     return j.late ? { k: 'late', t: by + 'nộp trễ ' + vnHM(j.done_at), c: 'mid' } : { k: 'done', t: (by ? by + 'xong ' : 'Xong ') + vnHM(j.done_at), c: 'ok' }; }
   const o = new Date(j.open_at).getTime(), d = new Date(j.due_at).getTime();
   if (now < o - 5 * 60e3) return { k: 'wait', t: 'Mở lúc ' + vnHM(j.open_at), c: 'na' };
@@ -40,7 +40,7 @@ export async function openSubmit(j, after) {
     ${j.link ? `<a class="btn ghost wide" href="${esc(j.link)}" target="_blank" rel="noopener">🔗 Mở link ${j.cat === 'toroi' ? 'bản đồ tuyến' : ''} ↗</a>` : ''}`;
   let body = head;
   if (j.status === 'done') {
-    const ai = j.ai_status === 'bad' ? `<div class="ai bad">🤖 AI: ảnh chưa đúng — ${esc(j.ai_note || '')}</div>` : j.ai_status === 'ok' ? `<div class="ai ok">🤖 AI: ảnh đúng việc ✓</div>` : j.ai_status === 'ok_ql' ? `<div class="ai ok">✅ Quản lý xác nhận ảnh đúng</div>` : j.ai_check ? `<div class="ai">🤖 AI đang xem ảnh…</div>` : '';
+    const ai = j.ai_status === 'bad' ? `<div class="ai bad">🤖 AI thấy bất thường — ${esc(j.ai_note || '')}</div>` : j.ai_status === 'ok' ? `<div class="ai ok">🤖 AI: báo cáo đúng việc ✓</div>` : j.ai_status === 'ok_ql' ? `<div class="ai ok">✅ Quản lý xác nhận ảnh đúng</div>` : j.status === 'done' && !j.ai_status ? `<div class="ai">🤖 AI đang soát báo cáo…</div>` : '';
     body += `<div class="done-box"><div class="ok-t">✅ ${j.done_by && j.done_by !== j.staff_id ? esc(nameOf(j.done_by)) + ' đã nộp' : 'Đã nộp'} lúc ${when(j.done_at)}${j.late ? ' · <b class="low-t">trễ</b>' : ''}</div>${ai}
       ${photos ? `<div class="thumbs">${photos}</div>` : ''}${j.done_note ? `<div class="mut">📝 ${esc(j.done_note)}</div>` : ''}</div>`;
     if (mine && !ql) body += `<p class="mut c">Nộp nhầm? Báo quản lý mở lại để nộp lại.</p>`;
@@ -76,7 +76,7 @@ export async function openSubmit(j, after) {
 function manageButtons(j, sh, after) {
   const box = document.createElement('div'); box.className = 'mg';
   box.innerHTML = `<div class="sec-t">Quản lý</div><div class="row3">
-    ${j.ai_status === 'bad' ? '<button class="btn" data-a="aiok">✅ Ảnh đúng</button>' : ''}
+    ${j.ai_status === 'bad' ? '<button class="btn" data-a="aiok">✅ Báo cáo đúng</button>' : ''}
     ${j.status !== 'off' ? '<button class="btn ghost" data-a="off">🆓 Miễn</button>' : '<button class="btn ghost" data-a="reopen">↩️ Bỏ miễn</button>'}
     ${j.status === 'done' ? `<button class="btn ghost" data-a="reopen">${j.ai_status === 'bad' ? '↩️ Bắt nộp lại' : '↩️ Mở lại'}</button>` : '<button class="btn ghost" data-a="due">⏰ Đổi hạn</button>'}
     <button class="btn ghost danger" data-a="del">🗑️ Xoá</button></div>`;
