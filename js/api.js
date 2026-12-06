@@ -51,6 +51,7 @@ async function real() {
     async soDoc(prompt, b64) { return (await api.fn('so_doc', { prompt, img: { m: 'image/jpeg', b: b64 } })).txt; },
     async soLuu(key, val) { return chk(await sb.rpc('so_luu', { p_key: key, p_val: val })); },
     async soGs(key, warn) { return api.fn('so_gs', { key, warn }); },
+    async soAnh(p) { return api.fn('so_anh', p); },
     async gsNoiLai() { return chk(await sb.rpc('gs_noi_lai')); },
     async lichAnh(kind, files) {
       const imgs = [];
@@ -233,7 +234,7 @@ async function demo() {
         { loai: 'nv_ngay', capNhat: cap, nv: Object.entries(r.nv).map(([ten, x]) => ({ ten, sl: x.sl, dt: x.dt, vay: x.vay, tt: x.tt, nganh: [] })) }]), 1500);
     },
     async soLuu(key, val) { KV[key] = val; return wait({ ok: true, key, luc: 'vừa xong' }); },
-    async soGs() { return wait({ ok: true, data: 1, kho: 4 }); }, async gsNoiLai() { },
+    async soGs() { return wait({ ok: true, data: 1, kho: 4 }); }, async soAnh(p) { window.__soAnh = p; return wait({ ok: true, nv: (p.nv || []).length, sent: '' }); }, async gsNoiLai() { },
     async loginList() { return S.filter(s => s.role !== 'ql').map(({ id, ngan, role }) => ({ id, ngan, role })); },
     async staff() { return S; }, async settings() { return { LAST_SYNC: new Date().toISOString(), LINKS: { diemDanh: 'https://is.gd/diemdanh4543', toRoi: 'https://tinyurl.com/toroi4543', baoCao: 'https://is.gd/dmxhkb' } }; },
     async kv() { return wait(KV); }, async generate() { },
