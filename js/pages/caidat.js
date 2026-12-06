@@ -1,7 +1,7 @@
 /* ⚙️ Cài đặt (QL): đồng bộ kho số, lưu ảnh vào Google Drive, khoá AI */
 import { api } from '../api.js';
 import { S, loadAll } from '../state.js';
-import { esc, card, toast, errMsg, when } from '../ui.js';
+import { esc, card, toast, errMsg, when, confirmBox } from '../ui.js';
 import { SUPABASE_ANON } from '../config.js';
 
 /* Mã sheet / thư mục Drive lưu trong Cài đặt máy chủ (settings.GS_IDS), không để trong mã nguồn */
@@ -10,8 +10,15 @@ const ids = () => S.settings.GS_IDS || {};
 export async function render(v) {
   const last = S.settings.LAST_SYNC, drive = S.settings.DRIVE_URL || '', tick = S.settings.LAST_TICK;
   const ps = await api.privateStatus().catch(() => ({}));
-  v.innerHTML = card('1 · Apps Script: đồng bộ kho số + lưu ảnh vào Drive', `
-    <p>Số LKNV / realtime / BCCN / lịch tuần vẫn nhập vào sheet <b>Dữ Liệu 4543 – Kho dữ liệu</b> như cũ. Một Apps Script của anh tự đẩy sang app 5 phút / lần, và nhận ảnh NV nộp để lưu vào Drive của anh.</p>
+  const gn = S.settings.GS_NOI, cho = (S.settings.GS_CHO || []).length;
+  v.innerHTML = card('0 · Nối Google Sheet Dữ Liệu 4543', `
+    <p>Số anh lưu trong app (lũy kế, realtime, cuối ngày) tự ghi sang <b>Dữ Liệu 4543</b> (tab Data) và <b>Kho số 4543</b>. Số nhập ở web Dữ Liệu 4543 / bot Telegram tự sang app 10 phút / lần.</p>
+    <div class="kps k2"><div class="kp ${gn ? 'ok' : 'low'}"><div class="l">Trạng thái</div><div class="v sm">${gn ? 'Đã nối ' + when(gn) : 'Chưa nối'}</div></div>
+      <div class="kp ${cho ? 'mid' : 'ok'}"><div class="l">Chờ ghi lại</div><div class="v sm">${cho ? cho + ' bản số · tự thử 5 phút / lần' : 'Không có'}</div></div></div>
+    <p class="mut sm">Nối bằng hàm <b>ketNoiApp4543</b> trong Apps Script Dữ Liệu 4543. Đổi Apps Script khác thì bấm Nối lại rồi chạy lại hàm đó.</p>
+    ${gn ? '<button class="btn wide ghost danger" id="gsr">🔌 Nối lại Google Sheet</button>' : ''}`, 'b')
+  + card('1 · Apps Script App 4543: lưu ảnh NV nộp vào Drive', `
+    <p>Apps Script riêng nhận ảnh NV nộp việc và lưu vào đúng thư mục Drive của anh (đồng bộ số đã có ở mục 0).</p>
     <div class="kps k2"><div class="kp ${last ? 'ok' : 'low'}"><div class="l">Đồng bộ gần nhất</div><div class="v sm">${last ? when(last) : 'Chưa có'}</div></div>
       <div class="kp ${drive ? 'ok' : 'low'}"><div class="l">Lưu ảnh vào Drive</div><div class="v sm">${drive ? 'Đã nối' : 'Chưa nối'}</div></div></div>
     <ol class="steps"><li>Mở <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com → Dự án mới</a>, đặt tên <b>App 4543</b>.</li>
@@ -28,6 +35,8 @@ export async function render(v) {
     <input id="gk" type="password" placeholder="AIza…" autocomplete="off"><button class="btn wide ghost" id="gss">Lưu khoá</button>
     <p class="mut sm">Khoá lưu trên máy chủ, web không đọc lại được.</p>`, 'p')
   + card('ℹ️ Đăng nhập', `<p>NV/PG: chọn tên → mật khẩu mặc định <b>4543</b>, tự đổi trong ☰ Thêm.</p><p>Quản lý: chọn 🔑 Quản lý → mật khẩu chung của anh. Mật khẩu chung này cũng vào được tài khoản của mọi NV/PG.</p>`, 'b');
+  const gsr = v.querySelector('#gsr'); if (gsr) gsr.onclick = async () => { if (!await confirmBox('Xoá mã nối cũ? Sau đó chạy lại ketNoiApp4543 trong Apps Script.', 'Nối lại')) return;
+    try { await api.gsNoiLai(); await loadAll(true); toast('Đã xoá mã nối cũ', 'ok'); render(v); } catch (e) { toast(errMsg(e), 'err'); } };
   v.querySelector('#gs').onclick = async () => {
     try { const code = script(api.url, await api.syncSecret()); const pre = v.querySelector('#code'); pre.textContent = code; pre.hidden = false;
       await navigator.clipboard.writeText(code); toast('Đã chép mã, dán vào Apps Script', 'ok'); } catch (e) { toast(errMsg(e), 'err'); }

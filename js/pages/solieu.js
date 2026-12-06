@@ -1,16 +1,18 @@
-/* 📊 Số liệu: 3 mục
+/* 📊 Số liệu: 4 mục
    1. Sức khỏe siêu thị — 3 bảng LKNV (doanh thu lũy kế, xếp hạng nhân viên, thi đua siêu thị) đúng mẫu 3
    2. Nhân viên — 7 thẻ sức khỏe nhân viên (ảnh LKNV cá nhân)
-   3. Gửi số realtime — ảnh realtime mới nhất; quản lý up hình dữ liệu cho AI đọc, tự kiểm rồi lưu */
+   3. Gửi số realtime — ảnh realtime mới nhất; quản lý up hình dữ liệu cho AI đọc, tự kiểm rồi lưu (+ ghi sang Google Sheet)
+   4. Cam kết số — kỳ cam kết doanh thu: NV tự cam kết, tool cộng DT từng ngày */
 import { api } from '../api.js';
 import { S, isQL, loadAll, staffById } from '../state.js';
 import { E, R } from '../engine.js';
 import { esc, seg, card, empty, toast, errMsg, vnDate, dm } from '../ui.js';
 import { prompt, parseJ, toB64, kiemAnh, doanLoai, buildDraft } from '../so-nhap.js';
+import { board as cmBoard } from './commit.js';
 
 let TAB = null, LKD = null, RTK = null;
 const U = { files: [], busy: false, kind: null, draft: null, items: null };   // phiên up hình của quản lý
-const TABS = [['st', 'Sức khỏe siêu thị'], ['nv', 'Nhân viên'], ['rt', 'Gửi số realtime']];
+const TABS = [['st', 'Sức khỏe siêu thị'], ['nv', 'Nhân viên'], ['rt', 'Gửi số realtime'], ['cm', 'Cam kết số']];
 const KIND = { lk: 'Lũy kế sáng', rt: 'Realtime', bccn: 'Cuối ngày' };
 
 function css() { if (document.getElementById('ppcss')) return; const s = document.createElement('style'); s.id = 'ppcss'; s.textContent = R.CSS + '.pp .top{position:static;z-index:auto;background:none;color:inherit}.pp .kps{margin:0}.pp .bar{position:static}'; document.head.appendChild(s); }
@@ -32,9 +34,10 @@ export async function render(v, [sub]) {
   css();
   if (sub && TABS.some(t => t[0] === sub)) TAB = sub;
   if (!TAB) TAB = isQL() ? 'st' : 'nv';
-  let h = seg('so', TABS, TAB);
-  h += TAB === 'st' ? stView() : TAB === 'nv' ? nvView() : rtView();
+  let h = seg('so', TABS, TAB).replace('class="seg', 'class="seg so4');
+  h += TAB === 'cm' ? '<div id="cmb"></div>' : TAB === 'st' ? stView() : TAB === 'nv' ? nvView() : rtView();
   v.innerHTML = h;
+  if (TAB === 'cm') { try { await cmBoard(v.querySelector('#cmb')); } catch (e) { v.querySelector('#cmb').innerHTML = empty(errMsg(e)); } }
   requestAnimationFrame(() => fit(v));
   if (!v.__b) { v.__b = 1; addEventListener('resize', () => document.body.contains(v) && fit(v)); }
   v.onclick = e => {
@@ -149,8 +152,13 @@ async function act(a, btn, v) {
   if (a === 'luu') {
     const D = U.draft; btn.disabled = true; btn.textContent = 'Đang lưu…';
     try {
-      const r = await api.soLuu(D.key, D.value); await loadAll(true);
+      const r = await api.soLuu(D.key, D.value);
+      btn.textContent = 'Đang ghi sang Google Sheet…';
+      let g; try { g = await api.soGs(D.key, D.warn.filter(w => w[0] !== 'THÔNG TIN').slice(0, 40)); } catch (e) { g = { ok: false, error: errMsg(e) }; }
+      await loadAll(true);
       toast(`Đã lưu ${KIND[D.kind]}${r.cu ? ' (thay bản cũ, bản cũ vẫn cất lại)' : ''}`, 'ok');
+      if (g && g.ok) setTimeout(() => toast('Đã ghi sang Dữ Liệu 4543' + (g.kho ? ' + Kho số 4543' : '') + (g.note ? ' · ' + g.note : ''), 'ok'), 1600);
+      else setTimeout(() => toast('Chưa ghi được sang Google Sheet: ' + ((g && g.error) || 'lỗi') + ' · máy chủ tự thử lại 5 phút / lần', 'err'), 1600);
       U.files = []; U.draft = U.items = null; TAB = D.kind === 'lk' ? 'st' : 'rt'; LKD = null; RTK = null; render(v, []);
     } catch (e) { toast(errMsg(e), 'err'); btn.disabled = false; btn.textContent = '💾 Lưu số vào app'; }
   }
