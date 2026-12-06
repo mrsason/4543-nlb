@@ -1,4 +1,5 @@
 /* Việc: trạng thái, thẻ việc, hộp nộp việc, hộp quản lý việc */
+import { DD_URL } from './config.js';
 import { api } from './api.js';
 import { S, isQL, nameOf } from './state.js';
 import { esc, sheet, toast, errMsg, when, minsTxt, vnHM, zoom, confirmBox, compress } from './ui.js';
@@ -26,6 +27,18 @@ export function jobCard(j, { who = false } = {}) {
     <span class="chip ${st.c}">${esc(st.t)}</span></button>`;
 }
 
+/* ---------- 5 bài share mới nhất (lấy từ web Điểm danh 4543) ---------- */
+let BAI = null;
+async function baiShare(el, fb) {
+  if (!el) return;
+  try {
+    if (!BAI || Date.now() - BAI.t > 5 * 60e3) { const r = await fetch(DD_URL + '?api=posts'); const o = await r.json(); if (!o.posts) throw 0; BAI = { t: Date.now(), o }; }
+    const ps = BAI.o.posts.slice(0, 5); if (!ps.length) throw 0;
+    el.innerHTML = `<div class="ddh">📣 ${ps.length} bài mới nhất cần share${BAI.o.luc ? ` <small>· lấy lúc ${esc(String(BAI.o.luc).slice(11, 16))}</small>` : ''}</div>` +
+      ps.map((p, i) => `<a class="ddl" href="${esc(p.u)}" target="_blank" rel="noopener"><b>${i + 1}</b><span>${esc(p.t)}</span><i>↗</i></a>`).join('');
+  } catch (e) { el.innerHTML = fb ? `<a class="btn ghost wide" href="${esc(fb)}" target="_blank" rel="noopener">🔗 Mở fanpage ↗</a>` : ''; }
+}
+
 /* ---------- hộp nộp việc ---------- */
 export async function openSubmit(j, after) {
   const st = stateOf(j), mine = j.staff_id === S.me.id, ql = isQL();
@@ -37,7 +50,7 @@ export async function openSubmit(j, after) {
     ${j.grp ? `<div class="note grp">👥 <b>Việc chung của ca</b>${mates.length ? ': ' + mates.map(esc).join(', ') : ''}. Chỉ cần 1 người nộp ảnh là xong cho cả ca.</div>` : ''}
     ${j.note ? `<div class="note">${esc(j.note).replace(/\n/g, '<br>')}</div>` : ''}
     ${j.ai_check && j.status !== 'done' ? `<div class="mut sm">🤖 AI sẽ xem ảnh có đúng việc không. Chụp rõ nội dung công việc.</div>` : ''}
-    ${j.link ? `<a class="btn ghost wide" href="${esc(j.link)}" target="_blank" rel="noopener">🔗 Mở link ${j.cat === 'toroi' ? 'bản đồ tuyến' : ''} ↗</a>` : ''}`;
+    ${j.cat === 'share' ? `<div class="ddp" id="ddp"><div class="mut sm">⏳ Đang lấy 5 bài mới nhất…</div></div>` : j.link ? `<a class="btn ghost wide" href="${esc(j.link)}" target="_blank" rel="noopener">🔗 Mở link ${j.cat === 'toroi' ? 'bản đồ tuyến' : ''} ↗</a>` : ''}`;
   let body = head;
   if (j.status === 'done') {
     const ai = j.ai_status === 'bad' ? `<div class="ai bad">🤖 AI thấy bất thường — ${esc(j.ai_note || '')}</div>` : j.ai_status === 'ok' ? `<div class="ai ok">🤖 AI: báo cáo đúng việc ✓</div>` : j.ai_status === 'ok_ql' ? `<div class="ai ok">✅ Quản lý xác nhận ảnh đúng</div>` : j.status === 'done' && !j.ai_status ? `<div class="ai">🤖 AI đang soát báo cáo…</div>` : '';
@@ -55,6 +68,7 @@ export async function openSubmit(j, after) {
       <button class="btn wide" id="go" ${j.proof === 'photo' ? 'disabled' : ''}>${j.proof === 'photo' ? 'Nộp ảnh' : '✅ Đã làm xong'}${!mine ? ' (nộp hộ)' : ''}</button>`;
   }
   const sh = sheet(body, { title: 'Việc' });
+  if (j.cat === 'share') baiShare(sh.el.querySelector('#ddp'), j.link);
   sh.el.addEventListener('click', e => { const z = e.target.closest('[data-z]'); if (z) zoom(z.dataset.z); });
   const files = []; const inp = sh.el.querySelector('input[type=file]'), go = sh.el.querySelector('#go');
   const draw = () => { const pv = sh.el.querySelector('#pv'); if (!pv) return;
