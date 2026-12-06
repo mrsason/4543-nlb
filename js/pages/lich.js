@@ -86,7 +86,7 @@ function nhapAnh(v, next, mon, cach) {
   const draw = () => {
     let h = seg('k', [['nv', 'Nhân viên'], ['pg', 'PG']], kind) + seg('w', [[mon, `Tuần này ${dm(mon)}`], [next, `Tuần sau ${dm(next)}`]], wk);
     if (!rows && XL) {
-      h += `<label class="pick">📄 Chọn file Excel lịch tuần <small>.xlsx · .xls · .csv — dòng tiêu đề có T2…CN (hoặc ngày dd/mm)</small><input type="file" id="xlf" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" hidden></label>
+      h += `<label class="pick">📄 Chọn file Excel lịch tuần <small>File xuất từ trang phân ca (Ca 1–6) hoặc file mẫu · .xlsx .xls .csv</small><input type="file" id="xlf" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" hidden></label>
         <button class="btn wide ghost" id="mau">⬇️ Tải file mẫu ${kind === 'pg' ? 'PG' : 'nhân viên'} tuần ${dm(wk)}</button>
         <p class="mut sm">${kind === 'pg' ? 'Ô ghi: Sáng / Chiều / Gãy / Off (giờ riêng ghi trong ngoặc, vd "Sáng (8h-15h)").' : 'Ô ghi: <b>S</b> = sáng 7h30–15h · <b>C</b> = chiều 15h–22h · <b>G</b> = cả ngày · <b>OFF</b> = nghỉ · hoặc mã ca "1,2,3" · hoặc giờ "9h-21h".'} Đọc xong anh xem lại, bấm ô để sửa, rồi mới lưu.</p>`;
     } else if (!rows) {
@@ -162,9 +162,26 @@ async function docExcel(f, kind, wk) {
   for (const sn of wb.SheetNames) {
     const A = X.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: '' });
     for (let r = 0; r < Math.min(A.length, 30); r++) {
-      const cols = A[r].map((c, i) => [i, laNgay(c)]).filter(([, d]) => d >= 0);
+      const seen = new Set(), cols = A[r].map((c, i) => [i, laNgay(c)]).filter(([, d]) => d >= 0 && !seen.has(d) && seen.add(d));   // ô gộp: lấy cột đầu của mỗi ngày
       if (cols.length < 7) continue;
       let ds = cols.slice(0, 7); if (ds[0][1] >= 100) ds = [...ds].sort((a, b) => a[1] - b[1]);
+      // file xuất từ trang phân ca HRM: dòng ngày "T2 (30/11)" gộp 6 ô, dòng dưới "Ca 1 … Ca 6", ô có số giờ = có làm ca đó
+      const H2 = A[r + 1] || [];
+      if (/^ca\s*1$/.test(fd(H2[ds[0][0]]).trim())) {
+        let nc = H2.findIndex(c => /ho ten/.test(fd(c))); if (nc < 0) nc = H2.findIndex(c => /ten/.test(fd(c)));
+        if (nc < 0) throw new Error('Không thấy cột Họ tên');
+        const rows = [];
+        for (const row of A.slice(r + 2)) {
+          const ten = String(row[nc] || '').trim(); if (!ten) continue;
+          rows.push([ten, ds.map(([c]) => { const ca = [];
+            for (let k = 0; k < 6; k++) { const m = fd(H2[c + k]).match(/ca\s*([1-6])/), v = String(row[c + k] ?? '').trim(); if (m && v && v !== '0') ca.push(+m[1]); }
+            return ca; })]);
+        }
+        if (kind === 'pg') throw new Error('File phân ca HRM là lịch nhân viên, chọn mục Nhân viên');
+        let thu2 = ''; const d0 = String(A[r][ds[0][0]]).match(/(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?/);
+        if (d0) { const y = d0[3] ? (d0[3].length === 2 ? '20' + d0[3] : d0[3]) : (+d0[2] === 12 && wk.slice(5, 7) === '01' ? +wk.slice(0, 4) - 1 : wk.slice(0, 4)); thu2 = `${y}-${d0[2].padStart(2, '0')}-${d0[1].padStart(2, '0')}`; }
+        return { rows, thu2, khong_ro: '' };
+      }
       const first = Math.min(...ds.map(d => d[0]));
       let nc = A[r].findIndex((c, i) => i < first && /ten|nhan vien|nv|pg|ho/.test(fd(String(c))));
       if (nc < 0) nc = first - 1; if (nc < 0) throw new Error('Không thấy cột tên bên trái các cột ngày');
