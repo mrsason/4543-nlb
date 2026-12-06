@@ -170,7 +170,7 @@ const R = (() => {
 .pp .pl.ok{background:#dff3e7;color:#1c7a44}.pp .pl.mid{background:#fff1cc;color:#946300}.pp .pl.low{background:#fde3e3;color:#b42b2b}
 .pp .blk{border:1px solid #e6ebf2;border-radius:12px;overflow:hidden;margin:0 18px 14px}.pp .bh{padding:9px 14px;font-weight:700;font-size:16px}
 .pp .bh.g{background:#dff3e7;color:#1c7a44}.pp .bh.y{background:#fff1cc;color:#946300}.pp .bh.r{background:#fde3e3;color:#b42b2b}.pp .bh.n{background:#eef1f5;color:#55667a}
-.pp tr.g td{background:#f0faf4}.pp tr.y td{background:#fffaeb}.pp tr.r td{background:#fff5f5}
+.pp tr.g td{background:#f0faf4}.pp tr.y td{background:#fffaeb}.pp tr.r td{background:#fff5f5}.pp .star{color:#a31f4b}
 .pp .tag{display:inline-block;font-size:12.5px;font-weight:700;border-radius:8px;padding:2px 8px}.pp .tag.ok{background:#1c7a44;color:#fff}.pp .tag.mid{background:#fde6a3;color:#7a5200}
 .pp .rks{display:inline-flex;width:30px;height:30px;border-radius:50%;align-items:center;justify-content:center;font-weight:800;font-size:14px;background:#eef2f8;color:#3e4c5c}.pp .rks.bad{background:#d93a3a;color:#fff}
 .pp .bar{height:10px;border-radius:6px;background:#e3e9f1;margin:4px 18px 4px;overflow:hidden}.pp .bar i{display:block;height:100%;background:linear-gradient(90deg,#1f4e9c,#3b7be0)}
@@ -212,13 +212,15 @@ const R = (() => {
     const g_ok=x.rows.filter(r=>r.has&&r.pdk>=100-1e-9).sort((a,b)=>b.pdk-a.pdk), g_mid=x.rows.filter(r=>r.has&&r.pdk>=70&&r.pdk<100-1e-9).sort((a,b)=>b.pdk-a.pdk),
       g_low=x.rows.filter(r=>r.has&&r.pdk<70).sort((a,b)=>b.pdk-a.pdk), g_na=x.rows.filter(r=>!r.has);
     const n1=(v,u)=>u==='SL'?fmt(v,v<10?1:0):fmt(v,v>0&&v<1?2:1);
-    const pri=(E.cfg().uuTien||[]).map(n=>{ const r=x.rows.find(y=>y.n===n); if(!r) return ''; return `<div class="pri ${r.has?cl70(r.pdk):'na'}"><div class="l">${short(n)}</div><div class="v">${r.has?pct(r.pdk):'–'}</div><div class="d">Đã bán ${n1(r.th,r.u)} / ${n1(r.t,r.u)} · cần ${n1(r.can,r.u)}/ngày</div></div>`; }).join('');
-    const tb=(t,g,c2)=>!g.length?'':`<div class="blk"><div class="bh ${c2}">${t} · ${g.length} môn</div><table><thead><tr><th class="l">Môn thi đua</th><th>Đã bán</th><th>Target (110%)</th><th>% Dự kiến</th><th>Cần/ngày</th></tr></thead><tbody>${g.map(r=>`<tr><td class="l"><b>${short(r.n)}</b> <span class="u">(${r.u})</span></td><td>${n1(r.th,r.u)}</td><td>${n1(r.t,r.u)}</td><td>${pill(r.pdk,cl70)}</td><td>${r.can?n1(r.can,r.u):'–'}</td></tr>`).join('')}</tbody></table></div>`;
+    // 1 bảng duy nhất: tất cả môn có số, % dự kiến cao → thấp; môn ưu tiên đánh ★ (không lặp lại khối riêng)
+    const UT=new Set(E.cfg().uuTien||[]), rcl=p=>p>=100-1e-9?'g':p>=70?'y':'r';
+    const all=x.rows.filter(r=>r.has).sort((a,b)=>b.pdk-a.pdk);
+    const tb=()=>!all.length?'':`<div class="blk"><table><thead><tr><th>#</th><th class="l">Môn thi đua <span class="u">(★ ưu tiên)</span></th><th>Đã bán</th><th>Target (110%)</th><th>% Dự kiến</th><th>Cần/ngày</th></tr></thead><tbody>${all.map((r,i)=>`<tr class="${rcl(r.pdk)}"><td class="dim">${i+1}</td><td class="l"><b>${UT.has(r.n)?'<span class="star">★</span> ':''}${short(r.n)}</b> <span class="u">(${r.u})</span></td><td>${n1(r.th,r.u)}</td><td>${n1(r.t,r.u)}</td><td>${pill(r.pdk,cl70)}</td><td>${r.can?n1(r.can,r.u):'–'}</td></tr>`).join('')}</tbody></table></div>`;
     const rk=(r,l)=>`<div><span class="dot ${r>=5?'bad':''}">${r}</span><span>${l}</span></div>`;
     return `<div class="pp" style="width:900px"><div class="cd"><div class="top"><div><h2>${x.ten}</h2><div class="s">Mã ${x.ma} · Siêu thị ${E.cfg().sieuThi} · Lũy kế hết ${dm(c.s.den)} (${c.dq}/${c.N} ngày)</div></div><div class="rkb">${rk(x.hDT,'Hạng DT')}${rk(x.hTD,'Hạng thi đua')}${rk(x.hMLN,'Hạng MLN')}</div></div></div>
     ${card('b','b','DOANH THU','',`<div class="kps" style="grid-template-columns:repeat(4,1fr)">${kpi('DT lũy kế',fmt(x.dt,1)+'<small> tr</small>')}${kpi('DT dự kiến tháng',fmt(x.dk,0)+`<small> / ${fmt(c.nvT,0)} tr</small>`)}${kpi('% Dự kiến hoàn thành',pct(x.p),cl70(x.p))}${kpi('Cần mỗi ngày còn lại',fmt(x.tday,1)+'<small> tr</small>')}</div>`)}
     ${card('p','p',`THI ĐUA · ${x.rows.length} MÔN`,'',`<div class="kps" style="grid-template-columns:repeat(4,1fr)">${kpi('Dự kiến về đích',g_ok.length+'<small> môn</small>','ok')}${kpi('Gần đạt 70–100%',g_mid.length+'<small> môn</small>','mid')}${kpi('Chưa đạt &lt;70%',g_low.length+'<small> môn</small>','low')}${kpi('Chưa có số liệu',g_na.length+'<small> môn</small>','na')}</div>
-      <div class="sec">★ ${(E.cfg().uuTien||[]).length} MÔN ƯU TIÊN</div><div class="pris">${pri}</div>${tb('Dự kiến về đích',g_ok,'g')}${tb('Gần đạt',g_mid,'y')}${tb('Chưa đạt',g_low,'r')}
+      ${tb()}
       ${g_na.length?`<div class="blk"><div class="bh n">Chưa có số liệu · ${g_na.length} môn</div><div class="na">${g_na.map(r=>short(r.n)).join(' · ')}</div></div>`:''}`)}
     <div class="foot">Target mỗi NV = target siêu thị × 110% ÷ ${(E.cfg().nv||[]).length} · Dự kiến = lũy kế × ${c.N}/${c.dq} · Cần/ngày = phần còn thiếu ÷ ${c.con} ngày còn lại</div></div>`;
   }
