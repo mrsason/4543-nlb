@@ -6,6 +6,7 @@ import { stateOf, openSubmit, jobCard, sortJobs } from '../jobs.js';
 import { statusOf } from './commit.js';
 import { go } from '../app.js';
 
+let XEM = null;   // null: việc đang diễn ra · 'over': chỉ việc quá hạn · 'all': tất cả việc
 export async function render(v) {
   const t = vnDate(); await api.generate(t);
   const [jobs, ps, rounds] = await Promise.all([api.jobs(t), api.pushStatus().catch(() => []), api.rounds().catch(() => [])]);
@@ -13,13 +14,17 @@ export async function render(v) {
   const over = live.filter(j => stateOf(j).k === 'over'), done = live.filter(j => j.status === 'done');
   const noPush = workers().filter(s => !(ps.find(p => p.staff_id === s.id)?.n > 0));
   let h = `<div class="upd">${DOWL[dowOf(t)]}, ${dm(t)}</div>
-  <div class="hot"><button class="h1 ${over.length ? 'low' : 'ok'}" data-go="giao"><b>${over.length}</b><span>Việc quá hạn</span></button>
-    <button class="h2" data-go="giao"><b>${done.length}/${live.length}</b><span>Việc đã xong</span></button>
+  <div class="hot"><button class="h1 ${over.length ? 'low' : 'ok'} ${XEM === 'over' ? 'on' : ''}" data-xem="over"><b>${over.length}</b><span>Việc quá hạn</span></button>
+    <button class="h2 ${XEM === 'all' ? 'on' : ''}" data-xem="all"><b>${done.length}/${live.length}</b><span>Việc đã xong</span></button>
     <button class="h3 ${noPush.length ? 'mid' : 'ok'}" data-go="nv"><b>${noPush.length}</b><span>Chưa bật thông báo</span></button></div>`;
 
   // bảng việc lặp lại theo nhóm: việc mỗi người (tên tô màu) · việc chung ca (ai đã nộp)
   const NH = ['Vào ca', 'Đầu ca sáng', 'Hằng ngày', 'Đầu ca chiều', 'Định kỳ tuần', 'Cuối ngày'];
+  // lọc: mặc định chỉ việc đang diễn ra / quá hạn; bấm ô số để xem quá hạn hoặc tất cả
+  const dang = j => ['over', 'soon', 'open'].includes(stateOf(j).k);
+  const hien = XEM === 'all' ? () => true : XEM === 'over' ? j => stateOf(j).k === 'over' : dang;
   const groups = {}; jobs.filter(j => j.template_id).forEach(j => (groups[j.template_id] ||= []).push(j));
+  Object.keys(groups).forEach(k => { const l = groups[k]; if (!l.some(hien)) delete groups[k]; else if (XEM === 'over' && !l[0].grp) groups[k] = l.filter(hien); });
   const byNhom = {}; Object.values(groups).forEach(l => (byNhom[l[0].nhom || 'Hằng ngày'] ||= []).push(l));
   const ord = S.staff.map(s => s.id);
   const tplRows = Object.keys(byNhom).sort((a, b) => ((NH.indexOf(a) + 1 || 9) - (NH.indexOf(b) + 1 || 9))).map(nh => `<div class="jg-h">${esc(nh)}</div>` +
@@ -33,9 +38,11 @@ export async function render(v) {
       return `<div class="tg"><div class="tg-h"><b>${esc(j0.icon)} ${esc(j0.title)}</b><small>Hạn ${vnHM(j0.due_at)} · ${n}/${m}</small></div>
         <div class="names">${list.map(j => { const st = stateOf(j); return `<button class="nm ${st.c}" data-job="${j.id}" title="${esc(st.t)}">${esc(nameOf(j.staff_id))}</button>`; }).join('')}</div></div>`;
     }).join('')).join('');
-  h += card('📋 Việc hằng ngày', (tplRows || empty('Chưa có việc lặp lại hôm nay.')) + `<div class="legend"><span class="nm ok">Xong</span><span class="nm open">Đang mở</span><span class="nm mid">Trễ / sắp hết hạn</span><span class="nm low">Quá hạn / ảnh cần xem</span><span class="nm">Chưa tới / miễn</span></div>`, 'g');
+  const TEN = { over: '⛔ Việc quá hạn', all: '📋 Tất cả việc hôm nay' };
+  const bo = XEM ? `<button class="btn ghost wide sm" data-xem="">‹ Về việc đang diễn ra</button>` : '';
+  h += card(TEN[XEM] || '📋 Việc đang diễn ra', bo + (tplRows || empty(XEM === 'over' ? 'Không có việc quá hạn 🎉' : XEM ? 'Chưa có việc hôm nay.' : 'Không có việc nào đang mở hoặc quá hạn.')) + `<div class="legend"><span class="nm ok">Xong</span><span class="nm open">Đang mở</span><span class="nm mid">Trễ / sắp hết hạn</span><span class="nm low">Quá hạn / ảnh cần xem</span><span class="nm">Chưa tới / miễn</span></div>`, 'g');
 
-  const manual = sortJobs(jobs.filter(j => !j.template_id));
+  const manual = sortJobs(jobs.filter(j => !j.template_id && (XEM === 'all' || hien(j))));
   h += card('📌 Việc giao riêng hôm nay', (manual.length ? `<div class="jobs">${manual.map(j => jobCard(j, { who: true })).join('')}</div>` : empty('Không có.')) + `<button class="btn wide" data-go="giao/new">➕ Giao việc</button>`, 'g');
 
   const c = lk(), td = todayDT();
@@ -50,6 +57,7 @@ export async function render(v) {
 
   v.innerHTML = h;
   v.onclick = e => {
+    const x = e.target.closest('[data-xem]'); if (x) { const n = x.dataset.xem || null; XEM = XEM === n ? null : n; return render(v).then(() => v.querySelector('.hot + .card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
     const j = e.target.closest('[data-job]'); if (j) openSubmit(jobs.find(x => x.id == j.dataset.job), () => render(v));
   };
