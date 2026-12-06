@@ -155,6 +155,7 @@ main{padding:12px 12px calc(var(--tab) + 24px + env(safe-area-inset-bottom))}
 /* ---- quản lý ---- */
 .hot{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:12px}
 .hot button{border:0;border-radius:16px;padding:12px 6px;background:#fff;box-shadow:var(--sh);text-align:center}.hot b{display:block;font-size:26px;font-weight:800}.hot span{font-size:12px;color:var(--mut);font-weight:600}
+.hot button.on{outline:3px solid #1f7a45;outline-offset:-3px}
 .hot .low b{color:var(--low)}.hot .ok b{color:var(--ok)}.hot .mid b{color:#9a6a00}
 .tg{padding:8px 0;border-top:1px solid #edf1f6}.tg:first-child{border-top:0;padding-top:0}.tg-h{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}.tg-h small{color:var(--mut)}
 .names{display:flex;flex-wrap:wrap;gap:6px}
