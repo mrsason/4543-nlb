@@ -1,7 +1,7 @@
 /* Cấu hình. Khoá anon là khoá công khai của Supabase (an toàn khi để trong web). */
 export const SUPABASE_URL = 'https://ebfwtbcylniwyzzeglsq.supabase.co';
 export const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImViZnd0YmN5bG5pd3l6emVnbHNxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0NTM5MzcsImV4cCI6MjExMjAyOTkzN30.sILh3AGbwGdBXhgSUQwQVcwda75T3fA5Tcm7Ku6haBs';
-export const APP_VER = '1.4.8';
+export const APP_VER = '1.4.9';
 export const APP_NAME = '4543_251 Nguyễn Lương Bằng';
 
 export const SHOP = { ten: 'Điện Máy Xanh 251 Nguyễn Lương Bằng', sieuThi: '23989', kho: '4543' };
