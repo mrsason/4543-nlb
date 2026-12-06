@@ -16,44 +16,105 @@ const TABS = [['st', 'Sức khỏe siêu thị'], ['nv', 'Nhân viên'], ['rt', 
 const KIND = { lk: 'Lũy kế sáng', rt: 'Realtime', bccn: 'Cuối ngày' };
 
 function css() { if (document.getElementById('ppcss')) return; const s = document.createElement('style'); s.id = 'ppcss'; s.textContent = R.CSS + '.pp .top{position:static;z-index:auto;background:none;color:inherit}.pp .kps{margin:0}.pp .bar{position:static}'; document.head.appendChild(s); }
-// báo cáo mẫu 3 thu vừa khung điện thoại; bấm để mở to
+/* ---- báo cáo = ẢNH cố định (dựng bằng html2canvas ở đúng bề rộng gốc): không tràn chữ trên mọi máy, gửi LINE được ---- */
 const wOf = html => +(String(html).match(/width:\s*(\d+)px/) || [])[1] || 1000;
-const khung = () => Math.min(innerWidth, 560) - 28 - 28;   // bề ngang thẻ trên điện thoại (trừ lề trang + lề thẻ)
-const pp = (html, label) => `<div class="ppw" data-pp title="Bấm để phóng to"><div class="ppz" style="zoom:${Math.min(1, khung() / wOf(html)).toFixed(4)}">${html}</div><span class="pphint">🔍 ${label || 'Bấm để xem to'}</span></div>`;
-function fit(root) {
-  root.querySelectorAll('.ppw > .ppz').forEach(z => {
-    const w = parseFloat(z.firstElementChild?.style.width) || 1000;
-    const cw = Math.round(z.parentElement.getBoundingClientRect().width) || khung();
-    z.style.zoom = Math.min(1, Math.min(cw, khung() + 28) / w).toFixed(4);
-  });
+let HT = [], GEN = 0;                      // báo cáo của lần vẽ hiện tại
+const IMG = new Map();                     // ảnh đã dựng: mã nội dung → {url, blob}
+const hk = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return t.length + '.' + h; };
+const tenFile = n => String(n).normalize('NFC').replace(/[\\/:*?"<>|#&'·]/g, ' ').replace(/\s+/g, ' ').trim() || 'Bao cao';
+const pp = (html, label, name) => {
+  const i = HT.push({ html, name: name || 'Báo cáo' }) - 1;
+  return `<div class="ppw ppi" data-pp="${i}" title="Bấm để xem to"><div class="ppload">⏳ Đang dựng ảnh báo cáo…</div></div>
+    <div class="ppact"><span class="mut sm">🔍 ${label || 'Bấm ảnh để xem to'}</span><button class="btn sm" data-share="${i}">📤 Gửi ảnh</button></div>`;
+};
+let H2C = null;
+function h2c() {
+  if (window.html2canvas) return Promise.resolve(window.html2canvas);
+  return H2C || (H2C = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+    s.onload = () => ok(window.html2canvas); s.onerror = () => { H2C = null; s.remove(); no(new Error('Không tải được bộ dựng ảnh, kiểm tra mạng rồi mở lại')); }; document.head.appendChild(s); }));
 }
-// thu nhỏ lại mỗi khi khung đổi kích thước (xoay máy, mở lại app, thẻ vừa hiện ra)
-let RO = null;
-function watchFit(v) {
-  fit(v);
-  if (!RO && 'ResizeObserver' in window) RO = new ResizeObserver(() => { const x = document.getElementById('view'); if (x) fit(x); });
-  if (RO) { RO.disconnect(); v.querySelectorAll('.ppw').forEach(w => RO.observe(w)); }
+// dựng 1 báo cáo thành canvas ở đúng bề rộng gốc (giới hạn ~14 triệu điểm ảnh cho iPhone)
+async function veCanvas(html, maxScale = 2) {
+  const f = await h2c(), w = wOf(html), box = document.createElement('div');
+  box.style.cssText = `position:absolute;left:-${w + 400}px;top:0;width:${w}px;pointer-events:none`;
+  box.innerHTML = html; document.body.appendChild(box);
+  try {
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const el = box.firstElementChild, h = Math.ceil(el.getBoundingClientRect().height) || 1000;
+    const scale = Math.max(1, Math.min(maxScale, Math.sqrt(14e6 / (w * h))));
+    return await f(el, { scale, backgroundColor: '#eaeff5', useCORS: true, logging: false, windowWidth: w + 40, width: w, height: h, scrollX: 0, scrollY: 0 });
+  } finally { box.remove(); }
 }
-function viewer(html) {
+const blobOf = (cv, t, q) => new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('Máy không tạo được ảnh')), t, q));
+async function anh(html) {
+  const k = hk(html); if (IMG.has(k)) return IMG.get(k);
+  const p = (async () => { const cv = await veCanvas(html); const blob = await blobOf(cv, 'image/png'); return { url: URL.createObjectURL(blob), blob }; })();
+  IMG.set(k, p); p.catch(() => IMG.delete(k)); return p;
+}
+async function hydrate(v) {
+  const g = GEN;
+  for (const el of v.querySelectorAll('.ppi')) {
+    const it = HT[+el.dataset.pp]; if (!it) continue;
+    try { const o = await anh(it.html); if (g !== GEN) return; el.innerHTML = `<img src="${o.url}" alt="${esc(it.name)}">`; }
+    catch (e) { if (g !== GEN) return; el.innerHTML = `<div class="ppload err">${esc(errMsg(e))}</div>`; }
+  }
+}
+async function chiaSe(i) {
+  const it = HT[i]; if (!it) return;
+  try {
+    const o = await anh(it.html), file = new File([o.blob], tenFile(it.name) + '.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
+    else { const a = document.createElement('a'); a.href = o.url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); toast('Đã tải ảnh về máy, mở LINE để gửi', 'ok'); }
+  } catch (e) { if (!e || e.name !== 'AbortError') toast(errMsg(e), 'err'); }
+}
+function viewer(i) {
+  const it = HT[i]; if (!it) return;
   const w = document.createElement('div'); w.className = 'ppv';
-  w.innerHTML = `<div class="ppvb"><button data-z="fit">Vừa màn hình</button><button data-z="big">Phóng to</button><button class="x" aria-label="Đóng">✕</button></div><div class="ppvs"><div class="ppz">${html}</div></div>`;
-  const z = w.querySelector('.ppz'), base = () => parseFloat(z.firstElementChild.style.width) || 1000;
-  const set = k => { z.style.zoom = k === 'big' ? Math.min(1, innerWidth / base() * 2.2) : innerWidth / base(); };
-  set('fit'); document.body.appendChild(w); document.body.classList.add('noscroll');
-  w.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.classList.contains('x')) { w.remove(); document.body.classList.remove('noscroll'); } else set(b.dataset.z); };
+  w.innerHTML = `<div class="ppvb"><button data-z="fit">Vừa màn hình</button><button data-z="big">Phóng to</button><button data-z="share">📤 Gửi</button><button class="x" aria-label="Đóng">✕</button></div><div class="ppvs"><div class="ppload">⏳ Đang dựng ảnh…</div></div>`;
+  const sc = w.querySelector('.ppvs');
+  anh(it.html).then(o => { sc.innerHTML = `<img src="${o.url}" alt="" style="width:100%;max-width:none;display:block">`; }).catch(e => { sc.innerHTML = `<div class="ppload err">${esc(errMsg(e))}</div>`; });
+  document.body.appendChild(w); document.body.classList.add('noscroll');
+  w.onclick = e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.classList.contains('x')) { w.remove(); document.body.classList.remove('noscroll'); return; }
+    if (b.dataset.z === 'share') return chiaSe(i);
+    const im = sc.querySelector('img'); if (im) im.style.width = b.dataset.z === 'big' ? '250%' : '100%'; };
 }
 
+/* ---- đẩy ảnh lên bot LINE (Dữ Liệu 4543): gõ lk / sknv / realtime / bccn trong nhóm LINE là ra ảnh mới ---- */
+async function jpg(html, maxScale, wPrev) {
+  const cv = await veCanvas(html, maxScale);
+  const nho = document.createElement('canvas'), k = Math.min(1, wPrev / cv.width);
+  nho.width = Math.round(cv.width * k); nho.height = Math.round(cv.height * k); nho.getContext('2d').drawImage(cv, 0, 0, nho.width, nho.height);
+  const b = c => c.toDataURL('image/jpeg', .86).split(',')[1];
+  return [b(cv), b(nho)];
+}
+async function guiBot(key) {
+  const [kind, ngay, hm] = key.split('|'), kv = S.kv[key]; if (!kv) throw new Error('Không có số ' + key);
+  const d = ngay.slice(8, 10) + '-' + ngay.slice(5, 7) + '-' + ngay.slice(0, 4);
+  let a, nv = [], name, text;
+  if (kind === 'lk') {
+    const c = E.calcLK(kv); a = await jpg(R.lk(c), 1.6, 720);
+    for (const x of [...c.nv].sort((p, q) => p.hDT - q.hDT)) if (!x.thieu) nv.push(await jpg(R.nv(c, x), 1.6, 540));
+    name = 'LKNV ' + d; text = `📊 LKNV · lũy kế hết ${dm(ngay)} (${c.dq}/${c.N} ngày)`;
+  } else if (kind === 'rt') {
+    a = await jpg(R.rt(E.calcDay(kv, 'rt')), 1.8, 720); name = 'REALTIME ' + d + ' ' + hm.slice(0, 2) + 'h' + hm.slice(2); text = `⚡ Realtime ${kv.gio || ''} ngày ${dm(ngay)}`;
+  } else {
+    const x = E.calcDay(kv, 'bccn'), prev = E.bccnOf(E.addDay(ngay, -1)); a = await jpg(R.bccn(x, prev, E.nhanXet(x, prev)), 1.6, 720);
+    name = 'BCCN ' + d; text = `🌙 Báo cáo cuối ngày ${dm(ngay)}`;
+  }
+  return api.soAnh({ kind, ngay, name, text, a, nv });
+}
+const botMsg = g => g && g.ok ? `Bot LINE đã có ảnh mới${g.nv ? ` (+${g.nv} ảnh NV)` : ''}${g.sent === 'pushed' ? ', đã gửi nhóm' : ''}` : 'Bot LINE chưa nhận ảnh' + (g && g.error ? ': ' + g.error : '');
+
 export async function render(v, [sub]) {
-  css();
+  css(); HT = []; GEN++;
   if (sub && TABS.some(t => t[0] === sub)) TAB = sub;
   if (!TAB) TAB = isQL() ? 'st' : 'nv';
   let h = seg('so', TABS, TAB).replace('class="seg', 'class="seg so4');
   h += TAB === 'cm' ? '<div id="cmb"></div>' : TAB === 'st' ? stView() : TAB === 'nv' ? nvView() : rtView();
   v.innerHTML = h;
-  watchFit(v);
+  hydrate(v);
   if (TAB === 'cm') { try { await cmBoard(v.querySelector('#cmb')); } catch (e) { v.querySelector('#cmb').innerHTML = empty(errMsg(e)); } }
-  requestAnimationFrame(() => fit(v));
-  if (!v.__b) { v.__b = 1; addEventListener('resize', () => document.body.contains(v) && fit(v)); document.addEventListener('visibilitychange', () => !document.hidden && document.body.contains(v) && fit(v)); }
   v.onclick = e => {
     const sb = e.target.closest('[data-seg] button');
     if (sb) { const g = sb.closest('[data-seg]').dataset.seg;
@@ -61,7 +122,8 @@ export async function render(v, [sub]) {
       if (g === 'rtk') { RTK = sb.dataset.v; return render(v, []); }
       if (g === 'kind' && U.items) { stopAuto(); U.kind = sb.dataset.v; U.draft = ghep(); return render(v, []); }
     }
-    const w = e.target.closest('[data-pp]'); if (w) return viewer(w.querySelector('.ppz').innerHTML);
+    const sh = e.target.closest('[data-share]'); if (sh) return chiaSe(+sh.dataset.share);
+    const w = e.target.closest('[data-pp]'); if (w) return viewer(+w.dataset.pp);
     const a = e.target.closest('[data-act]'); if (a) { if (a.dataset.act !== 'luu') stopAuto(); return act(a.dataset.act, a, v); }
   };
   v.onchange = e => {
@@ -72,13 +134,14 @@ export async function render(v, [sub]) {
   };
 }
 
+const botBtn = k => isQL() ? `<button class="btn ghost wide sm botb" data-act="bot" data-k="${esc(k)}">🤖 Cập nhật ảnh này cho bot LINE</button>` : '';
 /* ---------- 1. Sức khỏe siêu thị ---------- */
 function stView() {
   const ks = E.keys('lk'); if (!ks.length) return empty('Chưa có số lũy kế. Quản lý up hình dữ liệu ở mục Gửi số realtime.');
   const k = ks.includes('lk|' + LKD) ? 'lk|' + LKD : ks[ks.length - 1], s = E.KV[k], c = E.calcLK(s);
   const opt = ks.slice(-31).reverse().map(x => `<option value="${x.slice(3)}" ${x === k ? 'selected' : ''}>Lũy kế hết ${dm(x.slice(3))}</option>`).join('');
   return `<div class="row-sel"><select id="lkd" aria-label="Chọn ngày lũy kế">${opt}</select><span class="mut sm">Cập nhật ${esc(s.luuLuc || s.luc || '')}</span></div>`
-    + pp(R.lk(c), 'Bấm để xem to · 3 bảng: doanh thu, xếp hạng, thi đua');
+    + pp(R.lk(c), 'Bấm ảnh để xem to', 'LKNV ' + dm(s.den || k.slice(3)).replace('/', '-')) + botBtn(k);
 }
 
 /* ---------- 2. Nhân viên: 7 thẻ ---------- */
@@ -91,7 +154,7 @@ function nvView() {
   return `<div class="upd">🕒 Lũy kế hết ${dm(s.den)} · ${c.dq}/${c.N} ngày · Bấm thẻ để xem to</div>` + list.map(x => `<section class="card nvc${x.ten === me ? ' me' : ''}">
     <div class="nvh"><div><b>${esc(x.ten)}</b><small>Dự kiến ${E.fmt(x.dk, 0)} / ${E.fmt(c.nvT, 0)} tr · ${x.somon}/${c.rows.length} môn về đích</small></div>${pl(x.p)}</div>
     <div class="rks">${rk(x.hDT, 'DT')}${rk(x.hTD, 'Thi đua')}${rk(x.hMLN, 'MLN')}</div>
-    ${x.thieu ? empty('Chưa có thẻ sức khỏe của nhân viên này.') : pp(R.nv(c, x), 'Sức khỏe ' + esc(x.ten.split(' ').pop()))}</section>`).join('');
+    ${x.thieu ? empty('Chưa có thẻ sức khỏe của nhân viên này.') : pp(R.nv(c, x), 'Bấm ảnh để xem to', 'LKNV ' + x.ten + ' ' + dm(s.den).replace('/', '-'))}</section>`).join('');
 }
 
 /* ---------- 3. Gửi số realtime ---------- */
@@ -101,8 +164,8 @@ function rtView() {
   const day = ks[ks.length - 1].split('|')[1], times = ks.filter(k => k.startsWith('rt|' + day + '|'));
   const k = times.includes(RTK) ? RTK : times[times.length - 1], r = E.KV[k], x = E.calcDay(r, 'rt');
   if (times.length > 1) h += seg('rtk', times.slice(-4).map(t => [t, t.slice(-4, -2) + 'h' + t.slice(-2)]), k);
-  h += `<div class="upd">🕒 Realtime ${r.gio} ngày ${dm(r.ngay)}${r.ngay !== vnDate() ? ' (chưa có số hôm nay)' : ''}</div>` + pp(R.rt(x), 'Bấm để xem to');
-  const b = E.lastOf('bccn'); if (b && b.ngay >= r.ngay) { const xb = E.calcDay(b, 'bccn'), prev = E.bccnOf(E.addDay(b.ngay, -1)); h += `<div class="upd">🌙 Chốt cuối ngày ${dm(b.ngay)}</div>` + pp(R.bccn(xb, prev, E.nhanXet(xb, prev)), 'Báo cáo cuối ngày'); }
+  h += `<div class="upd">🕒 Realtime ${r.gio} ngày ${dm(r.ngay)}${r.ngay !== vnDate() ? ' (chưa có số hôm nay)' : ''}</div>` + pp(R.rt(x), 'Bấm ảnh để xem to', 'REALTIME ' + dm(r.ngay).replace('/', '-') + ' ' + String(r.gio || '').replace(':', 'h')) + botBtn(k);
+  const b = E.lastOf('bccn'); if (b && b.ngay >= r.ngay) { const xb = E.calcDay(b, 'bccn'), prev = E.bccnOf(E.addDay(b.ngay, -1)); h += `<div class="upd">🌙 Chốt cuối ngày ${dm(b.ngay)}</div>` + pp(R.bccn(xb, prev, E.nhanXet(xb, prev)), 'Bấm ảnh để xem to', 'BCCN ' + dm(b.ngay).replace('/', '-')) + botBtn('bccn|' + b.ngay); }
   return h;
 }
 
@@ -118,7 +181,7 @@ function upCard() {
     b += loi.length ? `<div class="wbox err"><b>✖ ${loi.length} lỗi, chưa lưu được</b><ul>${loi.map(w => `<li><b>${esc(w[1])}:</b> ${esc(w[2])}</li>`).join('')}</ul></div>` : `<div class="wbox ok"><b>✔ Không có lỗi</b> · số khớp các phép kiểm</div>`;
     if (cb.length) b += `<details class="wbox warn" ${loi.length ? '' : 'open'}><summary><b>⚠ ${cb.length} điểm cần xem</b></summary><ul>${cb.map(w => `<li><b>${esc(w[1])}:</b> ${esc(w[2])}</li>`).join('')}</ul></details>`;
     b += bangSo(D);
-    b += `<div class="mut sm">Xem trước báo cáo sau khi lưu (${esc(D.key.replace(/\|/g, ' · '))}) · bấm để xem to:</div>` + pp(preview(D), 'Xem trước');
+    b += `<div class="mut sm">Xem trước báo cáo sau khi lưu (${esc(D.key.replace(/\|/g, ' · '))}) · bấm để xem to:</div>` + pp(preview(D), 'Bấm ảnh để xem to', 'Xem trước');
     if (loi.length) b += `<label class="chk"><input type="checkbox" id="force" ${U.force ? 'checked' : ''}> Em đã kiểm tay từng lỗi trên với ảnh gốc, vẫn lưu</label>`;
     b += `<button class="btn wide" data-act="luu" ${loi.length && !U.force ? 'disabled' : ''}>💾 Lưu số vào app${U.auto ? ` · tự lưu sau ${U.auto}s` : ''}</button>`;
     if (U.auto) b += `<button class="btn wide ghost" data-act="huytu">Huỷ tự lưu, em xem lại đã</button>`;
@@ -215,5 +278,12 @@ async function act(a, btn, v) {
       if (g && g.ok) toast('Đã ghi sang Dữ Liệu 4543' + (g.kho ? ' + Kho số 4543' : '') + (g.note ? ' · ' + g.note : ''), 'ok');
       else toast('Google Sheet chưa nhận, máy chủ tự ghi lại trong ít phút' + (g && g.error ? ' (' + g.error + ')' : ''));
     }).catch(() => toast('Google Sheet chưa nhận, máy chủ tự ghi lại trong ít phút'));
+    // 3) dựng ảnh báo cáo → bot LINE (gõ lk / sknv / realtime / bccn trong nhóm)
+    setTimeout(() => guiBot(D.key).then(g => toast(botMsg(g), g && g.ok ? 'ok' : 'err')).catch(e => toast('Bot LINE chưa nhận ảnh: ' + errMsg(e), 'err')), 1500);
+  }
+  if (a === 'bot') {
+    const key = btn.dataset.k; btn.disabled = true; const t0 = btn.textContent; btn.textContent = '⏳ Đang dựng & gửi ảnh…';
+    try { const g = await guiBot(key); toast(botMsg(g), g && g.ok ? 'ok' : 'err'); } catch (e) { toast(errMsg(e), 'err'); }
+    btn.disabled = false; btn.textContent = t0;
   }
 }
