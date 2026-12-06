@@ -19,7 +19,17 @@ function css() { if (document.getElementById('ppcss')) return; const s = documen
 // báo cáo mẫu 3 thu vừa khung điện thoại; bấm để mở to
 const pp = (html, label) => `<div class="ppw" data-pp title="Bấm để phóng to"><div class="ppz">${html}</div><span class="pphint">🔍 ${label || 'Bấm để xem to'}</span></div>`;
 function fit(root) {
-  root.querySelectorAll('.ppw > .ppz').forEach(z => { const w = parseFloat(z.firstElementChild?.style.width) || 1000; z.style.zoom = Math.min(1, z.parentElement.clientWidth / w); });
+  root.querySelectorAll('.ppw > .ppz').forEach(z => {
+    const w = parseFloat(z.firstElementChild?.style.width) || 1000, cw = z.parentElement.clientWidth || root.clientWidth || innerWidth - 32;
+    z.style.zoom = Math.min(1, cw / w);
+  });
+}
+// thu nhỏ lại mỗi khi khung đổi kích thước (xoay máy, mở lại app, thẻ vừa hiện ra)
+let RO = null;
+function watchFit(v) {
+  fit(v);
+  if (!RO && 'ResizeObserver' in window) RO = new ResizeObserver(() => { const x = document.getElementById('view'); if (x) fit(x); });
+  if (RO) { RO.disconnect(); v.querySelectorAll('.ppw').forEach(w => RO.observe(w)); }
 }
 function viewer(html) {
   const w = document.createElement('div'); w.className = 'ppv';
@@ -37,13 +47,14 @@ export async function render(v, [sub]) {
   let h = seg('so', TABS, TAB).replace('class="seg', 'class="seg so4');
   h += TAB === 'cm' ? '<div id="cmb"></div>' : TAB === 'st' ? stView() : TAB === 'nv' ? nvView() : rtView();
   v.innerHTML = h;
+  watchFit(v);
   if (TAB === 'cm') { try { await cmBoard(v.querySelector('#cmb')); } catch (e) { v.querySelector('#cmb').innerHTML = empty(errMsg(e)); } }
   requestAnimationFrame(() => fit(v));
-  if (!v.__b) { v.__b = 1; addEventListener('resize', () => document.body.contains(v) && fit(v)); }
+  if (!v.__b) { v.__b = 1; addEventListener('resize', () => document.body.contains(v) && fit(v)); document.addEventListener('visibilitychange', () => !document.hidden && document.body.contains(v) && fit(v)); }
   v.onclick = e => {
     const sb = e.target.closest('[data-seg] button');
     if (sb) { const g = sb.closest('[data-seg]').dataset.seg;
-      if (g === 'so') { TAB = sb.dataset.v; return render(v, []); }
+      if (g === 'so') { TAB = sb.dataset.v; history.replaceState(null, '', '#so/' + TAB); return render(v, []); }
       if (g === 'rtk') { RTK = sb.dataset.v; return render(v, []); }
       if (g === 'kind' && U.items) { U.kind = sb.dataset.v; U.draft = ghep(); return render(v, []); }
     }
@@ -156,10 +167,15 @@ async function act(a, btn, v) {
       btn.textContent = 'Đang ghi sang Google Sheet…';
       let g; try { g = await api.soGs(D.key, D.warn.filter(w => w[0] !== 'THÔNG TIN').slice(0, 40)); } catch (e) { g = { ok: false, error: errMsg(e) }; }
       await loadAll(true);
-      toast(`Đã lưu ${KIND[D.kind]}${r.cu ? ' (thay bản cũ, bản cũ vẫn cất lại)' : ''}`, 'ok');
+      if (!S.kv[D.key]) { await new Promise(r => setTimeout(r, 1500)); await loadAll(true); }
+      if (!S.kv[D.key]) toast('Đã lưu lên máy chủ nhưng máy này chưa tải lại được số mới — kéo xuống / mở lại app', 'err');
+      else toast(`Đã lưu ${KIND[D.kind]} ${D.key.split('|')[1].slice(8, 10)}/${D.key.split('|')[1].slice(5, 7)}${r.cu ? ' (thay bản cũ, bản cũ vẫn cất lại)' : ''}`, 'ok');
       if (g && g.ok) setTimeout(() => toast('Đã ghi sang Dữ Liệu 4543' + (g.kho ? ' + Kho số 4543' : '') + (g.note ? ' · ' + g.note : ''), 'ok'), 1600);
       else setTimeout(() => toast('Chưa ghi được sang Google Sheet: ' + ((g && g.error) || 'lỗi') + ' · máy chủ tự thử lại 5 phút / lần', 'err'), 1600);
-      U.files = []; U.draft = U.items = null; TAB = D.kind === 'lk' ? 'st' : 'rt'; LKD = null; RTK = null; render(v, []);
+      U.files = []; U.draft = U.items = null; TAB = D.kind === 'lk' ? 'st' : 'rt';
+      LKD = D.kind === 'lk' ? D.key.slice(3) : null; RTK = D.kind === 'rt' ? D.key : null;
+      const h = '#so/' + TAB; if (location.hash !== h) history.replaceState(null, '', h);
+      render(v, [TAB]); window.scrollTo(0, 0);
     } catch (e) { toast(errMsg(e), 'err'); btn.disabled = false; btn.textContent = '💾 Lưu số vào app'; }
   }
 }
