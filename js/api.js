@@ -74,11 +74,17 @@ async function real() {
       const t = vnDate(), m2 = addDays(t, -62);
       const [a, b, c, d] = await Promise.all([
         sb.from('kv').select('key,val').not('key', 'like', 'lk|%').not('key', 'like', 'rt|%').not('key', 'like', 'bccn|%').not('key', 'like', 'arch|%'),
-        sb.from('kv').select('key,val').gte('key', 'lk|' + m2).lt('key', 'lk|~'),
-        sb.from('kv').select('key,val').gte('key', 'bccn|' + m2).lt('key', 'bccn|~'),
-        sb.from('kv').select('key,val').gte('key', 'rt|' + addDays(t, -2)).lt('key', 'rt|~'),
+        // lọc bằng like (không dùng khoảng 'lk|' … 'lk|~': máy chủ so chuỗi bỏ qua ký tự | và ~ nên trả về 0 dòng)
+        sb.from('kv').select('key,val').like('key', 'lk|%'),
+        sb.from('kv').select('key,val').like('key', 'bccn|%'),
+        sb.from('kv').select('key,val').like('key', 'rt|%'),
       ]);
-      const o = {}; for (const r of [a, b, c, d]) for (const x of chk(r)) o[x.key] = x.val; return o;
+      const giu = (k, from) => k.slice(k.indexOf('|') + 1, k.indexOf('|') + 11) >= from;
+      const o = {}; for (const x of chk(a)) o[x.key] = x.val;
+      for (const x of chk(b)) if (giu(x.key, m2)) o[x.key] = x.val;
+      for (const x of chk(c)) if (giu(x.key, m2)) o[x.key] = x.val;
+      for (const x of chk(d)) if (giu(x.key, addDays(t, -2))) o[x.key] = x.val;
+      return o;
     },
     async generate(day) { try { await sb.rpc('rt_generate', { p_day: day }); } catch (e) { /* không chặn */ } },
     async jobs(from, to = from) { return chk(await sb.from('jobs').select('*').gte('day', from).lte('day', to).order('due_at')); },
