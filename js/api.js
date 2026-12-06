@@ -7,6 +7,7 @@ export const isDemo = DEMO;
 
 const emailOf = id => id === QL_LOGIN.id ? 'ql23989@dmx4543.app' : 'nv' + fold(id) + '@dmx4543.app';
 const pwOf = (id, input) => 'dmx4543#' + fold(input);
+const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(new Error('Không đọc được ảnh')); r.readAsDataURL(blob); });
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
 /* =====================================================================
@@ -39,6 +40,23 @@ async function real() {
       const me = await api.session(); if (!me) { await sb.auth.signOut(); throw new Error('Tài khoản chưa được kích hoạt'); }
       return me;
     },
+    // ---- lịch tuần ----
+    async fn(mode, body = {}) { // gọi máy chủ, trả lỗi tiếng Việt rõ ràng
+      const { data: ss } = await sb.auth.getSession();
+      const r = await fetch(SUPABASE_URL + '/functions/v1/push', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON, Authorization: 'Bearer ' + (ss.session?.access_token || SUPABASE_ANON) }, body: JSON.stringify({ mode, ...body }) });
+      const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || 'Máy chủ lỗi ' + r.status); return j;
+    },
+    async lichPG(force) { return api.fn('lich_pg', { force: !!force }); },
+    // ---- số liệu: AI đọc 1 ảnh (b64 JPEG) → chữ JSON thô; lưu số đã kiểm ----
+    async soDoc(prompt, b64) { return (await api.fn('so_doc', { prompt, img: { m: 'image/jpeg', b: b64 } })).txt; },
+    async soLuu(key, val) { return chk(await sb.rpc('so_luu', { p_key: key, p_val: val })); },
+    async lichAnh(kind, files) {
+      const imgs = [];
+      for (const f of files) { const b = await compress(f, 2000, 0.85); imgs.push({ m: 'image/jpeg', b: await b64(b) }); }
+      return api.fn('lich_anh', { kind, imgs });
+    },
+    async lichLuu(kind, monday, val) { return chk(await sb.rpc('lich_luu', { p_kind: kind, p_monday: monday, p_val: val, p_nguon: 'anh' })); },
+    async lichVe() { return chk(await sb.rpc('lich_ve')); },
     async imgUpload(kind, file) {
       const blob = await compress(file, 1800, 0.85); // ảnh báo cáo cần nét chữ
       const path = `baocao/${kind}-${Date.now()}.jpg`;
@@ -187,6 +205,26 @@ async function demo() {
     async logout() { sessionStorage.removeItem('demo-me'); ME = null; },
     async changePw() { },
     async imgUpload() { },
+    async lichPG() { return wait({ ok: true, da_co: true, tuan: '30/11 – 06/12', tiep: 'Lịch PG tuần 07/12 – 13/12 tự lấy lúc 8h thứ 2 07/12' }); },
+    async lichAnh(kind) { return wait(kind === 'pg'
+      ? { thu2: '', rows: [['Em', ['Sáng', 'Sáng (8h-15h)', 'Off', 'Sáng', 'Chiều', 'Gãy', 'Chiều'], '9h - 17h', '13h - 21h', '9h-12h & 16h-21h'], ['PG mới', ['Sáng', 'Off', 'Off', 'Chiều', 'Chiều', 'Gãy', 'Gãy'], '8h - 17h', '13h - 21h', '']], khong_ro: '' }
+      : { thu2: '', rows: [['Nhân viên A', [[1, 2, 3], [4, 5, 6], [], [1, 2, 3, 4, 5], [2, 3], [4, 5, 6], [1, 2, 3]]], ['Chi', [[4, 5, 6], [1, 2, 3], [], [4, 5, 6], [1, 2, 3], [4, 5, 6], [1, 2, 3]]], ['Người ngoài', [[1, 2, 3], [], [], [], [], [], []]]], khong_ro: 'Ô thứ 5 của Chi hơi mờ' }, 1200); },
+    async lichLuu(kind, monday, val) { const key = (kind === 'pg' ? 'lichPG|' : 'lichNV|') + monday; const ng = [0, 1, 2, 3, 4, 5, 6].map(i => ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'][i] + ' ' + addDays(monday, i).slice(8, 10) + '/' + addDays(monday, i).slice(5, 7));
+      const ok = kind === 'pg' ? val.pg.filter(r => S.some(s => s.role === 'pg' && fold(s.ngan) === fold(r[0]))) : val.nv.map(r => { const s = S.find(s => s.role === 'nv' && (fold(s.ten) === fold(r[0]) || fold(s.ngan) === fold(r[0]))); return s ? [s.ten, r[1].flat().length * 3, r[1]] : null; }).filter(Boolean);
+      KV[key] = { tuan: ng[0].slice(-5) + ' – ' + ng[6].slice(-5), ngay: ng, [kind === 'pg' ? 'pg' : 'nv']: ok, capNhat: 'vừa xong', nguon: 'anh' };
+      return { ok: true, giu: ok.length, bo: (kind === 'pg' ? val.pg : val.nv).map(r => r[0]).filter(n => !S.some(s => s.role === kind && (fold(s.ten) === fold(n) || fold(s.ngan) === fold(n)))) }; },
+    async lichVe() { return 'demo-ve'; },
+    // bản xem thử: dựng lại ảnh realtime từ số mẫu (cố ý đọc sai 1 dòng để thấy cảnh báo)
+    async soDoc(prompt) {
+      const rk = Object.keys(KV).filter(k => k.startsWith('rt|')).sort().pop(), r = KV[rk], again = /LẦN ĐỌC TRƯỚC/.test(prompt);
+      const now = new Date(Date.now() + 7 * 3600e3), cap = now.toISOString().slice(11, 16) + ' ' + now.toISOString().slice(8, 10) + '/' + now.toISOString().slice(5, 7) + '/' + now.toISOString().slice(0, 4);
+      const rows = Object.entries(r.mon).map(([ten, [th, tg]], i) => ({ ten, donVi: 'DT', th, tg, pct: tg ? Math.round(th / tg * 1000) / 10 : 0 }));
+      const sai = rows.find(x => x.th > 1); if (sai && !again) sai.pct = Math.round(sai.pct * 10);
+      return wait(JSON.stringify([{ loai: 'td_ngay', capNhat: cap, rows },
+        { loai: 'nganh', capNhat: cap, rows: r.nganh.map(([ten, sl, dt]) => ({ ten, sl, dt })), tong: { sl: r.nganh.reduce((a, g) => a + (g[1] || 0), 0), dt: r.stDT } },
+        { loai: 'nv_ngay', capNhat: cap, nv: Object.entries(r.nv).map(([ten, x]) => ({ ten, sl: x.sl, dt: x.dt, vay: x.vay, tt: x.tt, nganh: [] })) }]), 1500);
+    },
+    async soLuu(key, val) { KV[key] = val; return wait({ ok: true, key, luc: 'vừa xong' }); },
     async loginList() { return S.filter(s => s.role !== 'ql').map(({ id, ngan, role }) => ({ id, ngan, role })); },
     async staff() { return S; }, async settings() { return { LAST_SYNC: new Date().toISOString(), LINKS: { diemDanh: 'https://is.gd/diemdanh4543', toRoi: 'https://tinyurl.com/toroi4543', baoCao: 'https://is.gd/dmxhkb' } }; },
     async kv() { return wait(KV); }, async generate() { },

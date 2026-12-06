@@ -45,15 +45,18 @@ export function weekOf(L, day) { // trả chỉ số cột của ngày trong l�
 }
 const slotTxt = a => { if (!a || !a.length) return null; const s = [...a].sort((x, y) => x - y); const parts = []; let st = s[0], pv = s[0];
   for (const x of s.slice(1).concat([99])) { if (x !== pv + 1) { parts.push(SLOTS[st][0] + '–' + SLOTS[pv][1]); st = x; } pv = x; } return parts.join(', '); };
+// Lịch tuần chứa ngày d: khoá riêng từng tuần (lichNV|<thứ 2>) trước, không có thì khoá cũ đồng bộ từ kho số
+export const lichOf = (kind, day) => S.kv[kind + '|' + mondayOf(day)] || (weekOf(S.kv[kind], day) >= 0 ? S.kv[kind] : null);
+export const pgCa = v => { const x = String(v || '').trim(); return /^s/i.test(x) ? 'Sáng' : /^ch/i.test(x) ? 'Chiều' : /^g/i.test(x) ? 'Gãy' : /^(off|ngh)/i.test(x) ? 'Off' : x; };
 export function shiftOf(staff, day) { // {off, txt, label}
   if (!staff) return null;
   if (staff.role === 'pg') {
-    const L = S.kv.lichPG, i = weekOf(L, day); if (i < 0) return null;
+    const L = lichOf('lichPG', day), i = weekOf(L, day); if (i < 0) return null;
     const row = L.pg.find(r => fold(r[0]) === fold(staff.ngan)); if (!row) return null;
-    const v = row[1][i] || ''; if (!v || /off/i.test(v)) return { off: true, label: 'OFF', txt: 'Nghỉ' };
-    const gio = { 'Sáng': row[2], 'Chiều': row[3], 'Gãy': row[4] }[v] || ''; return { off: false, label: v, txt: gio || v };
+    const v = row[1][i] || '', ca = pgCa(v); if (!v || ca === 'Off') return { off: true, label: 'OFF', txt: 'Nghỉ' };
+    const gio = (v.match(/\((.*)\)/) || [])[1] || { 'Sáng': row[2], 'Chiều': row[3], 'Gãy': row[4] }[ca] || ''; return { off: false, label: ca, txt: gio || v };
   }
-  const L = S.kv.lichNV, i = weekOf(L, day); if (i < 0) return null;
+  const L = lichOf('lichNV', day), i = weekOf(L, day); if (i < 0) return null;
   const row = L.nv.find(r => fold(r[0]) === fold(staff.ten)); if (!row) return null;
   const a = row[2][i] || []; if (!a.length) return { off: true, label: 'OFF', txt: 'Nghỉ' };
   const k = [...a].sort().join(''); const label = k === '123' ? 'Sáng' : (k === '456' || k === '45') ? 'Chiều' : a.length >= 5 ? 'Cả ngày' : 'Ca ' + a.join(',');
