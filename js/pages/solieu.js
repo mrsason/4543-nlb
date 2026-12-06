@@ -49,8 +49,9 @@ const blobOf = (cv, t, q) => new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : 
 async function anh(html) {
   const k = hk(html); if (IMG.has(k)) return IMG.get(k);
   const p = (async () => { const cv = await veCanvas(html); const blob = await blobOf(cv, 'image/png'); return { url: URL.createObjectURL(blob), blob }; })();
-  IMG.set(k, p); p.catch(() => IMG.delete(k)); return p;
+  IMG.set(k, p); p.then(o => DONE.set(k, o), () => IMG.delete(k)); return p;
 }
+const DONE = new Map();                    // ảnh đã dựng xong (chia sẻ ngay, giữ thao tác bấm của iPhone)
 async function hydrate(v) {
   const g = GEN;
   for (const el of v.querySelectorAll('.ppi')) {
@@ -59,13 +60,17 @@ async function hydrate(v) {
     catch (e) { if (g !== GEN) return; el.innerHTML = `<div class="ppload err">${esc(errMsg(e))}</div>`; }
   }
 }
-async function chiaSe(i) {
-  const it = HT[i]; if (!it) return;
+// gửi 1 hoặc nhiều ảnh qua bảng chia sẻ (LINE); ảnh phải dựng xong trước để iPhone không chặn
+async function chiaSe(list) {
+  const its = (Array.isArray(list) ? list : [list]).map(i => HT[i]).filter(Boolean); if (!its.length) return;
+  const os = its.map(it => DONE.get(hk(it.html)));
+  if (os.some(o => !o)) { its.forEach(it => anh(it.html).catch(() => 0)); return toast('Ảnh đang dựng, chờ vài giây rồi bấm lại'); }
+  const files = os.map((o, j) => new File([o.blob], tenFile(its[j].name) + '.png', { type: 'image/png' }));
   try {
-    const o = await anh(it.html), file = new File([o.blob], tenFile(it.name) + '.png', { type: 'image/png' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
-    else { const a = document.createElement('a'); a.href = o.url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); toast('Đã tải ảnh về máy, mở LINE để gửi', 'ok'); }
-  } catch (e) { if (!e || e.name !== 'AbortError') toast(errMsg(e), 'err'); }
+    if (navigator.canShare && navigator.canShare({ files })) return await navigator.share({ files });
+    files.forEach((f, j) => setTimeout(() => { const a = document.createElement('a'); a.href = os[j].url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }, j * 400));
+    toast(`Đã tải ${files.length} ảnh về máy, mở LINE để gửi`, 'ok');
+  } catch (e) { if (!e || e.name !== 'AbortError') toast(e && e.name === 'NotAllowedError' ? 'Bấm lại nút gửi một lần nữa' : errMsg(e), 'err'); }
 }
 function viewer(i) {
   const it = HT[i]; if (!it) return;
@@ -123,6 +128,7 @@ export async function render(v, [sub]) {
       if (g === 'kind' && U.items) { stopAuto(); U.kind = sb.dataset.v; U.draft = ghep(); return render(v, []); }
     }
     const sh = e.target.closest('[data-share]'); if (sh) return chiaSe(+sh.dataset.share);
+    if (e.target.closest('[data-shareall]')) return chiaSe([...v.querySelectorAll('.nvc .ppi')].map(x => +x.dataset.pp));
     const w = e.target.closest('[data-pp]'); if (w) return viewer(+w.dataset.pp);
     const a = e.target.closest('[data-act]'); if (a) { if (a.dataset.act !== 'luu') stopAuto(); return act(a.dataset.act, a, v); }
   };
@@ -151,7 +157,7 @@ function nvView() {
   const list = [...c.nv].sort((a, b) => (b.ten === me) - (a.ten === me) || a.hDT - b.hDT);
   const pl = p => `<span class="pl ${R.cl70(p)}">${E.pct(p)}</span>`;
   const rk = (r, l) => `<span class="rkc ${r >= 5 ? 'bad' : ''}"><small>Hạng ${l}</small>${r}</span>`;
-  return `<div class="upd">🕒 Lũy kế hết ${dm(s.den)} · ${c.dq}/${c.N} ngày · Bấm thẻ để xem to</div>` + list.map(x => `<section class="card nvc${x.ten === me ? ' me' : ''}">
+  return `<div class="upd">🕒 Lũy kế hết ${dm(s.den)} · ${c.dq}/${c.N} ngày · Bấm thẻ để xem to</div><button class="btn wide shareall" data-shareall>📤 Gửi cả ${list.filter(x => !x.thieu).length} ảnh sức khỏe nhân viên (LINE)</button>` + list.map(x => `<section class="card nvc${x.ten === me ? ' me' : ''}">
     <div class="nvh"><div><b>${esc(x.ten)}</b><small>Dự kiến ${E.fmt(x.dk, 0)} / ${E.fmt(c.nvT, 0)} tr · ${x.somon}/${c.rows.length} môn về đích</small></div>${pl(x.p)}</div>
     <div class="rks">${rk(x.hDT, 'DT')}${rk(x.hTD, 'Thi đua')}${rk(x.hMLN, 'MLN')}</div>
     ${x.thieu ? empty('Chưa có thẻ sức khỏe của nhân viên này.') : pp(R.nv(c, x), 'Bấm ảnh để xem to', 'LKNV ' + x.ten + ' ' + dm(s.den).replace('/', '-'))}</section>`).join('');
