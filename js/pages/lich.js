@@ -24,7 +24,9 @@ export async function render(v) {
     <p class="mut sm">Mở trang phân ca công ty, tiện ích tự đọc lịch ${dm(addDays(mon, 7))} – ${dm(addDays(mon, 13))} rồi gửi về app. Lần đầu cần <a href="#" id="cai">cài tiện ích</a>.</p>
     <button class="btn wide ghost" id="lpg">🔄 Lấy lịch PG từ sheet</button>
     <p class="mut sm">Máy chủ tự lấy lúc 8h sáng thứ 2 cho tuần mới. Bấm khi PG sửa lịch giữa tuần.</p>
-    <button class="btn wide ghost" id="lanh">📷 Nhập lịch bằng ảnh phân ca</button>
+    <button class="btn wide ghost" id="lxl">📄 Nhập lịch từ file Excel</button>
+    <p class="mut sm">Đọc ngay trên máy, không dùng AI. Có file mẫu để điền: tên + 7 ngày (S / C / G / OFF, mã ca 1–6 hoặc giờ 7h30-15h).</p>
+    <button class="btn wide ghost" id="lanh">📷 Nhập lịch bằng ảnh phân ca (AI)</button>
     <p class="mut sm">Chụp hoặc chọn 1–3 ảnh, AI đọc ra bảng, anh xem lại rồi mới lưu.</p>`, 'g');
   if (N) {
     h += card('Lịch nhân viên', `<div class="legend"><span class="ca s">Sáng 7:30–15:00</span><span class="ca c">Chiều 15:00–22:00</span><span class="ca g">Ca ghép</span><span class="ca o">OFF</span></div>
@@ -69,25 +71,31 @@ export async function render(v) {
     } catch (err) { toast(errMsg(err), 'err'); } finally { b.disabled = false; b.textContent = '🔄 Lấy lịch PG từ sheet'; }
   };
   v.querySelector('#lanh').onclick = () => nhapAnh(v, addDays(mon, 7), mon);
+  v.querySelector('#lxl').onclick = () => nhapAnh(v, addDays(mon, 7), mon, 'xl');
 }
 
 /* ---- Nhập lịch bằng ảnh: AI đọc → quản lý sửa ô sai → lưu ---- */
 const NV_CA = [[], [1, 2, 3], [4, 5, 6], [2, 3, 4, 5], [1, 2, 3, 4, 5]];   // bấm ô để đổi: OFF → Sáng → Chiều → 9h–21h → 7h30–21h
 const PG_CA = ['Sáng', 'Chiều', 'Gãy', 'Off'];
-function nhapAnh(v, next, mon) {
+function nhapAnh(v, next, mon, cach) {
   let kind = 'nv', wk = next, rows = null, files = [], info = null;
-  const sh = sheet('', { title: 'Nhập lịch bằng ảnh' });
+  const XL = cach === 'xl';
+  const sh = sheet('', { title: XL ? 'Nhập lịch từ Excel' : 'Nhập lịch bằng ảnh' });
   const match = n => S.staff.find(s => s.active !== false && (kind === 'pg' ? s.role === 'pg' && (fold(s.ngan) === fold(n) || fold(s.ten) === fold(n))
     : s.role === 'nv' && (fold(s.ten) === fold(n) || fold(s.ngan) === fold(n) || fold(s.ten.split(' ').pop()) === fold(n))));
   const draw = () => {
     let h = seg('k', [['nv', 'Nhân viên'], ['pg', 'PG']], kind) + seg('w', [[mon, `Tuần này ${dm(mon)}`], [next, `Tuần sau ${dm(next)}`]], wk);
-    if (!rows) {
+    if (!rows && XL) {
+      h += `<label class="pick">📄 Chọn file Excel lịch tuần <small>.xlsx · .xls · .csv — dòng tiêu đề có T2…CN (hoặc ngày dd/mm)</small><input type="file" id="xlf" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" hidden></label>
+        <button class="btn wide ghost" id="mau">⬇️ Tải file mẫu ${kind === 'pg' ? 'PG' : 'nhân viên'} tuần ${dm(wk)}</button>
+        <p class="mut sm">${kind === 'pg' ? 'Ô ghi: Sáng / Chiều / Gãy / Off (giờ riêng ghi trong ngoặc, vd "Sáng (8h-15h)").' : 'Ô ghi: <b>S</b> = sáng 7h30–15h · <b>C</b> = chiều 15h–22h · <b>G</b> = cả ngày · <b>OFF</b> = nghỉ · hoặc mã ca "1,2,3" · hoặc giờ "9h-21h".'} Đọc xong anh xem lại, bấm ô để sửa, rồi mới lưu.</p>`;
+    } else if (!rows) {
       h += `<label class="pick">📷 Chụp hoặc chọn ảnh phân ca <small>Từ 1 đến 3 ảnh${files.length ? ' · đã chọn ' + files.length : ''}</small><input type="file" accept="image/*" multiple hidden></label>
         <button class="btn wide" id="doc" ${files.length ? '' : 'disabled'}>🤖 AI đọc lịch</button>
         <p class="mut sm">Ảnh rõ, thấy đủ tên và 7 ngày. AI chỉ đọc, chưa lưu gì cho tới khi anh bấm Lưu.</p>`;
     } else {
       const ng = [0, 1, 2, 3, 4, 5, 6].map(i => ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'][i] + '<br>' + dm(addDays(wk, i)));
-      h += `<p class="mut sm">Bấm vào ô để sửa nếu AI đọc sai. Tên tô đỏ là không khớp tài khoản trong app, sẽ không được lưu.</p>`;
+      h += `<p class="mut sm">Bấm vào ô để sửa ${XL ? 'nếu cần' : 'nếu AI đọc sai'}. Tên tô đỏ là không khớp tài khoản trong app, sẽ không được lưu.</p>`;
       if (info.thu2 && info.thu2 !== wk) h += `<div class="note">⚠️ Ảnh ghi tuần bắt đầu ${dm(info.thu2)}, khác tuần đang chọn ${dm(wk)}. Kiểm tra lại tuần trước khi lưu.</div>`;
       if (info.khong_ro) h += `<div class="note">AI chưa chắc: ${esc(info.khong_ro)}</div>`;
       h += `<div class="scroll"><table class="lich"><thead><tr><th class="l">${kind === 'pg' ? 'PG' : 'NV'}</th>${ng.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => {
@@ -95,12 +103,16 @@ function nhapAnh(v, next, mon) {
           if (kind === 'pg') { const k = pgCa(c), g = (String(c).match(/\((.*)\)/) || [])[1]; return `<td data-c="${i},${j}"><span class="ca ${PGC[k] || ''}">${esc(k || '–')}</span>${g ? `<small>${esc(g)}</small>` : ''}</td>`; }
           const [x, cl] = lab(c); return `<td data-c="${i},${j}"><span class="ca ${cl}">${x}</span>${hrs(c) ? `<small>${num(hrs(c))}h</small>` : ''}</td>`; }).join('')}</tr>`; }).join('')}</tbody></table></div>`;
       if (kind === 'pg') h += `<table class="tb sm"><thead><tr><th class="l">Giờ ca</th><th>Sáng</th><th>Chiều</th><th>Gãy</th></tr></thead><tbody>${rows.map(r => `<tr><td class="l">${esc(r[0])}</td><td>${esc(r[2] || '–')}</td><td>${esc(r[3] || '–')}</td><td>${esc(r[4] || '–')}</td></tr>`).join('')}</tbody></table>`;
-      h += `<div class="row2"><button class="btn ghost" id="lai">Chọn ảnh khác</button><button class="btn" id="luu">💾 Lưu lịch</button></div>`;
+      h += `<div class="row2"><button class="btn ghost" id="lai">${XL ? 'Chọn file khác' : 'Chọn ảnh khác'}</button><button class="btn" id="luu">💾 Lưu lịch</button></div>`;
     }
     sh.el.innerHTML = h;
   };
   draw();
-  sh.el.addEventListener('change', e => { if (e.target.type !== 'file') return; files = [...e.target.files].slice(0, 3); if (e.target.files.length > 3) toast('Tối đa 3 ảnh', 'err'); draw(); });
+  sh.el.addEventListener('change', async e => {
+    if (e.target.id === 'xlf') { const f = e.target.files[0]; if (!f) return;
+      try { info = await docExcel(f, kind, wk); rows = info.rows; draw(); toast(`Đọc được ${rows.length} ${kind === 'pg' ? 'PG' : 'nhân viên'}`, 'ok'); }
+      catch (err) { toast(errMsg(err), 'err'); e.target.value = ''; } return; }
+    if (e.target.type !== 'file') return; files = [...e.target.files].slice(0, 3); if (e.target.files.length > 3) toast('Tối đa 3 ảnh', 'err'); draw(); });
   sh.el.addEventListener('click', async e => {
     const sb = e.target.closest('[data-seg] button');
     if (sb) { const g = sb.closest('[data-seg]').dataset.seg; if (g === 'k' && sb.dataset.v !== kind) { kind = sb.dataset.v; rows = null; } if (g === 'w') wk = sb.dataset.v; return draw(); }
@@ -110,6 +122,7 @@ function nhapAnh(v, next, mon) {
       else { const k = NV_CA.findIndex(a => a.join() === [...cur].sort().join()); rows[i][1][j] = [...NV_CA[(k + 1) % NV_CA.length]]; }
       return draw(); }
     if (e.target.id === 'lai') { rows = null; files = []; return draw(); }
+    if (e.target.id === 'mau') { try { await fileMau(kind, wk); } catch (err) { toast(errMsg(err), 'err'); } return; }
     if (e.target.id === 'doc') { const b = e.target; b.disabled = true; b.textContent = '🤖 AI đang đọc ảnh… (10–30 giây)';
       try { info = await api.lichAnh(kind, files); rows = info.rows; if (!rows.length) throw new Error('AI không đọc được dòng nào, thử ảnh rõ hơn'); draw(); }
       catch (err) { toast(errMsg(err), 'err'); b.disabled = false; b.textContent = '🤖 AI đọc lịch'; } return; }
@@ -119,6 +132,68 @@ function nhapAnh(v, next, mon) {
         toast(`Đã lưu lịch ${kind === 'pg' ? 'PG' : 'nhân viên'} tuần ${dm(wk)}: ${r.giu} người${r.bo?.length ? ' · bỏ ' + r.bo.join(', ') : ''}`, 'ok');
       } catch (err) { toast(errMsg(err), 'err'); b.disabled = false; } }
   });
+}
+
+/* ---- Excel: đọc ngay trên máy (SheetJS), không tốn AI ---- */
+let XLSX_P = null;
+const xlsx = () => window.XLSX ? Promise.resolve(window.XLSX) : XLSX_P || (XLSX_P = new Promise((ok, no) => { const s = document.createElement('script');
+  s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = () => ok(window.XLSX); s.onerror = () => { XLSX_P = null; s.remove(); no(new Error('Không tải được bộ đọc Excel, kiểm tra mạng')); }; document.head.appendChild(s); }));
+const fd = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();   // bỏ dấu, giữ khoảng trắng / dấu câu
+const NGAY = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const laNgay = t => { t = fd(String(t)).replace(/\s+/g, ' ').trim(); if (!t) return -1;
+  let m = t.match(/^(?:t|thu)\s*([2-7])\b/); if (m) return +m[1] - 2;
+  if (/^(cn|chu nhat)\b/.test(t)) return 6;
+  m = t.match(/(\d{1,2})[\/\-.](\d{1,2})/); return m ? 100 + +m[1] * 100 + +m[2] : -1; };   // ngày dd/mm → mã để sắp
+// 1 ô → mảng mã ca HRM (1..6)
+function oNV(x) {
+  const t = fd(String(x ?? '')).replace(/\s+/g, '').trim();
+  if (!t || /^(off|o|n|nghi|x|-|0|p|phep|le)$/.test(t)) return [];
+  if (/^(s|sang)$/.test(t)) return [1, 2, 3];
+  if (/^(c|chieu|toi)$/.test(t)) return [4, 5, 6];
+  if (/^(g|gay|cangay|full|f)$/.test(t)) return [1, 2, 3, 4, 5, 6];
+  if (/^[1-6](?:[,;+/]?[1-6])*$/.test(t)) return [...new Set(t.match(/[1-6]/g).map(Number))].sort();
+  const m = t.match(/(\d{1,2})(?:[h:](\d{2})?)?h?-(\d{1,2})(?:[h:](\d{2})?)?h?/);
+  if (m) { const a = +m[1] * 60 + (+m[2] || 0), b = +m[3] * 60 + (+m[4] || 0), mm = s => +s.split(':')[0] * 60 + +s.split(':')[1];
+    return Object.entries(SLOTS).filter(([, [x, y]]) => a <= mm(x) + 10 && b >= mm(y) - 10).map(([k]) => +k); }
+  return null;   // không hiểu
+}
+async function docExcel(f, kind, wk) {
+  const X = await xlsx(), wb = X.read(await f.arrayBuffer(), { type: 'array', cellDates: false });
+  for (const sn of wb.SheetNames) {
+    const A = X.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: '' });
+    for (let r = 0; r < Math.min(A.length, 30); r++) {
+      const cols = A[r].map((c, i) => [i, laNgay(c)]).filter(([, d]) => d >= 0);
+      if (cols.length < 7) continue;
+      let ds = cols.slice(0, 7); if (ds[0][1] >= 100) ds = [...ds].sort((a, b) => a[1] - b[1]);
+      const first = Math.min(...ds.map(d => d[0]));
+      let nc = A[r].findIndex((c, i) => i < first && /ten|nhan vien|nv|pg|ho/.test(fd(String(c))));
+      if (nc < 0) nc = first - 1; if (nc < 0) throw new Error('Không thấy cột tên bên trái các cột ngày');
+      const gc = k => A[r].findIndex(c => fd(String(c)).includes(k));
+      const [gs, gch, gg] = ['gio sang', 'gio chieu', 'gio gay'].map(gc);
+      const rows = [], la = [];
+      for (const row of A.slice(r + 1)) {
+        const ten = String(row[nc] || '').trim(); if (!ten || /^(tong|ghi|chu thich|luu y)/.test(fd(ten))) continue;
+        const cells = ds.map(([i]) => row[i]);
+        if (kind === 'pg') rows.push([ten, cells.map(c => String(c || '').trim() || 'Off'), gs >= 0 ? row[gs] : '', gch >= 0 ? row[gch] : '', gg >= 0 ? row[gg] : '']);
+        else { const ca = cells.map(oNV); ca.forEach((c, j) => { if (c === null) la.push(`${ten} ${NGAY[j]}: "${cells[j]}"`); }); rows.push([ten, ca.map(c => c || [])]); }
+      }
+      if (!rows.length) continue;
+      let thu2 = ''; const d0 = String(A[r][ds[0][0]]).match(/(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?/);
+      if (d0) { const y = d0[3] ? (d0[3].length === 2 ? '20' + d0[3] : d0[3]) : wk.slice(0, 4); thu2 = `${y}-${d0[2].padStart(2, '0')}-${d0[1].padStart(2, '0')}`; }
+      return { rows, thu2, khong_ro: la.length ? 'Ô không hiểu (để OFF, bấm ô để sửa): ' + la.slice(0, 8).join(' · ') + (la.length > 8 ? '…' : '') : '' };
+    }
+  }
+  throw new Error('Không thấy dòng tiêu đề có đủ 7 ngày (T2…CN hoặc dd/mm). Dùng file mẫu cho chắc.');
+}
+async function fileMau(kind, wk) {
+  const X = await xlsx(), ds = [0, 1, 2, 3, 4, 5, 6].map(i => NGAY[i] + ' ' + dm(addDays(wk, i)));
+  const ppl = S.staff.filter(s => s.active !== false && s.role === kind);
+  const A = kind === 'pg'
+    ? [['Họ tên', ...ds, 'Giờ sáng', 'Giờ chiều', 'Giờ gãy'], ...ppl.map(s => [s.ngan || s.ten, 'Sáng', 'Sáng', 'Sáng', 'Sáng', 'Sáng', 'Sáng', 'Off', '', '', ''])]
+    : [['Họ tên', ...ds], ...ppl.map(s => [s.ten, 'S', 'S', 'C', 'C', 'S', 'C', 'OFF'])];
+  A.push([]); A.push([kind === 'pg' ? 'Ghi: Sáng / Chiều / Gãy / Off' : 'Ghi: S = 7h30-15h · C = 15h-22h · G = cả ngày · OFF = nghỉ · hoặc mã ca 1,2,3 · hoặc giờ 9h-21h']);
+  const wb = X.utils.book_new(), ws = X.utils.aoa_to_sheet(A); ws['!cols'] = [{ wch: 24 }, ...ds.map(() => ({ wch: 10 }))];
+  X.utils.book_append_sheet(wb, ws, 'Lich'); X.writeFile(wb, `Lich ${kind === 'pg' ? 'PG' : 'NV'} tuan ${wk}.xlsx`);
 }
 
 /* ---- Hướng dẫn cài tiện ích đọc lịch trên trang phân ca (Tampermonkey) ---- */
