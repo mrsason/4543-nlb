@@ -214,7 +214,14 @@ label.pick{min-height:56px}
 
 /* ===== Số liệu 3 mục (06/12): báo cáo mẫu 3 thu vừa khung, bấm phóng to ===== */
 .ppw{position:relative;background:#eaeff5;border-radius:14px;overflow:hidden;margin:0 0 12px;cursor:zoom-in;box-shadow:0 1px 3px rgba(20,50,95,.08)}
-.ppw>.ppz{transform-origin:0 0}
+.ppw.ppi{cursor:zoom-in;min-height:120px;display:flex;align-items:center;justify-content:center;margin-bottom:6px}
+.ppw.ppi img{display:block;width:100%;height:auto}
+.ppload{padding:28px 14px;color:#4a5a70;font-weight:600;font-size:15px;text-align:center}
+.ppload.err{color:#b3261e}
+.ppact{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 14px}
+.nvc .ppact{margin:0 10px 12px}
+.ppact .btn{flex:0 0 auto;min-height:40px}
+.botb{margin:-4px 0 14px}
 .pphint{position:absolute;right:8px;bottom:8px;background:rgba(20,50,95,.78);color:#fff;font-size:12.5px;font-weight:700;padding:6px 10px;border-radius:20px;pointer-events:none}
 .ppv{position:fixed;inset:0;z-index:90;background:#eaeff5;display:flex;flex-direction:column}
 .ppvb{display:flex;gap:8px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));background:#14325f}
