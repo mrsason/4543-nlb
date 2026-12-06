@@ -238,3 +238,6 @@ label.pick{min-height:56px}
 .seg.so4{display:grid;grid-template-columns:1fr 1fr}
 @media(min-width:640px){.seg.so4{grid-template-columns:repeat(4,1fr)}}
 #newr{margin-bottom:12px}
+.sochk{margin:8px 0 10px}.sochk details{margin:6px 0;background:#f6f8fb;border-radius:10px;padding:8px 10px}.sochk summary{font-weight:700;font-size:13.5px;cursor:pointer}
+.tsm{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}.tsm th{text-align:left;color:var(--mut);font-weight:700;padding:4px 3px;border-bottom:1px solid var(--line)}.tsm td{padding:4px 3px;border-bottom:1px solid #edf1f6}.tsm td:not(:first-child),.tsm th:not(:first-child){text-align:right;white-space:nowrap}
+.ppw{max-width:100%}
