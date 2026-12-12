@@ -68,7 +68,7 @@ async function form(w, pre = {}) {
     const staff = [...box.querySelectorAll('input:checked')].map(i => i.value), d0 = w.querySelector('#fd').value, d1 = w.querySelector('#fe').value;
     const days = []; for (let d = d0; d && d <= (d1 && d1 > d0 ? d1 : d0) && days.length < 31; d = addDays(d, 1)) days.push(d);
     const p = { title: w.querySelector('#ft').value.trim(), icon, staff, days, open_hm: w.querySelector('#fo').value, due_hm: w.querySelector('#fh').value || '21:00', proof,
-      min_photos: proof === 'photo' ? 1 : 0, max_photos: proof === 'photo' ? 3 : 0,
+      min_photos: proof === 'photo' ? 1 : 0, max_photos: proof === 'photo' ? 20 : 0,
       note: w.querySelector('#fn').value.trim(), link: w.querySelector('#fl').value.trim(), cat: icon === '🏃' ? 'roadshow' : 'khac' };
     if (!p.title) return toast('Nhập tên việc', 'err'); if (!staff.length) return toast('Chọn người làm', 'err'); if (!days.length) return toast('Chọn ngày', 'err');
     try { const r = await api.assign(p); toast(`Đã giao ${r.n} việc, đang báo NV`, 'ok'); TAB = 'hom'; DAY = d0; go('giao/hom'); } catch (e) { toast(errMsg(e), 'err'); }
@@ -130,7 +130,7 @@ async function toroi(w) {
       if (list.length < TR.pick.size) return toast('Còn tuyến chưa chọn người phát', 'err');
       const b = e.target.closest('#tra'); b.disabled = true; b.textContent = 'Đang giao…';
       try { for (const [rid, sid] of list) { const r = rs.find(x => x.id === rid);
-          await api.assign({ title: 'Phát tờ rơi: ' + r.ten, icon: '📄', cat: 'toroi', staff: [sid], days: [TR.day], due_hm: TR.due, proof: 'photo', min_photos: 1, max_photos: 3,
+          await api.assign({ title: 'Phát tờ rơi: ' + r.ten, icon: '📄', cat: 'toroi', staff: [sid], days: [TR.day], due_hm: TR.due, proof: 'photo', min_photos: 1, max_photos: 20,
             note: `${TR.qty} tờ · ${r.phuong || ''} · ${fmt(r.km, 1)} km. Phát xong up ảnh (tối đa 30).`, link: r.link, route_id: r.id }); }
         toast(`Đã giao ${list.length} tuyến, đang báo NV`, 'ok'); TR.pick.clear(); TR.staff = []; TAB = 'hom'; DAY = TR.day; go('giao/hom');
       } catch (err) { toast(errMsg(err), 'err'); b.disabled = false; }
@@ -152,7 +152,7 @@ function rsForm(r, after) {
     const who = [...sh.el.querySelectorAll('.pick-ppl input:checked')].map(i => i.value); if (!who.length) return toast('Chọn người chạy', 'err');
     const day = sh.el.querySelector('#rd').value, hm = sh.el.querySelector('#rt').value || '06:50';
     const [hh, mm] = hm.split(':').map(Number); const due = String(Math.min(hh + 2, 23)).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
-    try { await api.assign({ title: `Roadshow ${r.id} · ${r.n}`, icon: '🏃', cat: 'roadshow', ref: r.id, staff: who, days: [day], open_hm: hm, due_hm: due, proof: 'photo', min_photos: 1, max_photos: 3,
+    try { await api.assign({ title: `Roadshow ${r.id} · ${r.n}`, icon: '🏃', cat: 'roadshow', ref: r.id, staff: who, days: [day], open_hm: hm, due_hm: due, proof: 'photo', min_photos: 1, max_photos: 20,
         note: `Chạy tuyến ${r.id} (${fmt(r.km, 1)} km, có vào kiệt) lúc ${hm}. Xong up ảnh Strava để kiểm tra đúng tuyến.${sh.el.querySelector('#rn').value.trim() ? '\n' + sh.el.querySelector('#rn').value.trim() : ''}`, link: r.gm });
       toast('Đã lên lịch roadshow', 'ok'); sh.close(); after(); } catch (e) { toast(errMsg(e), 'err'); }
   };
@@ -171,7 +171,7 @@ async function mau(w) {
   w.onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; tplForm(b.dataset.t === 'new' ? null : T.find(x => x.id == b.dataset.t), () => mau(w)); };
 }
 function tplForm(t, after) {
-  t ||= { title: '', icon: '📌', cat: 'khac', who: 'nv', scope: 'shift', slots: [1, 2], nhom: 'Hằng ngày', dows: [1, 2, 3, 4, 5, 6, 7], open_hm: '08:00', due_hm: '21:00', proof: 'photo', min_photos: 1, max_photos: 3, note: '', link: '', active: true, ai_check: true, ai_hint: '' };
+  t ||= { title: '', icon: '📌', cat: 'khac', who: 'nv', scope: 'shift', slots: [1, 2], nhom: 'Hằng ngày', dows: [1, 2, 3, 4, 5, 6, 7], open_hm: '08:00', due_hm: '21:00', proof: 'photo', min_photos: 1, max_photos: 20, note: '', link: '', active: true, ai_check: true, ai_hint: '' };
   const segB = (id, opts, cur) => `<div class="seg sm" id="${id}">${opts.map(([v, l]) => `<button class="${cur === v ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>`;
   const sh = sheet(`<label class="fl">Tên việc</label><input id="a1" value="${esc(t.title)}">
     <div class="icons">${ICONS.concat(['⛔', '🌙', '🚚', '🔧', '📋']).map(i => `<button class="${i === t.icon ? 'on' : ''}" data-ic="${i}">${i}</button>`).join('')}</div>
@@ -199,7 +199,7 @@ function tplForm(t, after) {
   sh.el.querySelector('#as').onclick = async () => {
     const mn = pf === 'photo' ? 1 : 0; const slots = [...sh.el.querySelectorAll('#aslots input:checked')].map(i => +i.value);
     const x = { ...(t.id ? { id: t.id } : {}), title: sh.el.querySelector('#a1').value.trim(), icon, who, scope, slots: scope === 'shift' && slots.length ? slots : null, nhom: sh.el.querySelector('#a0').value,
-      open_hm: sh.el.querySelector('#a3').value || '00:00', due_hm: sh.el.querySelector('#a4').value || '21:00', proof: pf, min_photos: mn, max_photos: mn ? 3 : 0,
+      open_hm: sh.el.querySelector('#a3').value || '00:00', due_hm: sh.el.querySelector('#a4').value || '21:00', proof: pf, min_photos: mn, max_photos: mn ? 20 : 0,
       note: sh.el.querySelector('#a7').value.trim() || null, link: sh.el.querySelector('#a8').value.trim() || null, active: sh.el.querySelector('#a9').checked,
       ai_check: sh.el.querySelector('#aai').checked, ai_hint: sh.el.querySelector('#ah').value.trim() || null,
       cat: icon === '🧹' ? 'vesinh' : icon === '📣' ? 'share' : scope === 'shift' ? 'ca' : 'khac' };
