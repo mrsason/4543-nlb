@@ -12,7 +12,7 @@ const PAGES = {
   so: () => import('./pages/so.js'), nv: () => import('./pages/nv.js'), caidat: () => import('./pages/caidat.js'),
 };
 const TABS = {
-  nv: [['home', 'Ca của tôi', 'home'], ['dt', 'Doanh thu', 'money'], ['+', 'Nộp', 'plus'], ['td', 'Thi đua', 'flag'], ['rank', 'Hạng', 'trophy']],
+  nv: [['home', 'Ca của tôi', 'home'], ['dt', 'Doanh thu', 'money'], ['+', 'Nộp', 'plus'], ['lich', 'Lịch', 'cal'], ['more', 'Thêm', 'menu']],
   pg: [['home', 'Ca của tôi', 'home'], ['lich', 'Lịch', 'cal'], ['+', 'Nộp', 'plus'], ['dt', 'Siêu thị', 'money'], ['more', 'Thêm', 'menu']],
   ql: [['ql', 'Điều hành', 'home'], ['giao', 'Giao việc', 'list'], ['+', 'Tạo', 'plus'], ['so', 'Số liệu', 'chart'], ['more', 'Thêm', 'menu']],
 };
@@ -64,6 +64,7 @@ export function go(h) { if (location.hash === '#' + h) route(); else location.ha
 async function route() {
   let [k, ...rest] = location.hash.slice(1).split('/');
   if (k === 'plus') { const m = await import('./pages/plus.js'); history.replaceState(null, '', '#' + (CUR || home())); return m.run(); }
+  if (k === 'td' || k === 'rank') { rest = [k === 'td' ? 'td' : 'hang', ...rest]; k = 'dt'; }   // thi đua + hạng nay nằm trong tab Doanh thu
   if (!PAGES[k]) k = home();
   if (['ql', 'giao', 'nv', 'caidat'].includes(k) && !isQL()) k = 'home';
   CUR = k;
