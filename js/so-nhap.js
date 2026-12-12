@@ -73,7 +73,11 @@ export function buildDraft(kind, items) {
   const caps = items.map(i => parseCap(i.capNhat)).filter(Boolean).sort((a, b) => (a.ngay + a.gio).localeCompare(b.ngay + b.gio));
   const cap = caps[caps.length - 1] || now;
   E.useM(kind === 'lk' ? E.addDay(cap.ngay, -1) : cap.ngay);
-  const bad = new Set(); const mm = n => { const m = E.matchMon(n); if (!m) bad.add(n); return m; };
+  const bad = new Set(), gy = new Map(); const mm = n => { const m = E.matchMon(n); if (!m) { const g = E.goiY(n); if (g) gy.set(n, g); else bad.add(n); } return m; };
+  const rac = t => /^\s*(n\/?a|-+|không|khong|none|null|tổng|tong)?\s*$/i.test(String(t ?? ''));   // AI trả "N/A", ô trống → bỏ qua
+  const goiYDraft = r => { r.goiY = [...gy].map(([doc, mon]) => ({ doc, mon })); const mg = new Set(gy.values());
+    r.warn = r.warn.filter(w => !(w[1] === 'Thiếu môn' && mg.has(String(w[2]).split(' – ')[0])) && !(w[1] === 'Không khớp nhân viên' && rac(w[2])));
+    gy.forEach((mon, doc) => r.warn.unshift(['CẢNH BÁO', 'Đoán tên môn', `AI đọc "${doc}" – có phải ${mon}? Bấm xác nhận ở khung 🤔 bên trên`])); return r; };
   if (kind === 'lk') {
     const d = { den: null, ngayQua: null, soNgay: null, stDT: null, mon: {}, tg: {}, nv: {}, luc: cap.gio + ' ' + dmy(cap.ngay) };
     items.forEach(it => {
@@ -102,7 +106,7 @@ export function buildDraft(kind, items) {
     const s7 = Object.values(d.nv).reduce((a, x) => a + (x.dt || 0), 0); if (d.stDT != null && s7 > d.stDT + 0.5) warn.push(['LỖI', 'Tổng 7 NV > siêu thị', `7 NV ${fmt(s7, 1)} tr > siêu thị ${fmt(d.stDT, 1)} tr`]);
     Object.entries(d.nv).forEach(([t, x]) => { if (x.dt == null) warn.push(['LỖI', 'Thiếu doanh thu NV', t]); if (!Object.keys(x.td || {}).length) warn.push(['CẢNH BÁO', 'Thiếu thi đua NV', t + ': chưa có % thi đua nào']); });
     bad.forEach(n => warn.push(['CẢNH BÁO', 'Tên môn không khớp', n + ' – bỏ qua']));
-    return { kind, key: 'lk|' + d.den, value: d, warn };
+    return goiYDraft({ kind, key: 'lk|' + d.den, value: d, warn });
   }
   const d = { ngay: cap.ngay, gio: cap.gio, stDT: null, nganh: [], nv: {}, mon: {} };
   items.forEach(it => {
@@ -128,5 +132,5 @@ export function buildDraft(kind, items) {
   if (kind === 'rt' && (d.gio < '08:00' || d.gio > '22:30')) warn.push(['CẢNH BÁO', 'Giờ lạ', `Giờ cập nhật ${d.gio}`]);
   bad.forEach(n => warn.push(['CẢNH BÁO', 'Tên môn không khớp', n + ' – bỏ qua']));
   const key = kind === 'rt' ? `rt|${d.ngay}|${d.gio.replace(':', '')}` : `bccn|${d.ngay}`;
-  return { kind, key, value: d, warn };
+  return goiYDraft({ kind, key, value: d, warn });
 }
