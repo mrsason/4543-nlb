@@ -48,7 +48,7 @@ export async function render(v) {
       ${bar(my.p, c.dq / c.N * 100)}<div class="mut sm">Target tháng ${fmt(c.nvT, 0)} tr (nâng 120%) · vạch đứng = tiến độ chuẩn hôm nay · số đến hết ${dm(c.s.den)}</div>
       ${nt ? `<div class="today-row"><span>Hôm nay ${tday.kind === 'rt' ? '(realtime ' + tday.r.gio + ')' : '(chốt cuối ngày)'}</span><b>${fmt(nt.dt, 1)} / ${fmt(nt.tg, 1)} tr</b>${pctPill(nt.pDay)}</div>` : ''}
       <div class="kps k3">${kpi('Môn về đích', my.somon + '<small>/' + c.rows.length + '</small>', 'ok')}${kpi('Hạng doanh thu', '#' + my.hDT, my.hDT >= 5 ? 'low' : '')}${kpi('Hạng thi đua', '#' + my.hTD, my.hTD >= 5 ? 'low' : '')}</div>
-      <div class="row2"><button class="btn ghost" data-go="dt">💰 Doanh thu</button><button class="btn ghost" data-go="td">🏁 Thi đua</button></div>`, 'b');
+      <div class="row2"><button class="btn ghost" data-go="dt">💰 Doanh thu</button><button class="btn ghost" data-go="dt/td">🏁 Thi đua</button></div>`, 'b');
   }
 
   const days = weekDays(t);
