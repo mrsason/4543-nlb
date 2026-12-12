@@ -5,16 +5,18 @@ import { reportImgs, bindReportImgs } from './anh.js';
 import { esc, fmt, pct, dm, kpi, card, bar, cls, seg, empty, addDays, vnDate, dayLabel } from '../ui.js';
 
 let TAB = 'me';
-export async function render(v, [sub]) {
-  if (sub) TAB = sub; if (isPG() || isQL()) TAB = 'st';
+const SUB = { td: () => import('./td.js'), hang: () => import('./rank.js') };   // Thi đua + Hạng là mục nhỏ trong tab Doanh thu
+export async function render(v, [sub, ...rest]) {
+  if (['me', 'st', 'td', 'hang'].includes(sub)) TAB = sub; if (isPG() || isQL()) TAB = 'st';
   const c = lk();
-  let h = (isPG() || isQL()) ? '' : seg('dt', [['me', 'Của tôi'], ['st', 'Siêu thị']], TAB);
+  let h = (isPG() || isQL()) ? '' : seg('dt', [['me', 'Của tôi'], ['st', 'Siêu thị'], ['td', 'Thi đua'], ['hang', 'Hạng']], TAB);
+  v.onclick = e => { const b = e.target.closest('[data-seg="dt"] button'); if (b) { TAB = b.dataset.v; render(v, []); } };
+  if (SUB[TAB]) { v.innerHTML = h + '<div id="dsub"></div>'; const m = await SUB[TAB](); return m.render(v.querySelector('#dsub'), rest); }
   if (TAB === 'st') h += reportImgs();
   if (!v.__ri) { v.__ri = 1; bindReportImgs(v, () => render(v, [])); }
   if (!c) { v.innerHTML = h + empty('Chưa có số lũy kế. Số sẽ hiện sau khi quản lý cập nhật LKNV.'); return; }
   h += TAB === 'me' ? mine(c) : store(c);
   v.innerHTML = h;
-  v.onclick = e => { const b = e.target.closest('[data-seg="dt"] button'); if (b) { TAB = b.dataset.v; render(v, []); } };
 }
 const upd = c => `<div class="upd">🕒 Lũy kế đến hết ${dm(c.s.den)} · ${c.dq}/${c.N} ngày${c.s.luc ? ' · Cập nhật ' + esc(c.s.luc) : ''}</div>`;
 
