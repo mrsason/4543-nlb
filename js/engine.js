@@ -16,9 +16,22 @@ const E = (() => {
   function useM(ym){ const t=ym&&KV['tg|'+String(ym).slice(0,7)]; CFG=t?Object.assign({},BASE,t):BASE; return CFG; }
   const cfg = () => CFG;
   // ---- tên môn / nhân viên ----
+  // tên môn QL đã xác nhận khi AI đọc sai chữ (vd "Máy giết" → Máy giặt), lưu trên máy
+  let XA={}; try{ XA=JSON.parse(localStorage.getItem('dmx4543-monAlias')||'{}')||{}; }catch(e){}
+  function addAlias(doc, mon){ XA[nrm(doc)]=mon; try{ localStorage.setItem('dmx4543-monAlias', JSON.stringify(XA)); }catch(e){} }
   function monIndex(){
     const m={}; (CFG.mon||[]).forEach(o=>{ m[nrm(o.n)]=o.n; (o.alias||[]).forEach(a=>m[nrm(a)]=o.n); });
+    const co=new Set((CFG.mon||[]).map(o=>o.n)); for(const k in XA) if(co.has(XA[k]) && !m[k]) m[k]=XA[k];
     return m;
+  }
+  // đoán tên môn khi AI đọc sai 1–2 chữ: so khoảng cách chữ (bỏ dấu + có dấu), chỉ gợi ý, QL xác nhận mới dùng
+  function lev(a,b){ const d=Array.from({length:b.length+1},(_,i)=>i); for(let i=1;i<=a.length;i++){ let p=d[0]; d[0]=i; for(let j=1;j<=b.length;j++){ const t=d[j]; d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1)); p=t; } } return d[b.length]; }
+  const low = s => String(s||'').normalize('NFC').toLowerCase().replace(/\s+/g,' ').trim();
+  function goiY(name){
+    const k=nrm(name), l=low(name); if(k.length<3) return null; const idx=monIndex(); let best=null;
+    for(const key in idx){ const mon=idx[key]; const d=lev(k,key), dl=lev(l,low(mon)); const sc=d*2+dl*0.5;
+      if(d<=Math.max(1,Math.floor(Math.max(k.length,key.length)*0.25)) && (!best||sc<best.sc)) best={mon,sc}; }
+    return best?best.mon:null;
   }
   function matchMon(name){ const k=nrm(name); const idx=monIndex(); if(idx[k]) return idx[k];
     // gần đúng: chứa nhau – chọn khoá dài nhất (tránh "Sim" ăn mất "Sim ĐMX", "Điện tử" ăn "Điện tử Samsung")
@@ -47,7 +60,9 @@ const E = (() => {
     useM(String(s.den).slice(0,7));
     const N=s.soNgay||daysIn(s.den), dq=s.ngayQua, K=N/dq, con=Math.max(1,N-dq);
     const nTD=CFG.nangTD||1.1, nDT=CFG.nangDT||1.2, mt=CFG.mtNV||785, nvN=(CFG.nv||[]).length||7;
-    const tgOf = n => (s.tg&&s.tg[n]!=null)?s.tg[n]:((CFG.mon||[]).find(o=>o.n===n)||{}).tg;
+    // target QL cập nhật trong tháng (tg|YYYY-MM) được ưu tiên hơn target đọc kèm ảnh lũy kế
+    const TGM=KV['tg|'+String(s.den).slice(0,7)], tgQL=n=>{ const o=TGM&&(TGM.mon||[]).find(o=>o.n===n); return o&&o.tg!=null?o.tg:null; };
+    const tgOf = n => tgQL(n)!=null?tgQL(n):(s.tg&&s.tg[n]!=null)?s.tg[n]:((CFG.mon||[]).find(o=>o.n===n)||{}).tg;
     const rows = mons().map(o=>{
       const th=s.mon?s.mon[o.n]:null, tg=tgOf(o.n), tgN=tg*nTD;
       const has=th!=null, okT=has&&tgN>0; // target 0/thiếu: không chia
@@ -56,7 +71,7 @@ const E = (() => {
     const uu=(CFG.uuTien||[]).map(n=>rows.find(r=>r.n===n)).filter(Boolean);
     const rest=rows.filter(r=>!r.uu).sort((a,b)=>(b.has-a.has)||((b.dk||0)-(a.dk||0)));
     const order=[...uu,...rest];
-    const stTg=mt*nvN*nDT, stDK=s.stDT*K;
+    const stTg=(CFG.tgDT||mt*nvN)*nDT, stDK=s.stDT*K;
     const st={dt:s.stDT,tg:stTg,dk:stDK,p:stDK/stTg*100,can:Math.max(0,stTg-s.stDT)/con,
       monDK:rows.filter(r=>r.dk!=null&&r.dk>=100-1e-9).length,
       done:rows.filter(r=>r.ht!=null&&r.ht>=100-1e-9).length,
@@ -136,7 +151,7 @@ const E = (() => {
     out.datList=x.dat.map(o=>short(o.n));
     return out;
   }
-  return {nrm,fmt,pct,dmy,dm,daysIn,addDay,ymd,load,useM,cfg,matchMon,matchNV,isHidden,mons,unit,short,keys,lkList,lastLK,lkBefore,lkMonth,lastOf,bccnOf,calcLK,check,calcDay,nhanXet,get KV(){return KV}};
+  return {nrm,fmt,pct,dmy,dm,daysIn,addDay,ymd,load,useM,cfg,matchMon,goiY,addAlias,matchNV,isHidden,mons,unit,short,keys,lkList,lastLK,lkBefore,lkMonth,lastOf,bccnOf,calcLK,check,calcDay,nhanXet,get KV(){return KV}};
 })();
 
 /* ===== RENDER: ảnh báo cáo "mẫu 3" ===== */
