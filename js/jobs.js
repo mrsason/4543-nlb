@@ -90,7 +90,7 @@ export async function openSubmit(j, after) {
 function manageButtons(j, sh, after) {
   const box = document.createElement('div'); box.className = 'mg';
   box.innerHTML = `<div class="sec-t">Quản lý</div><div class="row3">
-    ${j.ai_status === 'bad' ? '<button class="btn" data-a="aiok">✅ Báo cáo đúng</button>' : ''}
+    ${j.ai_status === 'bad' ? '<button class="btn" data-a="aiok">✅ Báo cáo đúng (AI học)</button>' : ''}
     ${j.status !== 'off' ? '<button class="btn ghost" data-a="off">🆓 Miễn</button>' : '<button class="btn ghost" data-a="reopen">↩️ Bỏ miễn</button>'}
     ${j.status === 'done' ? `<button class="btn ghost" data-a="reopen">${j.ai_status === 'bad' ? '↩️ Bắt nộp lại' : '↩️ Mở lại'}</button>` : '<button class="btn ghost" data-a="due">⏰ Đổi hạn</button>'}
     <button class="btn ghost danger" data-a="del">🗑️ Xoá</button></div>`;
@@ -98,7 +98,7 @@ function manageButtons(j, sh, after) {
   box.addEventListener('click', async e => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     try {
-      if (a === 'aiok') await api.updateJob(j.id, { ai_status: 'ok_ql' }, j.grp);
+      if (a === 'aiok') { await api.updateJob(j.id, { ai_status: 'ok_ql' }, j.grp); toast('Đã ghi nhận: AI sẽ không báo lỗi "' + (j.ai_note || '').slice(0, 40) + '" ở việc này nữa', 'ok'); }
       if (a === 'off') await api.updateJob(j.id, { status: 'off', off_reason: 'QL miễn' }, j.grp);
       if (a === 'reopen') await api.updateJob(j.id, { status: 'todo', off_reason: null, done_at: null, done_by: null, late: false, photos: [], remind_at: null, overdue_at: null, ai_status: null, ai_note: null, ai_tries: 0, ai_pushed_at: null }, j.grp);
       if (a === 'due') { const row = document.createElement('div'); row.className = 'row2'; row.innerHTML = `<input type="time" value="${vnHM(j.due_at)}"><button class="btn">Lưu hạn mới</button>`;
