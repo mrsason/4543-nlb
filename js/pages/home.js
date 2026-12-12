@@ -42,15 +42,6 @@ export async function render(v) {
   const r = rounds.find(x => !roundInfo(x).ended);
   if (r && !isPG()) h += await commitCard(r);
 
-  if (my) {
-    const tday = todayDT(); const nt = tday ? tday.x.nv.find(n => n.ten === my.ten) : null;
-    h += card('🎯 Chỉ tiêu của tôi', `<div class="kps k3">${kpi('DT lũy kế', fmt(my.dt, 1) + '<small> tr</small>')}${kpi('% dự kiến tháng', pct(my.p), cls(my.p))}${kpi('Cần mỗi ngày', fmt(my.tday, 1) + '<small> tr</small>')}</div>
-      ${bar(my.p, c.dq / c.N * 100)}<div class="mut sm">Target tháng ${fmt(c.nvT, 0)} tr (nâng 120%) · vạch đứng = tiến độ chuẩn hôm nay · số đến hết ${dm(c.s.den)}</div>
-      ${nt ? `<div class="today-row"><span>Hôm nay ${tday.kind === 'rt' ? '(realtime ' + tday.r.gio + ')' : '(chốt cuối ngày)'}</span><b>${fmt(nt.dt, 1)} / ${fmt(nt.tg, 1)} tr</b>${pctPill(nt.pDay)}</div>` : ''}
-      <div class="kps k3">${kpi('Môn về đích', my.somon + '<small>/' + c.rows.length + '</small>', 'ok')}${kpi('Hạng doanh thu', '#' + my.hDT, my.hDT >= 5 ? 'low' : '')}${kpi('Hạng thi đua', '#' + my.hTD, my.hTD >= 5 ? 'low' : '')}</div>
-      <div class="row2"><button class="btn ghost" data-go="dt">💰 Doanh thu</button><button class="btn ghost" data-go="dt/td">🏁 Thi đua</button></div>`, 'b');
-  }
-
   const days = weekDays(t);
   h += card('🗓️ Lịch tuần của tôi', `<div class="wk">${days.map(d => { const s = shiftOf(me, d);
     return `<div class="wd ${d === t ? 'now' : ''} ${s?.off ? 'off' : ''}"><span>${dayLabel(d).split(' ')[0]}</span><b>${d.slice(8)}</b><small>${s ? esc(s.off ? 'OFF' : s.label) : '–'}</small></div>`; }).join('')}</div>
