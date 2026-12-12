@@ -178,6 +178,7 @@ function rtView() {
 function upCard() {
   const st = f => f.err ? `<span class="t-err">✖ ${esc(f.st)}</span>` : f.items ? `<span class="t-ok">${esc(f.st)}</span>` : `<span class="mut">${esc(f.st)}</span>`;
   let b = `<p class="mut sm"><b>Sáng (lũy kế):</b> 7 thẻ sức khỏe nhân viên + bảng thi đua siêu thị (đủ các môn) + tab doanh thu ngành hàng (dòng Tổng).<br><b>Trong ngày (realtime):</b> bảng thi đua trong ngày + ngành hàng + nhân viên / ngành hàng. Chọn được nhiều ảnh cùng lúc.</p>
+    <button class="btn wide ghost" data-act="tgt">🎯 Cập nhật target tháng</button>
     <label class="pick">📷 Chọn ảnh dữ liệu <small>${U.files.length ? `Đã chọn ${U.files.length} ảnh · chọn thêm được` : 'Tối đa 12 ảnh'}</small><input id="upf" type="file" accept="image/*" multiple hidden></label>`;
   if (U.files.length) b += `<ol class="upl">${U.files.map((f, i) => `<li><span>${esc(f.name.slice(-28))}</span>${st(f)}${U.busy ? '' : `<button class="link-btn" data-act="bo" data-i="${i}" aria-label="Bỏ ảnh">✕</button>`}</li>`).join('')}</ol>
     <div class="row2"><button class="btn ghost" data-act="xoa" ${U.busy ? 'disabled' : ''}>Xoá hết</button><button class="btn" data-act="doc" ${U.busy || !U.files.some(f => !f.items) ? 'disabled' : ''}>${U.busy ? '🤖 AI đang đọc…' : '🤖 AI đọc số'}</button></div>`;
@@ -185,6 +186,7 @@ function upCard() {
     const D = U.draft, loi = D.warn.filter(w => w[0] === 'LỖI'), cb = D.warn.filter(w => w[0] !== 'LỖI');
     b += `<div class="sep"></div><b>Loại số liệu</b>${seg('kind', Object.entries(KIND), U.kind)}`;
     b += loi.length ? `<div class="wbox err"><b>✖ ${loi.length} lỗi, chưa lưu được</b><ul>${loi.map(w => `<li><b>${esc(w[1])}:</b> ${esc(w[2])}</li>`).join('')}</ul></div>` : `<div class="wbox ok"><b>✔ Không có lỗi</b> · số khớp các phép kiểm</div>`;
+    if (D.goiY && D.goiY.length) b += `<div class="wbox gy"><b>🤔 AI đọc tên môn chưa rõ — anh xác nhận</b>${D.goiY.map((g, i) => `<div class="gyr"><span>"${esc(g.doc)}" → <b>${esc(g.mon)}</b>?</span><button class="btn sm" data-act="gy" data-i="${i}" data-ok="1">✔ Đúng</button><button class="btn sm ghost" data-act="gy" data-i="${i}">✖ Không</button></div>`).join('')}${D.goiY.length > 1 ? `<button class="btn wide sm" data-act="gyall">✔ Đúng hết ${D.goiY.length} môn</button>` : ''}<small class="mut">Xác nhận xong app nhớ trên máy này, lần sau tự sửa.</small></div>`;
     if (cb.length) b += `<details class="wbox warn" ${loi.length ? '' : 'open'}><summary><b>⚠ ${cb.length} điểm cần xem</b></summary><ul>${cb.map(w => `<li><b>${esc(w[1])}:</b> ${esc(w[2])}</li>`).join('')}</ul></details>`;
     b += bangSo(D);
     b += `<div class="mut sm">Xem trước báo cáo sau khi lưu (${esc(D.key.replace(/\|/g, ' · '))}) · bấm để xem to:</div>` + pp(preview(D), 'Bấm ảnh để xem to', 'Xem trước');
@@ -240,9 +242,14 @@ function ghep() {
 
 async function act(a, btn, v) {
   if (a === 'bo') { U.files.splice(+btn.dataset.i, 1); U.draft = U.items = null; return render(v, []); }
-  if (a === 'xoa') { U.files = []; U.draft = U.items = null; return render(v, []); }
+  if (a === 'xoa') { U.files = []; U.draft = U.items = null; U.boQua = null; return render(v, []); }
+  if (a === 'gy' || a === 'gyall') { const D = U.draft; if (!D || !D.goiY) return;
+    if (a === 'gyall') D.goiY.forEach(g => E.addAlias(g.doc, g.mon));
+    else { const g = D.goiY[+btn.dataset.i]; if (!g) return; if (btn.dataset.ok) E.addAlias(g.doc, g.mon); else { (U.boQua ||= new Set()).add(g.doc); } }
+    U.draft = ghep(); if (U.boQua) { U.draft.goiY = U.draft.goiY.filter(g => !U.boQua.has(g.doc)); U.draft.warn = U.draft.warn.filter(w => !(w[1] === 'Đoán tên môn' && [...U.boQua].some(x => w[2].includes('"' + x + '"')))); U.boQua.forEach(x => U.draft.warn.push(['CẢNH BÁO', 'Tên môn không khớp', x + ' – bỏ qua'])); }
+    toast(a === 'gyall' || btn.dataset.ok ? 'Đã sửa tên môn ✓' : 'Đã bỏ qua', 'ok'); return render(v, []); }
   if (a === 'doc') {
-    U.busy = true; U.draft = null; render(v, []);
+    U.busy = true; U.draft = null; U.boQua = null; render(v, []);
     const todo = U.files.filter(f => !f.items); let qi = 0;
     const one = async F => {
       try {
@@ -262,6 +269,7 @@ async function act(a, btn, v) {
     hẹnTựLưu(v);
     return render(v, []);
   }
+  if (a === 'tgt') { const m = await import('./target.js'); return m.openTarget(() => render(v, [])); }
   if (a === 'huytu') { stopAuto(); return render(v, []); }
   if (a === 'luu') {
     stopAuto();
