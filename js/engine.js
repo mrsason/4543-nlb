@@ -202,7 +202,17 @@ const R = (() => {
 .pp .pris{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:0 18px 16px}.pp .pri{border-radius:12px;padding:12px 14px;border:1px solid}.pp .pri .l{font-size:14px;font-weight:700}.pp .pri .v{font-size:30px;font-weight:800;margin-top:2px}.pp .pri .d{font-size:12.5px;margin-top:3px;opacity:.85}
 .pp .pri.ok{background:#e3f4ea;border-color:#b7e0c6;color:#1c7a44}.pp .pri.mid{background:#fff4d9;border-color:#f3dc9c;color:#9a6a00}.pp .pri.low{background:#fde8e8;border-color:#f3c0c0;color:#b42b2b}.pp .pri.na{background:#f1f3f6;border-color:#dde3ea;color:#7a8794}
 .pp .sec{padding:2px 18px 6px;font-size:15px;font-weight:700;color:#a31f4b}.pp .na{padding:10px 14px;font-size:15px;color:#55667a;line-height:1.5}
-.pp .foot{text-align:center;font-size:13px;color:#6b7a8b;margin-top:4px}`;
+.pp .foot{text-align:center;font-size:13px;color:#6b7a8b;margin-top:4px}
+.pp .m4{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:16px 18px}
+.pp .mc{border-radius:16px;padding:13px 14px;background:#fbfcfe;border:1.5px solid #e1e7ef;display:grid;grid-template-columns:112px 1fr;gap:12px;align-items:center}
+.pp .mc h4{grid-column:1/3;font-size:19px;line-height:1.25;font-weight:700;color:#152131}
+.pp .rg{width:110px;height:110px;position:relative}.pp .rg svg{position:absolute;left:0;top:0}
+.pp .rg div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.pp .rg b{font-size:24px;color:var(--c);font-weight:800}.pp .rg small{font-size:12px;color:#667}
+.pp .ls{display:flex;flex-direction:column;gap:3px}.pp .it{display:grid;grid-template-columns:15px 1fr auto;align-items:center;gap:7px;font-size:17px;font-weight:600}
+.pp .it i{width:14px;height:14px;border-radius:50%;background:var(--b);border:2.5px solid var(--c)}.pp .it em{font-style:normal;font-weight:800;color:var(--c)}
+.pp .c-ok{--c:#1c7a44;--b:#dff3e7}.pp .c-mid{--c:#9a6a00;--b:#fff1cc}.pp .c-low{--c:#b42b2b;--b:#fde3e3}.pp .c-na{--c:#8a96a8;--b:#eef1f5}
+.pp .lg4{display:flex;gap:16px;justify-content:center;padding:0 18px 14px;font-size:15px;color:#55667a}.pp .lg4 i{display:inline-block;width:13px;height:13px;border-radius:50%;background:var(--b);border:2.5px solid var(--c);vertical-align:-2px;margin-right:5px}`;
 
   /* ---------- LKNV tổng ---------- */
   function lk(c){
@@ -211,6 +221,12 @@ const R = (() => {
       <td style="text-align:center"><span class="rks ${n.hDT>=5?'bad':''}">${n.hDT}</span></td><td style="text-align:center"><span class="rks ${n.hTD>=5?'bad':''}">${n.hTD}</span></td><td style="text-align:center"><span class="rks ${n.hMLN>=5?'bad':''}">${n.hMLN}</span></td></tr>`).join('');
     const mRows=c.order.map((r,i)=>{ const note=r.ht!=null&&r.ht>=100-1e-9?'<span class="tag ok">✔ Đã hoàn thành</span>':(r.dk!=null&&r.dk>=80&&r.dk<100-1e-9?'<span class="tag mid">Sắp hoàn thành</span>':'');
       return `<tr><td class="dim">${i+1}</td><td class="l">${r.uu?'<b style="color:#a31f4b">':'<b>'}${short(r.n)}</b> <span class="u">(${r.u})</span>${r.uu?' ★':''}</td><td>${r.has?(r.u==='SL'?fmt(r.th,0):fmt(r.th,1)):'–'}</td><td>${r.u==='SL'?fmt(r.tgN,0):fmt(r.tgN,1)}</td><td>${r.has?pct(r.ht):'–'}</td><td>${r.has?pill(r.dk,cl70):'–'}</td><td>${r.ht!=null&&r.ht>=100?'–':(r.tb==null?'–':(r.u==='SL'?fmt(r.tb,1):(r.tb>=10?fmt(r.tb,0):fmt(r.tb,1))))}</td><td>${note}</td></tr>`; }).join('');
+    // Bảng 4: mỗi môn 1 vòng tròn (% dự kiến siêu thị) + 7 NV xếp % dự kiến thấp → cao (chưa có số đứng đầu)
+    const RC={'c-ok':'#1c7a44','c-mid':'#c08a00','c-low':'#c0392b','c-na':'#b8c2cf'}, C=2*Math.PI*48;
+    const ring=p=>{const f=p==null?0:Math.max(0,Math.min(100,p))/100; return `<svg width="110" height="110" viewBox="0 0 110 110"><circle cx="55" cy="55" r="48" fill="none" stroke="#e6ebf1" stroke-width="12"/>${f?`<circle cx="55" cy="55" r="48" fill="none" stroke="${RC[c4(p)]}" stroke-width="12" stroke-linecap="${f<1?'round':'butt'}" stroke-dasharray="${(C*f).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 55 55)"/>`:''}</svg>`;};
+    const c4=p=>p==null?'c-na':p>=100-1e-9?'c-ok':p>=70?'c-mid':'c-low', pv=p=>p==null?'–':pct(p);
+    const m4=c.order.map(r=>{ const L=c.nv.map(n=>{const x=(n.rows||[]).find(o=>o.n===r.n); return [n.ten.split(' ').pop(), x&&x.has?x.pdk:null];}).sort((a,b)=>(a[1]??-1)-(b[1]??-1));
+      return `<div class="mc"><h4>${r.uu?'<span class="star">★</span> ':''}${short(r.n)}</h4><div class="rg ${c4(r.has?r.dk:null)}">${ring(r.has?r.dk:null)}<div><b>${r.has?pct(r.dk):'–'}</b><small>siêu thị</small></div></div><div class="ls">${L.map(([t,p])=>`<div class="it ${c4(p)}"><i></i><span>${t}</span><em>${pv(p)}</em></div>`).join('')}</div></div>`; }).join('');
     return `<div class="pp" style="width:1080px">${head('LŨY KẾ THI ĐUA NHÂN VIÊN · SIÊU THỊ '+(cf.sieuThi||''),`Số liệu đến hết ngày ${dm(s.den)} · Đã qua ${c.dq}/${c.N} ngày · Còn ${c.N-c.dq} ngày · Ngày báo cáo ${dmy(E.addDay(s.den,1))}`)}
     ${card('b','b','1. DOANH THU LŨY KẾ SIÊU THỊ & DỰ KIẾN HOÀN THÀNH',`Target ST = MT ${fmt(cf.mtNV,cf.mtNV%1?1:0)} tr × ${(cf.nv||[]).length} NV, nâng ${Math.round((cf.nangDT||1.2)*100)}%`,
       `<div class="kps" style="grid-template-columns:repeat(6,1fr)">${kpi('DT lũy kế',fmt(st.dt,0)+'<small> tr</small>')}${kpi('Target tháng',fmt(st.tg,0)+'<small> tr</small>')}${kpi('Dự kiến cuối tháng',fmt(st.dk,0)+'<small> tr</small>')}${kpi('% DK hoàn thành',pct(st.p),cl70(st.p))}${kpi('Cần mỗi ngày còn lại',fmt(st.can,0)+'<small> tr</small>')}${kpi('Môn DK về đích',st.monDK+'<small> / '+c.rows.length+'</small>','low')}</div>
@@ -220,7 +236,9 @@ const R = (() => {
       `<table><thead><tr><th class="l">Nhân viên</th><th>DT lũy kế (tr)</th><th>DT dự kiến</th><th>% DK hoàn thành</th><th>Môn TĐ DK về đích</th><th style="text-align:center">Hạng DT</th><th style="text-align:center">Hạng TĐ</th><th style="text-align:center">Hạng MLN</th></tr></thead><tbody>${nvRows}</tbody></table>`)}
     ${card('p','p','3. LŨY KẾ THI ĐUA SIÊU THỊ',`${c.rows.length} môn · ★ ưu tiên · Target nâng ${Math.round(c.nTD*100)}%`,
       `<table><thead><tr><th>#</th><th class="l">Môn thi đua</th><th>Lũy kế</th><th>Target</th><th>% HT</th><th>% DK hoàn thành</th><th>Cần TB/ngày</th><th class="l">Ghi chú</th></tr></thead><tbody>${mRows}</tbody></table>`)}
-    <div class="foot">Dự kiến = lũy kế × ${c.N}/${c.dq} · Màu: ≥100% về đích · 70–100% gần đạt · &lt;70% chưa đạt · Không tính ${(cf.bo||[]).join(', ')}</div></div>`;
+    ${card('p','p','4. THI ĐUA TỪNG MÔN · CHI TIẾT NHÂN VIÊN',`${c.rows.length} môn · % dự kiến hoàn thành target NV (${Math.round(c.nTD*100)}%) · NV xếp thấp → cao`,
+      `<div class="m4">${m4}</div><div class="lg4"><span class="c-ok"><i></i>≥100% về đích</span><span class="c-mid"><i></i>70–100% gần đạt</span><span class="c-low"><i></i>&lt;70% chưa đạt</span><span class="c-na"><i></i>chưa có số</span></div>`)}
+    <div class="foot">Dự kiến = lũy kế × ${c.N}/${c.dq} · Màu: ≥100% về đích · 70–100% gần đạt · &lt;70% chưa đạt${(cf.bo||[]).length?' · Không tính '+cf.bo.join(', '):''}</div></div>`;
   }
   /* ---------- LKNV cá nhân ---------- */
   function nv(c, x){
