@@ -118,6 +118,14 @@ async function real() {
     async setSetting(key, val) { chk(await sb.from('settings').upsert({ key, val, updated_at: new Date().toISOString() })); },
     async setPrivate(key, val) { chk(await sb.rpc('set_private', { p_key: key, p_val: val })); },
     async privateStatus() { return chk(await sb.rpc('private_status')) || {}; },
+    async treThang() {   // ưu tiên hàm SQL tre_thang; chưa có thì tự đếm (NV được xem việc cả shop)
+      const r = await sb.rpc('tre_thang'); if (!r.error) return r.data;
+      const t = vnDate(), now = new Date().toISOString();
+      const [st, js] = await Promise.all([api.staff(), sb.from('jobs').select('staff_id,status,late').gte('day', t.slice(0, 8) + '01').lte('day', t)
+        .or(`and(status.eq.done,late.eq.true),and(status.eq.todo,due_at.lt.${now})`).limit(5000).then(chk)]);
+      return st.filter(s => s.role === 'nv').map(s => { const m = js.filter(j => j.staff_id === s.id), tre = m.filter(j => j.status === 'done').length;
+        return { id: s.id, ngan: s.ngan, ten: s.ten, so: m.length, tre, qh: m.length - tre }; }).sort((a, b) => b.so - a.so || 0);
+    },
     async jobsBy(f) { let q = sb.from('jobs').select('*').gte('day', f.from); if (f.cat) q = q.eq('cat', f.cat); return chk(await q.order('day', { ascending: false }).limit(500)); },
     async deleteJob(id) { chk(await sb.from('jobs').delete().eq('id', id)); },
     async templates() { return chk(await sb.from('job_templates').select('*').order('sort')); },
@@ -253,6 +261,9 @@ async function demo() {
       if (p.route_id) { /* demo: đánh dấu khi xong */ } return { batch: b, n: p.staff.length * p.days.length }; },
     async notify() { }, async updateJob(id, patch, grp) { J.filter(j => grp ? j.grp === grp : j.id === id).forEach(j => Object.assign(j, patch)); }, async deleteJob(id) { J = J.filter(j => j.id !== id); },
     async setSetting() { }, async setPrivate() { }, async privateStatus() { return { GEMINI_KEY: false }; },
+    async treThang() { const m = today.slice(0, 8) + '01', now = new Date();
+      return S.filter(s => s.role === 'nv').map(s => { const js = J.filter(j => j.staff_id === s.id && j.day >= m && j.day <= today), tre = js.filter(j => j.status === 'done' && j.late).length, qh = js.filter(j => j.status === 'todo' && new Date(j.due_at) < now).length;
+        return { id: s.id, ngan: s.ngan, ten: s.ten, so: tre + qh, tre, qh }; }).sort((a, b) => b.so - a.so); },
     async jobsBy(f) { return J.filter(j => j.day >= f.from && (!f.cat || j.cat === f.cat)); },
     async templates() { return T; }, async saveTemplate(t) { if (t.id) Object.assign(T.find(x => x.id === t.id), t); else T.push({ ...t, id: T.length + 1 }); }, async deleteTemplate(id) { T.splice(T.findIndex(t => t.id === id), 1); },
     async routes() { return routes; },
