@@ -1,5 +1,6 @@
 /* Lớp dữ liệu: Supabase thật, hoặc bản xem thử (?demo) chạy trong máy với số liệu mẫu */
-import { SUPABASE_URL, SUPABASE_ANON, QL_LOGIN } from './config.js';
+import { SUPABASE_URL, SUPABASE_ANON, QL_LOGIN, TRE_TU } from './config.js';
+export const treTu = (t = vnDate()) => { const m = t.slice(0, 8) + '01'; return m > TRE_TU ? m : TRE_TU; };
 import { fold, vnDate, addDays, compress } from './ui.js';
 
 const DEMO = new URLSearchParams(location.search).has('demo') || SUPABASE_URL.startsWith('__');
@@ -121,7 +122,7 @@ async function real() {
     async treThang() {   // ưu tiên hàm SQL tre_thang; chưa có thì tự đếm (NV được xem việc cả shop)
       const r = await sb.rpc('tre_thang'); if (!r.error) return r.data;
       const t = vnDate(), now = new Date().toISOString();
-      const [st, js] = await Promise.all([api.staff(), sb.from('jobs').select('staff_id,status,late').gte('day', t.slice(0, 8) + '01').lte('day', t)
+      const [st, js] = await Promise.all([api.staff(), sb.from('jobs').select('staff_id,status,late').gte('day', treTu(t)).lte('day', t)
         .or(`and(status.eq.done,late.eq.true),and(status.eq.todo,due_at.lt.${now})`).limit(5000).then(chk)]);
       return st.filter(s => s.role === 'nv').map(s => { const m = js.filter(j => j.staff_id === s.id), tre = m.filter(j => j.status === 'done').length;
         return { id: s.id, ngan: s.ngan, ten: s.ten, so: m.length, tre, qh: m.length - tre }; }).sort((a, b) => b.so - a.so || 0);
@@ -261,7 +262,7 @@ async function demo() {
       if (p.route_id) { /* demo: đánh dấu khi xong */ } return { batch: b, n: p.staff.length * p.days.length }; },
     async notify() { }, async updateJob(id, patch, grp) { J.filter(j => grp ? j.grp === grp : j.id === id).forEach(j => Object.assign(j, patch)); }, async deleteJob(id) { J = J.filter(j => j.id !== id); },
     async setSetting() { }, async setPrivate() { }, async privateStatus() { return { GEMINI_KEY: false }; },
-    async treThang() { const m = today.slice(0, 8) + '01', now = new Date();
+    async treThang() { const m = treTu(today), now = new Date();
       return S.filter(s => s.role === 'nv').map(s => { const js = J.filter(j => j.staff_id === s.id && j.day >= m && j.day <= today), tre = js.filter(j => j.status === 'done' && j.late).length, qh = js.filter(j => j.status === 'todo' && new Date(j.due_at) < now).length;
         return { id: s.id, ngan: s.ngan, ten: s.ten, so: tre + qh, tre, qh }; }).sort((a, b) => b.so - a.so); },
     async jobsBy(f) { return J.filter(j => j.day >= f.from && (!f.cat || j.cat === f.cat)); },
