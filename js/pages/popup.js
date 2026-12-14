@@ -1,0 +1,137 @@
+/* 🏷️ In Popup giá: nhập từ ẢNH (AI đọc tên, giá chưa giảm, giá giảm) hoặc FILE EXCEL → in A5 / A6 trên giấy A4.
+   Danh sách lưu trên máy (localStorage), không lưu lên máy chủ. */
+import { api } from '../api.js';
+import { esc, fmt, fold, seg, toast, errMsg, empty } from '../ui.js';
+import { toB64 } from '../so-nhap.js';
+
+const LS = 'dmx4543-popup';
+const D = { title: 'GIÁ SỐC CUỐI TUẦN', time: '', store: 'Điện Máy Xanh 251 Nguyễn Lương Bằng', size: 'a5', mau: 'xanh', items: [] };
+let P = (() => { try { return { ...D, ...JSON.parse(localStorage.getItem(LS) || '{}') }; } catch (e) { return { ...D }; } })();
+let TAB = 'anh', uid = Date.now();
+const save = () => { try { localStorage.setItem(LS, JSON.stringify(P)); } catch (e) { /* */ } };
+const vnd = n => n ? Math.round(n).toLocaleString('vi-VN') + '<span class="d">₫</span>' : '';
+const tien = v => { if (v == null || v === '') return 0; if (typeof v === 'number') return Math.round(v > 0 && v < 1000 ? v * 1e6 : v);
+  const s = String(v).toLowerCase(); const m = s.match(/(\d+(?:[.,]\d+)?)\s*(tr|triệu|trieu)/); if (m) return Math.round(parseFloat(m[1].replace(',', '.')) * 1e6);
+  const d = s.replace(/[.,]\d{1,2}\s*(đ|₫|vnd)?$/, '').replace(/\D/g, ''); return d ? +d : 0; };
+const mk = o => { const it = { id: uid++, on: true, sl: 1, ten: '', goc: 0, giam: 0, qua: '', ...o }; it.goc = tien(it.goc); it.giam = tien(it.giam);
+  if (!it.giam && it.goc) [it.giam, it.goc] = [it.goc, 0]; if (it.goc && it.goc < it.giam) [it.goc, it.giam] = [it.giam, it.goc]; return it; };
+const SAMPLE = [{ ten: 'Smart Tivi Samsung 4K 55 inch UA55DU7000', goc: 16990000, giam: 11490000, qua: 'Tặng loa thanh' }, { ten: 'Tủ lạnh Toshiba Inverter 180 lít GR-RT234WE', goc: 6290000, giam: 4990000 }];
+
+export async function render(v) {
+  if (!P.items.length && !P.daXem) { P.items = SAMPLE.map(mk); P.mau1 = true; }
+  const n = P.items.filter(i => i.on).reduce((a, i) => a + i.sl, 0), per = P.size === 'a6' ? 4 : 2;
+  let h = `<section class="card"><div class="band b"><span>1 · Nhập sản phẩm</span></div><div class="cb">
+    ${seg('pp', [['anh', '📷 Từ hình ảnh'], ['xl', '📄 Từ file Excel']], TAB)}
+    ${TAB === 'anh' ? `<label class="pick">📷 Chụp / chọn ảnh bảng giá, tờ khuyến mãi<small>AI đọc tên sản phẩm, giá chưa giảm, giá giảm · chọn được nhiều ảnh</small><input type="file" id="pa" accept="image/*" multiple hidden></label>`
+      : `<label class="pick">📄 Chọn file Excel / CSV<small>Cần cột Tên sản phẩm, Giá chưa giảm (giá gốc), Giá giảm · app tự nhận cột</small><input type="file" id="px" accept=".xlsx,.xls,.csv" hidden></label>`}
+    <div id="pst" class="mut sm"></div></div></section>
+  <section class="card"><div class="band b"><span>2 · Thiết lập</span></div><div class="cb pp-set">
+    <label class="fld">Tiêu đề <small class="mut">(gõ tay hoặc chọn mẫu)</small><div class="pp-tit"><input id="pt" maxlength="40" value="${esc(P.title)}" placeholder="Gõ tiêu đề…"><select id="pts" aria-label="Chọn tiêu đề mẫu"><option value="">Mẫu ▾</option>${['GIÁ SỐC CUỐI TUẦN', 'GIỜ VÀNG GIÁ SỐC', 'XẢ KHO GIÁ TỐT', 'NGÀY ĐÔI 12.12', 'MỪNG GIÁNG SINH', 'ĐÓN TẾT GIÁ TỐT'].map(t => `<option>${t}</option>`).join('')}</select></div></label>
+    <label class="fld">Ghi chú in trên popup <small class="mut">(gõ tay, để trống nếu không in)</small><input id="pgc" maxlength="60" value="${esc(P.gc || '')}" placeholder="VD: Số lượng có hạn · Trả chậm 0%"></label>
+    <label class="fld">Thời gian áp dụng <small class="mut">(để trống nếu không in)</small><input id="ptm" maxlength="60" value="${esc(P.time)}" placeholder="VD: 19/12 – 21/12/2026"></label>
+    <div class="pp-row"><div><b>Khổ in</b>${seg('ps', [['a5', 'A5 · 2/A4'], ['a6', 'A6 · 4/A4']], P.size)}</div>
+      <div><b>Màu</b>${seg('pm', [['xanh', '🔵 Xanh'], ['do', '🔴 Đỏ']], P.mau)}</div></div></div></section>
+  <section class="card"><div class="band p"><span>3 · Danh sách · ${P.items.length} SP · in ${n} popup</span><small>${Math.ceil(n / per)} tờ A4</small></div>
+    ${P.mau1 ? '<p class="mut sm cb" style="margin:0">Đang hiện 2 sản phẩm mẫu, sẽ thay khi bạn nhập ảnh hoặc file.</p>' : ''}
+    <div class="pp-ls">${P.items.map(it => `<div class="pp-it${it.on ? '' : ' off'}" data-id="${it.id}">
+      <input type="checkbox" data-k="on" ${it.on ? 'checked' : ''} aria-label="In">
+      <div class="pp-f"><input data-k="ten" value="${esc(it.ten)}" placeholder="Tên sản phẩm">
+        <div class="pp-2"><label>Giá chưa giảm<input data-k="goc" inputmode="numeric" value="${it.goc ? fmt(it.goc) : ''}"></label><label>Giá giảm<input data-k="giam" inputmode="numeric" class="${it.goc && it.goc <= it.giam ? 'warn' : ''}" value="${it.giam ? fmt(it.giam) : ''}"></label></div>
+        <div class="pp-2"><label>Quà / ghi chú<input data-k="qua" value="${esc(it.qua || '')}" placeholder="—"></label><label>Số tờ<span class="pp-q"><button data-q="-1">−</button><b>${it.sl}</b><button data-q="1">+</button></span></label></div></div>
+      <button class="x" data-del aria-label="Xoá">×</button></div>`).join('') || empty('Chưa có sản phẩm')}</div>
+    <div class="cb pp-act"><button class="btn ghost" id="padd">+ Thêm dòng</button><button class="btn ghost danger" id="pclr">Xoá hết</button></div></section>
+  <section class="card pp-proof"><div class="band g"><span>4 · Bản in thử</span><small>${P.size === 'a6' ? 'A6 ngang 148×105 mm · 4 tờ/A4' : 'A5 ngang 210×148 mm · 2 tờ/A4'}</small></div>
+    <div class="pp-pv">${thumbs()}</div>
+    <div class="cb"><button class="btn wide" id="pprint" ${n ? '' : 'disabled'}>🖨️ In ${n} popup · ${Math.ceil(n / per)} tờ A4</button>
+    <p class="mut sm">Khi in: khổ A4 ${P.size === 'a6' ? 'ngang' : 'dọc'}, lề "Không có", bật "Đồ hoạ nền". Cắt theo viền nét đứt.</p></div></section>`;
+  v.innerHTML = h; fitAll(v); bind(v);
+}
+
+const thumbs = () => P.items.filter(i => i.on).map(it => `<div class="pp-th ${P.size}"><div class="pp-sc">${sheet(it)}</div></div>`).join('') || empty('Chọn ít nhất 1 sản phẩm để in');
+/* ---- 1 popup (thiết kế ở A5 ngang 210×148 mm; A6 thu nhỏ bằng zoom) ---- */
+function sheet(it) {
+  const co = it.goc > it.giam && it.giam > 0, pct = co ? Math.round((it.goc - it.giam) / it.goc * 100) : 0;
+  return `<div class="pp-s ${P.mau}"><div class="pp-top"><div class="pp-tt">${esc(P.title || 'KHUYẾN MÃI')}</div></div><div class="pp-strip"></div>
+    <div class="pp-body"><div class="pp-name">${esc(it.ten || 'Tên sản phẩm')}</div>
+      <div class="pp-mid${co ? '' : ' solo'}"><div class="pp-pr">${co ? `<div class="pp-old"><em>Giá chưa giảm</em><s>${vnd(it.goc)}</s></div>` : ''}
+        <div class="pp-lb">${co ? 'Giá khuyến mãi' : 'Giá bán'}</div><div class="pp-new">${it.giam ? vnd(it.giam) : 'Liên hệ'}</div></div>
+        ${co ? `<div class="pp-bd"><div class="pp-pct"><small>GIẢM</small><b>${pct}%</b></div><div class="pp-sv">Tiết kiệm<b>${vnd(it.goc - it.giam)}</b></div></div>` : ''}</div>
+      ${it.qua || P.gc ? `<div class="pp-gift">${[it.qua ? '🎁 ' + esc(it.qua) : '', esc(P.gc || '')].filter(Boolean).join(' · ')}</div>` : ''}</div>
+    <div class="pp-bot">${P.time ? `<span class="pp-tl">Áp dụng</span><span class="pp-tv">${esc(P.time)}</span>` : '<span class="pp-tv"></span>'}<span class="pp-st">${esc(P.store)}</span></div></div>`;
+}
+const MM = 96 / 25.4;
+function fit(el, max, min) { if (!el) return; let s = max * MM; el.style.fontSize = s + 'px'; let n = 0;
+  while ((el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) && s > min * MM && n++ < 80) { s = Math.max(min * MM, s * .95); el.style.fontSize = s + 'px'; } }
+function fitAll(root) {
+  root.querySelectorAll('.pp-s').forEach(s => { const q = c => s.querySelector(c); fit(q('.pp-tt'), 17, 7); fit(q('.pp-name'), 11, 5); fit(q('.pp-old s'), 10, 5); fit(q('.pp-new'), 40, 12); fit(q('.pp-pct b'), 19, 9); fit(q('.pp-sv b'), 7, 4); fit(q('.pp-gift'), 5.5, 3.5); fit(q('.pp-tv'), 6, 3.5); });
+  const k = root.querySelector('.pp-th'); if (k) root.querySelector('.pp-pv').style.setProperty('--k', k.clientWidth / (210 * MM));
+}
+
+/* ---- nhập ảnh: AI đọc (máy chủ app, khoá Gemini của shop) ---- */
+async function docAnh(files, v) {
+  const st = v.querySelector('#pst'), out = [];
+  for (let i = 0; i < files.length; i++) {
+    st.textContent = `⏳ AI đang đọc ảnh ${i + 1}/${files.length}… (10–30 giây/ảnh)`;
+    try { (await api.popupAnh(await toB64(files[i]))).forEach(x => out.push(mk({ ten: x.ten, goc: x.gia_goc, giam: x.gia_giam, qua: x.qua || '' }))); }
+    catch (e) { toast(`Ảnh ${i + 1}: ${errMsg(e)}`, 'err'); }
+  }
+  them(out, 'ảnh', v);
+}
+/* ---- nhập Excel: tự nhận cột ---- */
+let XP = null;
+const xlsx = () => window.XLSX ? Promise.resolve(window.XLSX) : XP || (XP = new Promise((ok, no) => { const s = document.createElement('script');
+  s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = () => ok(window.XLSX); s.onerror = () => { XP = null; s.remove(); no(new Error('Không tải được bộ đọc Excel')); }; document.head.appendChild(s); }));
+const KW = { ten: ['tensanpham', 'sanpham', 'tenhang', 'model', 'tensp', 'mathang', 'ten'], goc: ['giachuagiam', 'giagoc', 'niemyet', 'giacu', 'giatruocgiam', 'gianiemyet'],
+  giam: ['giagiam', 'giakhuyenmai', 'giakm', 'giasaugiam', 'giasoc', 'giaban', 'giauudai', 'gia'], qua: ['quatang', 'qua', 'ghichu', 'tangkem'], sl: ['soluong', 'soto', 'sl'] };
+export function docBang(rows) {
+  let hr = -1, best = 0, C = {};
+  rows.slice(0, 15).forEach((r, i) => { const c = {}; r.forEach((x, j) => { const f = fold(x); for (const k in KW) if (!(k in c) && KW[k].some(w => f.includes(w)) && !(k === 'giam' && f.includes('chuagiam'))) { c[k] = j; break; } });
+    if (Object.keys(c).length > best) { best = Object.keys(c).length; hr = i; C = c; } });
+  if (hr < 0 || !('ten' in C) || !('giam' in C || 'goc' in C)) throw new Error('Không thấy cột Tên sản phẩm và Giá trong file');
+  return rows.slice(hr + 1).map(r => mk({ ten: String(r[C.ten] ?? '').trim(), goc: r[C.goc], giam: r[C.giam], qua: C.qua != null ? String(r[C.qua] ?? '').trim() : '', sl: Math.max(1, Math.min(20, +r[C.sl] || 1)) }))
+    .filter(x => x.ten && x.giam && !/^(tong|cong)/.test(fold(x.ten)));
+}
+async function docExcel(f, v) {
+  try { const X = await xlsx(), wb = X.read(await f.arrayBuffer(), { type: 'array' });
+    for (const n of wb.SheetNames) { try { return them(docBang(X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' })), 'file ' + f.name, v); } catch (e) { /* thử sheet kế */ } }
+    throw new Error('Không thấy cột Tên sản phẩm và Giá trong file'); } catch (e) { toast(errMsg(e), 'err'); }
+}
+function them(list, src, v) {
+  if (!list.length) { toast('Không đọc được sản phẩm nào từ ' + src, 'err'); render(v); return; }
+  if (P.mau1) { P.items = []; P.mau1 = false; } P.daXem = true; P.items.push(...list); save(); render(v);
+  toast(`Đã thêm ${list.length} sản phẩm từ ${src} — kiểm tra lại giá trước khi in`, 'ok');
+}
+
+/* ---- in: 2 (A5) hoặc 4 (A6) popup / tờ A4 dọc ---- */
+function inNgay(v) {
+  const list = P.items.filter(i => i.on).flatMap(i => Array(i.sl).fill(i)), per = P.size === 'a6' ? 4 : 2;
+  const pa = document.createElement('div'); pa.id = 'ppPrint';
+  let h = ''; for (let i = 0; i < list.length; i += per) h += `<div class="ppg ${P.size}">${list.slice(i, i + per).map(it => `<div class="ppc"><div class="ppz">${sheet(it)}</div></div>`).join('')}</div>`;
+  pa.style.cssText = 'display:block;position:absolute;left:-99999px;top:0';
+  pa.innerHTML = `<style>@page{size:A4 ${P.size === 'a6' ? 'landscape' : 'portrait'};margin:0}</style>` + h; document.body.append(pa); fitAll(pa); pa.style.cssText = ''; document.body.classList.add('pp-printing');
+  const end = () => { document.body.classList.remove('pp-printing'); pa.remove(); window.removeEventListener('afterprint', end); };
+  window.addEventListener('afterprint', end); setTimeout(() => window.print(), 300); setTimeout(() => { if (document.body.classList.contains('pp-printing') && !matchMedia('print').matches) end(); }, 90000);
+}
+
+function bind(v) {
+  const it = e => P.items.find(x => x.id == e.target.closest('[data-id]')?.dataset.id);
+  v.onclick = e => {
+    const s = e.target.closest('[data-seg] button'); if (s) { const g = s.parentElement.dataset.seg; if (g === 'pp') TAB = s.dataset.v; if (g === 'ps') P.size = s.dataset.v; if (g === 'pm') P.mau = s.dataset.v; save(); return render(v); }
+    const q = e.target.closest('[data-q]'); if (q) { const x = it(e); x.sl = Math.max(1, Math.min(20, x.sl + +q.dataset.q)); save(); return render(v); }
+    if (e.target.closest('[data-del]')) { const x = it(e); P.items = P.items.filter(y => y !== x); P.daXem = true; P.mau1 = false; save(); return render(v); }
+    if (e.target.id === 'padd') { if (P.mau1) { P.items = []; P.mau1 = false; } P.daXem = true; P.items.push(mk({})); save(); return render(v); }
+    if (e.target.id === 'pclr') { if (!confirm('Xoá hết danh sách popup?')) return; P.items = []; P.daXem = true; P.mau1 = false; save(); return render(v); }
+    if (e.target.id === 'pprint') return inNgay(v);
+    if (e.target.closest('.pick')) return;
+  };
+  v.onchange = e => {
+    if (e.target.id === 'pts') { if (e.target.value) { P.title = e.target.value; save(); } return render(v); }
+    if (e.target.id === 'pa' && e.target.files.length) return docAnh([...e.target.files], v);
+    if (e.target.id === 'px' && e.target.files[0]) return docExcel(e.target.files[0], v);
+    const k = e.target.dataset.k; if (!k) return; const x = it(e); if (!x) return;
+    if (k === 'on') x.on = e.target.checked; else x[k] = k === 'goc' || k === 'giam' ? tien(e.target.value) : e.target.value;
+    P.mau1 = false; P.daXem = true; save(); render(v);
+  };
+  v.oninput = e => { if (e.target.id === 'pt') P.title = e.target.value; else if (e.target.id === 'ptm') P.time = e.target.value; else if (e.target.id === 'pgc') P.gc = e.target.value; else return; save();
+    clearTimeout(v.__pt); v.__pt = setTimeout(() => { v.querySelector('.pp-pv').innerHTML = thumbs(); fitAll(v); }, 250); };
+}
