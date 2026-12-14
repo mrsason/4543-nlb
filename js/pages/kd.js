@@ -1,7 +1,9 @@
 /* 📈 Kinh doanh: khách hàng theo khu · cơ hội trong tháng · doanh thu quy đổi
    Nội dung để trong kho số (kv 'kd') — quản lý cập nhật, không cần sửa app */
-import { S } from '../state.js';
-import { esc, seg, empty, vnDate, dm, fmt, dowOf } from '../ui.js';
+import { S, isQL, loadAll } from '../state.js';
+import { api } from '../api.js';
+import { esc, seg, empty, vnDate, dm, fmt, dowOf, sheet, toast, errMsg } from '../ui.js';
+import { docCoHoi } from '../kdparse.js';
 
 let TAB = 'kh';
 const LOAI = { luong: ['💰', 'Ngày lương', 'lg'], km: ['🏷️', 'Khuyến mãi', 'km'], mua: ['🌊', 'Mùa vụ', 'mv'] };
@@ -20,6 +22,7 @@ function bind(v) {
   v.onclick = e => { const b = e.target.closest('[data-seg="kd"] button'); if (b) { TAB = b.dataset.v; render(v, []); }
     const k = e.target.closest('[data-kv]'); if (k) k.closest('.kd-z').classList.toggle('open');
     const g = e.target.closest('[data-go-kv]'); if (g) { const z = v.querySelector('#kv-' + g.dataset.goKv); if (z) { v.querySelectorAll('.kd-z').forEach(x => x.classList.toggle('open', x === z)); z.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }
+    if (e.target.closest('#kdup')) return capNhat(v);
     const c = e.target.closest('[data-go-ch]'); if (c) { const z = v.querySelector('#ch-' + c.dataset.goCh); if (z) { const d = z.closest('details'); if (d) d.open = true; z.scrollIntoView({ behavior: 'smooth', block: 'center' }); z.classList.add('flash'); setTimeout(() => z.classList.remove('flash'), 1200); } } };
   v.oninput = e => { if (e.target.closest('.qd-calc')) calc(v); };
   if (TAB === 'qd') calc(v);
@@ -47,7 +50,7 @@ function ch(D) {
       ${c.ban ? `<div class="kd-r"><i>🛒</i>${esc(c.ban)}</div>` : ''}${c.lam ? `<div class="kd-r"><i>✅</i>${esc(c.lam)}</div>` : ''}${c.ai ? `<div class="kd-r mut"><i>👤</i>${esc(c.ai)}</div>` : ''}</div>`; };
   const blk = (ti, cl, a) => a.length ? `<div class="kd-bh ${cl}">${ti} · ${a.length}</div>${a.map(item).join('')}` : '';
   const th = +(D.thang || t).slice(5, 7);
-  return `<section class="card"><div class="band p"><span>📅 Lịch cơ hội tháng ${th}</span><small>Bấm thanh để xem</small></div>${timeline(L, D.thang || t.slice(0, 7), t)}</section>
+  return `${isQL() ? '<button class="btn wide kd-up" id="kdup">🔄 Cập nhật lịch cơ hội tháng mới</button>' : ''}<section class="card"><div class="band p"><span>📅 Lịch cơ hội tháng ${th}</span><small>Bấm thanh để xem</small></div>${timeline(L, D.thang || t.slice(0, 7), t)}</section>
     <section class="card"><div class="band p"><span>📋 Chi tiết cơ hội</span><small>Cập nhật ${esc(D.capNhat || '')}</small></div><div class="cb">
     ${blk('🔥 Đang diễn ra', 'on', now)}${blk('⏭️ Sắp tới', 'nx', next)}${past.length ? `<details class="kd-past"><summary>Đã qua · ${past.length}</summary>${past.map(item).join('')}</details>` : ''}</div></section>
     <section class="card"><div class="band b"><span>📌 Việc mỗi bạn cần làm</span></div><div class="kd-tl">${(D.viec || []).map(r => `<div><b>${esc(r[0])}</b><span>${esc(r[1])}</span></div>`).join('')}</div></section>`;
@@ -119,4 +122,40 @@ function chartQD(N) {
 function calc(v) {
   const k = +(v.querySelector('#qn')?.value || 0), g = +(v.querySelector('#qg')?.value || 0), o = v.querySelector('#qo'); if (!o) return;
   o.innerHTML = `${fmt(g, g % 1 ? 1 : 0)} tr × ${k}% = <b>${fmt(g * k / 100, 2)} tr</b> doanh thu quy đổi`;
+}
+
+/* —— Quản lý: cập nhật lịch cơ hội tháng mới từ link Google Sheet hoặc file Excel (đọc bằng code, không cần AI) —— */
+let XP = null;
+const xlsx = () => window.XLSX ? Promise.resolve(window.XLSX) : XP || (XP = new Promise((ok, no) => { const s = document.createElement('script');
+  s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = () => ok(window.XLSX); s.onerror = () => { XP = null; s.remove(); no(new Error('Không tải được bộ đọc Excel, kiểm tra mạng')); }; document.head.appendChild(s); }));
+function capNhat(v) {
+  const sh = sheet(`<p class="mut sm" style="margin-top:0">Dán link file <b>Cơ hội tháng</b> (mẫu công ty, có tab CHI TIẾT CƠ HỘI) — hoặc chọn file Excel tải về từ file đó. App tự đọc ngày, tên cơ hội, sản phẩm, hành động, người phụ trách.</p>
+    <input id="kl" type="url" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off">
+    <label class="pick">📄 Hoặc chọn file Excel (.xlsx)<input type="file" id="kf" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
+    <label class="fld">Tháng của lịch <small class="mut">(để trống: app tự nhận)</small><input id="km" type="month"></label>
+    <button class="btn wide" id="kr">📥 Đọc file</button><div id="kp"></div>`, { title: '🔄 Cập nhật lịch cơ hội' });
+  const el = sh.el, $ = q => el.querySelector(q); let kq = null;
+  $('#kf').onchange = () => { const f = $('#kf').files[0]; if (f) $('.pick').firstChild.textContent = '📄 ' + f.name + ' '; };
+  $('#kr').onclick = async () => {
+    const b = $('#kr'), f = $('#kf').files[0], link = $('#kl').value.trim();
+    if (!f && !/\/spreadsheets\/d\/[\w-]{20,}/.test(link)) return toast('Dán link Google Sheet hoặc chọn file Excel', 'warn');
+    b.disabled = true; b.textContent = '⏳ Đang đọc…';
+    try {
+      let sheets;
+      if (f) { const X = await xlsx(), wb = X.read(await f.arrayBuffer(), { type: 'array' });
+        sheets = wb.SheetNames.map(n => ({ name: n, rows: X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' }) })); }
+      else sheets = (await api.kdSheet(link)).sheets;
+      kq = docCoHoi(sheets, $('#km').value);
+      const th = +kq.thang.slice(5);
+      $('#kp').innerHTML = `<div class="kd-bh nx">Đọc được ${kq.ch.length} cơ hội tháng ${th}/${kq.thang.slice(0, 4)}${kq.viec.length ? ' · ' + kq.viec.length + ' việc' : ''}</div>
+        ${kq.ch.map(c => `<div class="kd-pv"><span>${span(c)}</span><b>${(LOAI[c.loai] || LOAI.km)[0]} ${esc(c.ten)}</b></div>`).join('')}
+        ${kq.ch.filter(c => c.tu.slice(0, 7) <= kq.thang && c.den.slice(0, 7) >= kq.thang).length < kq.ch.length / 2 ? `<p class="kd-note">⚠️ Phần lớn ngày trong file không thuộc tháng ${th}/${kq.thang.slice(0, 4)} — kiểm tra lại file hoặc ô Tháng.</p>` : ''}
+        ${kq.bo.length ? `<p class="kd-note">⚠️ Bỏ qua (không đọc được ngày): ${kq.bo.map(esc).join(' · ')}</p>` : ''}
+        <button class="btn wide" id="ks">💾 Lưu lịch tháng ${th}</button>`;
+      $('#ks').onclick = async () => { const s2 = $('#ks'); s2.disabled = true; s2.textContent = '⏳ Đang lưu…';
+        try { await api.kdLuu({ thang: kq.thang, ch: kq.ch, viec: kq.viec }); await loadAll(true); toast('Đã cập nhật lịch cơ hội tháng ' + th, 'ok'); sh.close(); TAB = 'ch'; render(v, []); }
+        catch (e) { toast(errMsg(e), 'err'); s2.disabled = false; s2.textContent = '💾 Lưu lịch tháng ' + th; } };
+    } catch (e) { $('#kp').innerHTML = `<p class="kd-note">⚠️ ${esc(errMsg(e))}</p>`; }
+    b.disabled = false; b.textContent = '📥 Đọc lại';
+  };
 }
