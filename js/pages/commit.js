@@ -1,7 +1,7 @@
 /* 🎯 Cam kết số: QL mở kỳ (chọn NV, doanh thu và/hoặc môn thi đua) → NV cam kết số + hành động mỗi ngày
    → mỗi ngày có việc "Hành động cam kết" hạn 17h, up ảnh, AI kiểm → hết kỳ: ảnh tổng kết gửi QL */
 import { api } from '../api.js';
-import { S, isQL, workers, roundInfo, soldIn, suggestCommit, staffById, E } from '../state.js';
+import { S, isQL, workers, roundInfo, soldIn, suggestCommit, staffById, E, lk, myLK } from '../state.js';
 import { esc, fmt, pct, dm, dayLabel, when, vnDate, addDays, dowOf, sheet, toast, errMsg, bar, cls, card, empty, confirmBox, avatar, fold } from '../ui.js';
 
 /* ---- thi đua: môn đo được (theo LKNV mới nhất) + số NV làm được trong kỳ ---- */
@@ -17,6 +17,22 @@ export function tdIn(staff, mon, from, to) {   // số NV làm được của 1 
   const ka = nvKey(A, staff), kb = nvKey(B, staff); const pa = ka ? +(A.nv[ka].td || {})[mon] || 0 : 0, pb = kb ? +(B.nv[kb].td || {})[mon] || 0 : 0;
   const tg = +(A.tg || {})[mon] || 0; return { so: Math.max(0, (pa - pb) / 100 * tg / 7), co: true, den: A.den };
 }
+/* 3 NV thấp nhất theo bảng lũy kế (hạng DT / thi đua tổng / máy lọc nước) → id tài khoản */
+export function bottom3(k) {
+  const c = lk(); if (!c) return [];
+  const f = { dt: 'p', td: 'somon', mln: 'mln' }[k], nv = workers().filter(s => s.role === 'nv');
+  return [...c.nv].filter(n => !n.thieu).sort((a, b) => a[f] - b[f])
+    .map(n => (nv.find(s => String(s.id) === String(n.ma)) || nv.find(s => fold(s.ten) === fold(n.ten)))?.id).filter(Boolean).slice(0, 3);
+}
+const mlnOf = () => monList().find(m => bo(m).includes('may loc nuoc'));
+/* thi đua tổng: các môn NV chưa về đích + số cần bán trong kỳ để dự kiến ≥ 100% */
+export function tdtList(r, staff) {
+  const c = lk(), me = myLK(c, staff.id); if (!c || !me) return [];
+  const den = r.to_d.slice(0, 7) === c.s.den.slice(0, 7) ? Math.min(c.N, +r.to_d.slice(8)) : c.N;
+  return me.rows.filter(x => !(x.has && x.pdk >= 100 - 1e-9)).map(x => ({ mon: x.n, u: x.u, pdk: x.has ? x.pdk : 0, can: Math.max(0, x.t * den / c.N - x.th) }))
+    .sort((a, b) => b.pdk - a.pdk);
+}
+const lam = (v, u) => u === 'SL' ? Math.max(1, Math.ceil(v - 1e-9)) : Math.max(0.5, Math.ceil(v * 2 - 1e-9) / 2);
 const n2 = (v, u) => Number.isInteger(+v) ? fmt(v) : u === 'SL' ? fmt(v, 1) : fmt(v, v < 10 ? 2 : 1);
 
 const BC = { dat: 'ok', kip: 'ok', cham: 'mid', chua: 'low' };
@@ -40,7 +56,7 @@ export async function commitCard(r) {
   let b;
   if (!mine) {
     const sg = suggestCommit(S.me, r);
-    b = `<div class="cm-empty"><b>Bạn chưa cam kết kỳ này</b><div class="cm-what">${dt ? '<span>💰 Doanh thu</span>' : ''}${(r.mon || []).map(m => `<span>🏆 ${esc(E.short(m))}</span>`).join('')}</div><div class="mut">${info.upcoming ? 'Kỳ bắt đầu ' + dayLabel(r.from_d) : 'Còn ' + info.left + ' ngày'} · Hạn nhập ${when(r.deadline)}${late ? ' <b class="low-t">(đã quá hạn, vẫn nhập được)</b>' : ''}</div>
+    b = `<div class="cm-empty"><b>Bạn chưa cam kết kỳ này</b><div class="cm-what">${dt ? '<span>💰 Doanh thu</span>' : ''}${r.tdt ? '<span>🏆 Thi đua tổng: tự chọn môn</span>' : ''}${(r.mon || []).map(m => `<span>🏆 ${esc(E.short(m))}</span>`).join('')}</div><div class="mut">${info.upcoming ? 'Kỳ bắt đầu ' + dayLabel(r.from_d) : 'Còn ' + info.left + ' ngày'} · Hạn nhập ${when(r.deadline)}${late ? ' <b class="low-t">(đã quá hạn, vẫn nhập được)</b>' : ''}</div>
       ${sg && dt ? `<div class="mut">Gợi ý theo chỉ tiêu: <b>${fmt(sg)} tr</b> (${info.total} ngày × cần ${fmt(sg / info.total, 1)} tr/ngày)</div>` : ''}
       <button class="btn wide" data-cm="${r.id}">🎯 Cam kết ngay</button></div>`;
   } else {
@@ -67,23 +83,37 @@ export async function commitClick(e, rerender) {
   const cs = await api.commitments([r.id]); const mine = cs.find(x => x.staff_id === S.me.id);
   const sg = suggestCommit(S.me, r), info = roundInfo(r), dt = r.dt !== false, mons = r.mon || [];
   const old = m => (mine?.td || []).find(t => t.mon === m) || {};
+  const TL = r.tdt ? tdtList(r, S.me).filter(x => !mons.includes(x.mon)) : [], cL = lk(), meL = myLK(cL, S.me.id), tot = cL?.rows.length || 0;
   const sh = sheet(`<div class="mut">Kỳ ${label(r)} · ${info.total} ngày${r.note ? ' · ' + esc(r.note) : ''}</div>
     ${dt ? `<div class="cm-sec">💰 Doanh thu</div><label class="fl">Doanh thu QĐ cam kết trong kỳ (triệu)</label>
     <input id="ct" type="number" inputmode="decimal" min="1" step="1" value="${mine?.target || (sg || '')}" placeholder="vd 150">
     ${sg ? `<div class="chips"><button class="chip-b" data-s="${sg}">Gợi ý ${fmt(sg)} tr</button><button class="chip-b" data-s="${Math.ceil(sg * 1.2)}">Vượt 20%: ${fmt(Math.ceil(sg * 1.2))} tr</button></div>` : ''}
-    <label class="fl">Hành động mỗi ngày để đạt doanh thu</label>
-    <textarea id="cp" rows="2" placeholder="vd: gọi lại 5 khách đã hỏi giá, chốt 1 tủ lạnh/ngày">${esc(mine?.plan || '')}</textarea>` : ''}
+    <label class="fl">Hành động mỗi ngày để đạt doanh thu</label><div class="cm-hint">Ghi gạch đầu dòng, cụ thể rõ từng hành động; mỗi ngày có data khách hàng thu thập đầy đủ (tên, SĐT, nhu cầu, kết quả).</div>
+    <textarea id="cp" rows="4" placeholder="vd:\n- Gọi lại 5 khách đã hỏi giá, ghi tên + SĐT + nhu cầu\n- Tư vấn 3 khách mua tủ lạnh xem máy lọc nước, chụp ảnh lúc tư vấn">${esc(mine?.plan || '')}</textarea>` : ''}
     ${mons.map((m, i) => { const u = unitOf(m); return `<div class="cm-sec">🏆 ${esc(E.short(m))} <small>(${u})</small></div>
       <div class="cm-2"><div><label class="fl">Cam kết trong kỳ (${u === 'SL' ? 'cái' : 'triệu'})</label><input data-mso="${i}" type="number" inputmode="decimal" min="0" step="${u === 'SL' ? 1 : 0.5}" value="${old(m).so ?? ''}" placeholder="${u === 'SL' ? 'vd 3' : 'vd 10'}"></div></div>
-      <label class="fl">Hành động mỗi ngày <b class="low-t">*</b></label><textarea data-mhd="${i}" rows="2" placeholder="vd: tư vấn máy lọc nước cho 3 khách mua tủ lạnh, chụp ảnh tư vấn">${esc(old(m).hd || '')}</textarea>`; }).join('')}
-    ${mons.length || dt ? `<p class="mut sm">📸 Mỗi ngày trong kỳ, <b>mỗi môn cam kết là 1 việc "🎯 Cam kết · tên môn"</b> hạn <b>17:00</b> (${(dt ? 1 : 0) + mons.length} việc/ngày): up ảnh đã làm, AI kiểm ảnh có đúng hành động không.</p>` : ''}
+      <label class="fl">Hành động mỗi ngày <b class="low-t">*</b></label><div class="cm-hint">Ghi gạch đầu dòng, cụ thể rõ từng hành động; mỗi ngày có data khách hàng thu thập đầy đủ (tên, SĐT, nhu cầu, kết quả).</div><textarea data-mhd="${i}" rows="4" placeholder="vd:\n- Gọi lại 5 khách đã hỏi giá, ghi tên + SĐT + nhu cầu\n- Tư vấn 3 khách mua tủ lạnh xem máy lọc nước, chụp ảnh lúc tư vấn">${esc(old(m).hd || '')}</textarea>`; }).join('')}
+    ${r.tdt ? `<div class="cm-sec">🏆 Thi đua tổng · tự chọn môn</div>
+      <div class="cm-tdt"><div>Về đích dự kiến hiện tại <b>${meL?.somon ?? 0}/${tot}</b> môn</div><div>Nếu đạt cam kết <b id="tdn">${(meL?.somon ?? 0) + TL.filter(x => old(x.mon).so).length}/${tot}</b> môn</div></div>
+      <p class="mut sm">Tick các môn bạn sẽ đưa <b>dự kiến lên trên 100%</b>. App gợi ý số cần bán trong kỳ; ghi hành động mỗi ngày cho từng môn.</p>
+      <div class="cm-tl">${TL.map((x, i) => { const o = old(x.mon), on = !!o.so; return `<div class="cm-ti${on ? ' on' : ''}" data-ti="${i}">
+        <label class="cm-th"><input type="checkbox" data-tck="${i}" ${on ? 'checked' : ''}><b>${esc(E.short(x.mon))}</b><span class="chip ${x.pdk >= 80 ? 'mid' : 'low'}">${pct(x.pdk)}</span></label>
+        <div class="mut sm">Cần bán thêm ~<b>${n2(lam(x.can, x.u), x.u)} ${x.u === 'SL' ? 'cái' : 'tr'}</b> trong kỳ để dự kiến ≥ 100%</div>
+        <div class="cm-tf"><label class="fl">Cam kết trong kỳ (${x.u === 'SL' ? 'cái' : 'triệu'})</label><input data-tso="${i}" type="number" inputmode="decimal" min="0" step="${x.u === 'SL' ? 1 : 0.5}" value="${o.so ?? lam(x.can, x.u)}">
+        <label class="fl">Hành động mỗi ngày <b class="low-t">*</b></label><div class="cm-hint">Ghi gạch đầu dòng, cụ thể rõ từng hành động; mỗi ngày có data khách hàng thu thập đầy đủ (tên, SĐT, nhu cầu, kết quả).</div><textarea data-thd="${i}" rows="4" placeholder="vd:\n- Gọi lại 5 khách đã hỏi giá, ghi tên + SĐT + nhu cầu\n- Tư vấn 3 khách mua tủ lạnh xem máy lọc nước, chụp ảnh lúc tư vấn">${esc(o.hd || '')}</textarea></div></div>`; }).join('') || empty('Bạn đã về đích dự kiến tất cả các môn 🎉')}</div>` : ''}
+    ${mons.length || dt || r.tdt ? `<p class="mut sm">📸 Mỗi ngày trong kỳ, <b>mỗi môn cam kết là 1 việc "🎯 Cam kết · tên môn"</b> hạn <b>17:00</b> (${r.tdt ? 'số việc = số môn bạn chọn' : (dt ? 1 : 0) + mons.length + ' việc/ngày'}): up ảnh đã làm, AI kiểm ảnh có đúng hành động không.</p>` : ''}
     <button class="btn wide" id="cs">Lưu cam kết</button>`, { title: '🎯 Cam kết số' });
   sh.el.addEventListener('click', ev => { const s = ev.target.closest('[data-s]'); if (s) sh.el.querySelector('#ct').value = s.dataset.s; });
+  sh.el.addEventListener('change', ev => { const ck = ev.target.closest('[data-tck]'); if (!ck) return; ck.closest('.cm-ti').classList.toggle('on', ck.checked);
+    const n = sh.el.querySelectorAll('[data-tck]:checked').length, t = sh.el.querySelector('#tdn'); if (t) t.textContent = `${(meL?.somon ?? 0) + n}/${tot}`; });
   sh.el.querySelector('#cs').onclick = async () => {
     const q = s2 => sh.el.querySelector(s2); let v = null, plan = null;
     if (dt) { v = parseFloat(String(q('#ct').value).replace(',', '.')); if (!(v > 0)) return toast('Nhập số triệu doanh thu', 'err'); plan = q('#cp').value.trim(); if (!plan) return toast('Nhập hành động mỗi ngày cho doanh thu', 'err'); }
     const td = []; for (let i = 0; i < mons.length; i++) { const so = parseFloat(String(q(`[data-mso="${i}"]`).value).replace(',', '.')), hd = q(`[data-mhd="${i}"]`).value.trim();
       if (!(so > 0)) return toast('Nhập số cam kết môn ' + E.short(mons[i]), 'err'); if (!hd) return toast('Nhập hành động mỗi ngày môn ' + E.short(mons[i]), 'err'); td.push({ mon: mons[i], so, hd }); }
+    for (const ck of sh.el.querySelectorAll('[data-tck]:checked')) { const i = ck.dataset.tck, x = TL[i], so = parseFloat(String(q(`[data-tso="${i}"]`).value).replace(',', '.')), hd = q(`[data-thd="${i}"]`).value.trim();
+      if (!(so > 0)) return toast('Nhập số cam kết môn ' + E.short(x.mon), 'err'); if (!hd) return toast('Nhập hành động mỗi ngày môn ' + E.short(x.mon), 'err'); td.push({ mon: x.mon, so, hd, tdt: true }); }
+    if (r.tdt && TL.length && !td.some(t => t.tdt)) return toast('Thi đua tổng: tick ít nhất 1 môn sẽ đưa lên 100%', 'err');
     try { await api.commitSave(r.id, v, plan, td); toast(`Đã lưu cam kết ✓ · mỗi ngày ${(v ? 1 : 0) + td.length} việc báo cáo hành động`, 'ok'); sh.close(); rerender(); } catch (err) { toast(errMsg(err), 'err'); }
   };
   return true;
@@ -105,7 +135,7 @@ export async function board(v) {
         <small>${c ? (dt && c.target ? `DT ${fmt(st.s.sum, 1)} / ${fmt(c.target)} tr` : '') + ((c.td || []).length ? ` · ${(c.td || []).length} môn thi đua` : '') + (c.late ? ' · nhập trễ' : '') : 'chưa nhập'}</small>${c && dt && c.target ? bar(st.p, null, BC[st.k]) : ''}${c?.plan ? `<small class="pl-t">📝 ${esc(c.plan)}</small>` : ''}
         ${(c?.td || []).map(t => { const u = unitOf(t.mon), d = tdIn(s, t.mon, r.from_d, r.to_d); return `<small class="pl-t">🏆 ${esc(E.short(t.mon))}: <b>${n2(d.so, u)}/${n2(+t.so, u)}</b> · ${esc(t.hd)}</small>`; }).join('')}</div>
         <span class="chip ${st.c}">${c && dt && c.target ? st.t + ' ' + pct(st.p) : c ? 'Đã cam kết' : st.t}</span></div>`).join('')}</div>
-      <div class="cm-what mt">${dt ? '<span>💰 Doanh thu</span>' : ''}${(r.mon || []).map(m => `<span>🏆 ${esc(E.short(m))}</span>`).join('')}<span>👥 ${r.nv?.length ? r.nv.length + ' NV' : 'Tất cả NV'}</span></div>
+      <div class="cm-what mt">${dt ? '<span>💰 Doanh thu</span>' : ''}${(r.mon || []).map(m => `<span>🏆 ${esc(E.short(m))}</span>`).join('')}${r.tdt ? '<span>🏆 Thi đua tổng</span>' : ''}<span>👥 ${r.nv?.length ? r.nv.length + ' NV' : 'Tất cả NV'}</span></div>
       ${ql ? `<button class="btn wide ${info.ended ? '' : 'ghost'}" data-sum="${r.id}">🖼️ Ảnh tổng kết kỳ${info.ended ? '' : ' (tạm tính)'}</button>` : ''}
       ${ql ? `<div class="row2"><button class="btn ghost" data-er="${r.id}">✏️ Sửa kỳ</button><button class="btn ghost danger" data-dr="${r.id}">🗑️ Xoá kỳ</button></div>` : ''}`;
     h += card(`${info.running ? '🟢' : info.upcoming ? '⏳' : '🏁'} ${label(r)}`, tbl, 'p', info.running ? `còn ${info.left} ngày` : info.upcoming ? 'sắp bắt đầu' : 'đã kết thúc');
@@ -130,11 +160,13 @@ function roundForm(r, after) {
   const sh = sheet(`<div class="row2"><div><label class="fl">Từ ngày</label><input id="rf" type="date" value="${from}"></div><div><label class="fl">Đến ngày</label><input id="rt" type="date" value="${to}"></div></div>
     <label class="fl">Hạn NV nhập cam kết (giờ, ngày bắt đầu)</label><input id="rd" type="time" value="${dl}">
     <div class="cm-sec">👥 Nhân viên cam kết</div>
+    <div class="cm-bt"><span>⬇️ Chọn nhanh 3 bạn thấp nhất (bảng lũy kế):</span><div><button data-bt="dt">Doanh thu</button><button data-bt="td">Thi đua tổng</button><button data-bt="mln">Máy lọc nước</button></div><small id="rbt" class="mut"></small></div>
     <label class="cm-ck all"><input type="checkbox" id="rall" ${!r?.nv?.length ? 'checked' : ''}> <b>Tất cả nhân viên</b></label>
     <div class="cm-grid" id="rnv">${workers().filter(s => s.role === 'nv').map(s => `<label class="cm-ck"><input type="checkbox" value="${esc(s.id)}" ${!r?.nv?.length || r.nv.includes(s.id) ? 'checked' : ''}> ${avatar(s.ngan, s.id)} ${esc(s.ngan)}</label>`).join('')}</div>
     <div class="cm-sec">🎯 Cam kết gì</div>
     <label class="cm-ck all"><input type="checkbox" id="rdt" ${r?.dt !== false ? 'checked' : ''}> <b>1 · Doanh thu</b> <small class="mut">(triệu, tính theo BCCN)</small></label>
-    <label class="cm-ck all"><input type="checkbox" id="rtd" ${r?.mon?.length ? 'checked' : ''}> <b>2 · Môn thi đua</b> <small class="mut">(tick môn cần cam kết)</small></label>
+    <label class="cm-ck all"><input type="checkbox" id="rtt" ${r?.tdt ? 'checked' : ''}> <b>2 · Thi đua tổng</b> <small class="mut">(NV tự tick môn đưa dự kiến lên trên 100%)</small></label>
+    <label class="cm-ck all"><input type="checkbox" id="rtd" ${r?.mon?.length ? 'checked' : ''}> <b>3 · Môn thi đua chỉ định</b> <small class="mut">(quản lý tick môn bắt buộc)</small></label>
     <div class="cm-mon" id="rmon" ${r?.mon?.length ? '' : 'hidden'}>${monList().map(m => `<label class="cm-ck"><input type="checkbox" value="${esc(m)}" ${(r?.mon || []).includes(m) ? 'checked' : ''}> ${esc(E.short(m))} <small class="mut">${unitOf(m)}</small></label>`).join('')}</div>
     <label class="fl">Ghi chú cho NV (không bắt buộc)</label><input id="rn" value="${esc(r?.note || '')}" placeholder="vd: dồn sức máy lọc nước cuối tuần">
     <p class="mut sm">Mở kỳ xong, NV được chọn nhận thông báo để cam kết số + ghi hành động mỗi ngày. Mỗi ngày trong kỳ, mỗi môn NV cam kết là 1 việc "🎯 Cam kết · tên môn" hạn 17:00, NV up ảnh, AI kiểm. Hết kỳ app gửi quản lý ảnh tổng kết.</p>
@@ -145,14 +177,23 @@ function roundForm(r, after) {
     else if (e.target.closest('#rnv')) $q('#rall').checked = [...sh.el.querySelectorAll('#rnv input')].every(x => x.checked);
     if (e.target.id === 'rtd') $q('#rmon').hidden = !e.target.checked;
   });
+  sh.el.addEventListener('click', e => { const b = e.target.closest('[data-bt]'); if (!b) return; e.preventDefault();
+    const ids = bottom3(b.dataset.bt); if (!ids.length) return toast('Chưa có số lũy kế để xếp hạng', 'err');
+    sh.el.querySelectorAll('#rnv input').forEach(x => { x.checked = ids.includes(x.value); }); $q('#rall').checked = false;
+    sh.el.querySelectorAll('[data-bt]').forEach(x => x.classList.toggle('on', x === b));
+    if (b.dataset.bt === 'dt') $q('#rdt').checked = true;
+    if (b.dataset.bt === 'td') $q('#rtt').checked = true;
+    if (b.dataset.bt === 'mln') { const m = mlnOf(); $q('#rtd').checked = true; $q('#rmon').hidden = false; sh.el.querySelectorAll('#rmon input').forEach(x => { if (x.value === m) x.checked = true; }); }
+    $q('#rbt').textContent = '3 thấp nhất ' + b.textContent + ': ' + ids.map(i => staffById(i)?.ngan || i).join(', ');
+  });
   sh.el.querySelector('#rs').onclick = async () => {
     const ids = [...sh.el.querySelectorAll('#rnv input:checked')].map(x => x.value), tot = sh.el.querySelectorAll('#rnv input').length;
-    const mon = $q('#rtd').checked ? [...sh.el.querySelectorAll('#rmon input:checked')].map(x => x.value) : [], dtOn = $q('#rdt').checked;
+    const mon = $q('#rtd').checked ? [...sh.el.querySelectorAll('#rmon input:checked')].map(x => x.value) : [], dtOn = $q('#rdt').checked, tdt = $q('#rtt').checked;
     if (!ids.length) return toast('Chọn ít nhất 1 nhân viên', 'err');
-    if (!dtOn && !mon.length) return toast('Chọn doanh thu hoặc ít nhất 1 môn thi đua', 'err');
+    if (!dtOn && !tdt && !mon.length) return toast('Chọn doanh thu, thi đua tổng hoặc ít nhất 1 môn', 'err');
     const f = sh.el.querySelector('#rf').value, to2 = sh.el.querySelector('#rt').value, hm = sh.el.querySelector('#rd').value || '10:00';
     if (!f || !to2 || to2 < f) return toast('Ngày chưa hợp lệ', 'err');
-    try { await api.roundSave({ ...(r ? { id: r.id } : {}), from_d: f, to_d: to2, deadline: new Date(f + 'T' + hm + ':00+07:00').toISOString(), note: sh.el.querySelector('#rn').value.trim() || null, nv: ids.length === tot ? null : ids, dt: dtOn, mon, ...(r ? {} : { pushed_at: null }) });
+    try { await api.roundSave({ ...(r ? { id: r.id } : {}), from_d: f, to_d: to2, deadline: new Date(f + 'T' + hm + ':00+07:00').toISOString(), note: sh.el.querySelector('#rn').value.trim() || null, nv: ids.length === tot ? null : ids, dt: dtOn, tdt, mon, ...(r ? {} : { pushed_at: null }) });
       toast(r ? 'Đã lưu' : 'Đã mở kỳ, NV sẽ nhận thông báo', 'ok'); sh.close(); after(); } catch (err) { toast(errMsg(err), 'err'); }
   };
 }
