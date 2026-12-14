@@ -39,8 +39,8 @@ export async function render(v) {
   h += card('Việc hôm nay', (todo.length ? keys.map(k => `<div class="jg"><div class="jg-h">${esc(k)}<small>Còn ${groups[k].length}</small></div><div class="jobs">${groups[k].map(j => jobCard(j)).join('')}</div></div>`).join('') : empty(needN ? 'Đã xong hết việc hôm nay 👍' : 'Hôm nay chưa có việc.'))
     + `<button class="link-btn" id="off">${off ? '↩️ Bỏ "Hôm nay nghỉ"' : '🌙 Hôm nay nghỉ (không tính trễ)'}</button>`, 'g', `Còn ${todo.length} việc`);
 
-  const r = rounds.find(x => !roundInfo(x).ended);
-  if (r && !isPG()) h += await commitCard(r);
+  // mọi kỳ đang chạy / sắp chạy mà mình thuộc danh sách (QL có thể mở nhiều kỳ cho từng nhóm NV)
+  if (!isPG()) for (const r of rounds.filter(x => !roundInfo(x).ended && (!x.nv || !x.nv.length || x.nv.map(String).includes(String(S.me.id))))) h += await commitCard(r).catch(e => card('🎯 Cam kết số', empty('Lỗi tải cam kết: ' + esc(errMsg(e))), 'p'));
 
   const days = weekDays(t);
   h += card('🗓️ Lịch tuần của tôi', `<div class="wk">${days.map(d => { const s = shiftOf(me, d);
