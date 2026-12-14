@@ -1,12 +1,29 @@
-/* 🎯 Cam kết doanh thu: NV tự cam kết số triệu DT trong kỳ, tool tự cộng DT từng ngày (BCCN) để theo dõi */
+/* 🎯 Cam kết số: QL mở kỳ (chọn NV, doanh thu và/hoặc môn thi đua) → NV cam kết số + hành động mỗi ngày
+   → mỗi ngày có việc "Hành động cam kết" hạn 17h, up ảnh, AI kiểm → hết kỳ: ảnh tổng kết gửi QL */
 import { api } from '../api.js';
-import { S, isQL, workers, roundInfo, soldIn, suggestCommit, staffById } from '../state.js';
-import { esc, fmt, pct, dm, dayLabel, when, vnDate, addDays, dowOf, sheet, toast, errMsg, bar, cls, card, empty, confirmBox, avatar } from '../ui.js';
+import { S, isQL, workers, roundInfo, soldIn, suggestCommit, staffById, E } from '../state.js';
+import { esc, fmt, pct, dm, dayLabel, when, vnDate, addDays, dowOf, sheet, toast, errMsg, bar, cls, card, empty, confirmBox, avatar, fold } from '../ui.js';
+
+/* ---- thi đua: môn đo được (theo LKNV mới nhất) + số NV làm được trong kỳ ---- */
+const SLRE = /^(sim|vas|nap rut|may lanh|may nuoc nong|den nang luong|den nlmt|mo the)/;
+const bo = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
+export const unitOf = n => { const m = (E.mons() || []).find(o => o.n === n); return m?.u || (SLRE.test(bo(n)) ? 'SL' : 'DT'); };
+export const monList = () => { const l = E.lastLK(); return l ? Object.keys(l.tg || {}) : (E.mons() || []).map(o => o.n); };
+const inRound = (r, sid) => !r.nv || !r.nv.length || r.nv.includes(sid);
+function nvKey(o, staff) { return o && Object.keys(o.nv || {}).find(n => fold(n) === fold(staff.ten) || String(o.nv[n].ma) === String(staff.id)); }
+export function tdIn(staff, mon, from, to) {   // số NV làm được của 1 môn trong kỳ = (% LK cuối − % LK trước kỳ) × target siêu thị ÷ 7
+  const A = E.lkList().filter(x => x.den <= to).pop(); if (!A || A.den < from) return { so: 0, co: false };
+  const B = E.lkList().filter(x => x.den < from && x.den.slice(0, 7) === A.den.slice(0, 7)).pop();
+  const ka = nvKey(A, staff), kb = nvKey(B, staff); const pa = ka ? +(A.nv[ka].td || {})[mon] || 0 : 0, pb = kb ? +(B.nv[kb].td || {})[mon] || 0 : 0;
+  const tg = +(A.tg || {})[mon] || 0; return { so: Math.max(0, (pa - pb) / 100 * tg / 7), co: true, den: A.den };
+}
+const n2 = (v, u) => Number.isInteger(+v) ? fmt(v) : u === 'SL' ? fmt(v, 1) : fmt(v, v < 10 ? 2 : 1);
 
 const BC = { dat: 'ok', kip: 'ok', cham: 'mid', chua: 'low' };
 const label = r => `${dayLabel(r.from_d)} → ${dayLabel(r.to_d)}`;
 export function statusOf(r, c, staff) {
   if (!c) return { k: 'none', t: 'Chưa cam kết', c: 'na' };
+  if (!c.target) return { k: 'td', t: 'Đã cam kết', c: 'ok2', s: { sum: 0 }, p: null };
   const s = soldIn(staff, r.from_d, r.to_d), info = roundInfo(r), p = s.sum / c.target * 100;
   const passed = info.total - info.left; const need = info.total ? passed / info.total * 100 : 0;
   if (p >= 100) return { k: 'dat', t: 'Đạt', c: 'ok', s, p };
@@ -17,42 +34,57 @@ export function statusOf(r, c, staff) {
 
 /* ---------- thẻ ở trang Ca của tôi ---------- */
 export async function commitCard(r) {
+  if (!inRound(r, S.me.id)) return '';
   const cs = await api.commitments([r.id]); const mine = cs.find(x => x.staff_id === S.me.id);
-  const info = roundInfo(r), late = new Date() > new Date(r.deadline);
+  const info = roundInfo(r), late = new Date() > new Date(r.deadline), dt = r.dt !== false;
   let b;
   if (!mine) {
     const sg = suggestCommit(S.me, r);
-    b = `<div class="cm-empty"><b>Bạn chưa cam kết doanh thu kỳ này</b><div class="mut">${info.upcoming ? 'Kỳ bắt đầu ' + dayLabel(r.from_d) : 'Còn ' + info.left + ' ngày'} · Hạn nhập ${when(r.deadline)}${late ? ' <b class="low-t">(đã quá hạn, vẫn nhập được)</b>' : ''}</div>
-      ${sg ? `<div class="mut">Gợi ý theo chỉ tiêu: <b>${fmt(sg)} tr</b> (${info.total} ngày × cần ${fmt(sg / info.total, 1)} tr/ngày)</div>` : ''}
+    b = `<div class="cm-empty"><b>Bạn chưa cam kết kỳ này</b><div class="cm-what">${dt ? '<span>💰 Doanh thu</span>' : ''}${(r.mon || []).map(m => `<span>🏆 ${esc(E.short(m))}</span>`).join('')}</div><div class="mut">${info.upcoming ? 'Kỳ bắt đầu ' + dayLabel(r.from_d) : 'Còn ' + info.left + ' ngày'} · Hạn nhập ${when(r.deadline)}${late ? ' <b class="low-t">(đã quá hạn, vẫn nhập được)</b>' : ''}</div>
+      ${sg && dt ? `<div class="mut">Gợi ý theo chỉ tiêu: <b>${fmt(sg)} tr</b> (${info.total} ngày × cần ${fmt(sg / info.total, 1)} tr/ngày)</div>` : ''}
       <button class="btn wide" data-cm="${r.id}">🎯 Cam kết ngay</button></div>`;
   } else {
     const st = statusOf(r, mine, S.me), miss = Math.max(0, mine.target - st.s.sum);
-    b = `<div class="cm-row"><div><div class="mut">Cam kết</div><b class="big">${fmt(mine.target)} tr</b></div><div><div class="mut">Đã bán</div><b class="big">${fmt(st.s.sum, 1)} tr</b></div><span class="chip ${st.c}">${st.t}</span></div>
+    b = !dt || !mine.target ? '' : `<div class="cm-row"><div><div class="mut">Cam kết</div><b class="big">${fmt(mine.target)} tr</b></div><div><div class="mut">Đã bán</div><b class="big">${fmt(st.s.sum, 1)} tr</b></div><span class="chip ${st.c}">${st.t}</span></div>
       ${bar(st.p, info.total ? (info.total - info.left) / info.total * 100 : 0, BC[st.k])}
       <div class="mut sm">${miss > 0 ? `Còn thiếu <b>${fmt(miss, 1)} tr</b>${info.left ? ` · cần <b>${fmt(miss / Math.max(1, info.left), 1)} tr/ngày</b> trong ${info.left} ngày còn lại` : ''}` : '🎉 Đã đạt cam kết'} · tính theo BCCN từng ngày${st.s.last ? ', đến ' + dm(st.s.last) : ''}</div>
-      ${mine.plan ? `<div class="note">📝 ${esc(mine.plan)}</div>` : ''}
+      ${mine.plan ? `<div class="note">📝 ${esc(mine.plan)}</div>` : ''}`;
+    b += tdRows(r, mine, S.me) + `
       ${!info.ended ? `<button class="link-btn" data-cm="${r.id}">✏️ Sửa cam kết</button>` : ''}`;
   }
-  return card('🎯 Cam kết doanh thu', b, 'p', label(r));
+  return card('🎯 Cam kết số', b, 'p', label(r));
+}
+function tdRows(r, c, staff) {
+  const td = c?.td || []; if (!td.length) return '';
+  return `<div class="cm-td">${td.map(t => { const u = unitOf(t.mon), d = tdIn(staff, t.mon, r.from_d, r.to_d), p = t.so ? d.so / t.so * 100 : 0;
+    return `<div class="cm-tr"><div class="cm-tn"><b>🏆 ${esc(E.short(t.mon))}</b><span class="chip ${p >= 100 ? 'ok' : 'na'}">${n2(d.so, u)} / ${n2(+t.so, u)} ${u === 'SL' ? 'cái' : 'tr'}</span></div>
+      ${bar(p, null, p >= 100 ? 'ok' : 'mid')}<div class="mut sm">✅ Mỗi ngày: ${esc(t.hd)}</div></div>`; }).join('')}</div>`;
 }
 
 export async function commitClick(e, rerender) {
   const b = e.target.closest('[data-cm]'); if (!b) return false;
   const rounds = await api.rounds(); const r = rounds.find(x => x.id == b.dataset.cm); if (!r) return true;
   const cs = await api.commitments([r.id]); const mine = cs.find(x => x.staff_id === S.me.id);
-  const sg = suggestCommit(S.me, r), info = roundInfo(r);
-  const sh = sheet(`<div class="mut">Kỳ ${label(r)} · ${info.total} ngày</div>
-    <label class="fl">Doanh thu QĐ cam kết trong kỳ (triệu)</label>
-    <input id="ct" type="number" inputmode="decimal" min="1" step="1" value="${mine ? mine.target : (sg || '')}" placeholder="vd 150">
+  const sg = suggestCommit(S.me, r), info = roundInfo(r), dt = r.dt !== false, mons = r.mon || [];
+  const old = m => (mine?.td || []).find(t => t.mon === m) || {};
+  const sh = sheet(`<div class="mut">Kỳ ${label(r)} · ${info.total} ngày${r.note ? ' · ' + esc(r.note) : ''}</div>
+    ${dt ? `<div class="cm-sec">💰 Doanh thu</div><label class="fl">Doanh thu QĐ cam kết trong kỳ (triệu)</label>
+    <input id="ct" type="number" inputmode="decimal" min="1" step="1" value="${mine?.target || (sg || '')}" placeholder="vd 150">
     ${sg ? `<div class="chips"><button class="chip-b" data-s="${sg}">Gợi ý ${fmt(sg)} tr</button><button class="chip-b" data-s="${Math.ceil(sg * 1.2)}">Vượt 20%: ${fmt(Math.ceil(sg * 1.2))} tr</button></div>` : ''}
-    <label class="fl">Bạn sẽ làm gì để đạt? (không bắt buộc)</label>
-    <textarea id="cp" rows="3" placeholder="vd: chốt 2 tủ lạnh khách đã hẹn, bám 5 khách trả chậm, đẩy máy lọc nước…">${esc(mine?.plan || '')}</textarea>
-    <button class="btn wide" id="cs">Lưu cam kết</button>`, { title: '🎯 Cam kết doanh thu' });
+    <label class="fl">Hành động mỗi ngày để đạt doanh thu</label>
+    <textarea id="cp" rows="2" placeholder="vd: gọi lại 5 khách đã hỏi giá, chốt 1 tủ lạnh/ngày">${esc(mine?.plan || '')}</textarea>` : ''}
+    ${mons.map((m, i) => { const u = unitOf(m); return `<div class="cm-sec">🏆 ${esc(E.short(m))} <small>(${u})</small></div>
+      <div class="cm-2"><div><label class="fl">Cam kết trong kỳ (${u === 'SL' ? 'cái' : 'triệu'})</label><input data-mso="${i}" type="number" inputmode="decimal" min="0" step="${u === 'SL' ? 1 : 0.5}" value="${old(m).so ?? ''}" placeholder="${u === 'SL' ? 'vd 3' : 'vd 10'}"></div></div>
+      <label class="fl">Hành động mỗi ngày <b class="low-t">*</b></label><textarea data-mhd="${i}" rows="2" placeholder="vd: tư vấn máy lọc nước cho 3 khách mua tủ lạnh, chụp ảnh tư vấn">${esc(old(m).hd || '')}</textarea>`; }).join('')}
+    ${mons.length || dt ? `<p class="mut sm">📸 Mỗi ngày trong kỳ bạn có việc <b>"🎯 Hành động cam kết"</b> hạn <b>17:00</b>: up ảnh đã làm, AI kiểm ảnh có đúng hành động không.</p>` : ''}
+    <button class="btn wide" id="cs">Lưu cam kết</button>`, { title: '🎯 Cam kết số' });
   sh.el.addEventListener('click', ev => { const s = ev.target.closest('[data-s]'); if (s) sh.el.querySelector('#ct').value = s.dataset.s; });
   sh.el.querySelector('#cs').onclick = async () => {
-    const v = parseFloat(String(sh.el.querySelector('#ct').value).replace(',', '.'));
-    if (!(v > 0)) return toast('Nhập số triệu doanh thu', 'err');
-    try { await api.commitSave(r.id, v, sh.el.querySelector('#cp').value.trim()); toast('Đã lưu cam kết ✓', 'ok'); sh.close(); rerender(); } catch (err) { toast(errMsg(err), 'err'); }
+    const q = s2 => sh.el.querySelector(s2); let v = null, plan = null;
+    if (dt) { v = parseFloat(String(q('#ct').value).replace(',', '.')); if (!(v > 0)) return toast('Nhập số triệu doanh thu', 'err'); plan = q('#cp').value.trim(); if (!plan) return toast('Nhập hành động mỗi ngày cho doanh thu', 'err'); }
+    const td = []; for (let i = 0; i < mons.length; i++) { const so = parseFloat(String(q(`[data-mso="${i}"]`).value).replace(',', '.')), hd = q(`[data-mhd="${i}"]`).value.trim();
+      if (!(so > 0)) return toast('Nhập số cam kết môn ' + E.short(mons[i]), 'err'); if (!hd) return toast('Nhập hành động mỗi ngày môn ' + E.short(mons[i]), 'err'); td.push({ mon: mons[i], so, hd }); }
+    try { await api.commitSave(r.id, v, plan, td); toast('Đã lưu cam kết ✓ · việc hằng ngày đã tạo', 'ok'); sh.close(); rerender(); } catch (err) { toast(errMsg(err), 'err'); }
   };
   return true;
 }
@@ -60,18 +92,21 @@ export async function commitClick(e, rerender) {
 /* ---------- bảng cam kết (tab Hạng → Cam kết; QL mở / xoá kỳ) ---------- */
 export async function board(v) {
   const rounds = await api.rounds(); const cs = await api.commitments(rounds.map(r => r.id));
-  const ql = isQL(); const nv = workers().filter(s => s.role === 'nv');
+  const ql = isQL(); const all = workers().filter(s => s.role === 'nv');
   let h = ql ? `<button class="btn wide" id="newr">➕ Mở kỳ cam kết mới</button>` : '';
   if (!rounds.length) h += empty(ql ? 'Chưa có kỳ cam kết. Bấm "Mở kỳ cam kết mới".' : 'Quản lý chưa mở kỳ cam kết.');
   for (const r of rounds) {
-    const info = roundInfo(r);
+    const info = roundInfo(r), nv = all.filter(s => inRound(r, s.id)), dt = r.dt !== false;
     const rows = nv.map(s => { const c = cs.find(x => x.round_id === r.id && x.staff_id === s.id); return { s, c, st: statusOf(r, c, s) }; })
       .sort((a, b) => (b.st.p ?? -1) - (a.st.p ?? -1));
     const sum = rows.reduce((a, x) => a + (x.c ? +x.c.target : 0), 0), sold = rows.reduce((a, x) => a + (x.c ? x.st.s.sum : 0), 0);
     const tbl = `<div class="kps k3">${kpi2('Đã cam kết', rows.filter(x => x.c).length + '/' + rows.length)}${kpi2('Tổng cam kết', fmt(sum) + ' tr')}${kpi2('Đã bán', fmt(sold, 1) + ' tr', sum ? cls(sold / sum * 100) : '')}</div>
       <div class="cm-list">${rows.map(({ s, c, st }) => `<div class="cm-i">${avatar(s.ngan, s.id)}<div class="cm-n"><b>${esc(s.ngan)}</b>
-        <small>${c ? `${fmt(st.s.sum, 1)} / ${fmt(c.target)} tr${c.late ? ' · nhập trễ' : ''}` : 'chưa nhập'}</small>${c ? bar(st.p, null, BC[st.k]) : ''}${c?.plan ? `<small class="pl-t">📝 ${esc(c.plan)}</small>` : ''}</div>
-        <span class="chip ${st.c}">${st.t}${c ? ' ' + pct(st.p) : ''}</span></div>`).join('')}</div>
+        <small>${c ? (dt && c.target ? `DT ${fmt(st.s.sum, 1)} / ${fmt(c.target)} tr` : '') + ((c.td || []).length ? ` · ${(c.td || []).length} môn thi đua` : '') + (c.late ? ' · nhập trễ' : '') : 'chưa nhập'}</small>${c && dt && c.target ? bar(st.p, null, BC[st.k]) : ''}${c?.plan ? `<small class="pl-t">📝 ${esc(c.plan)}</small>` : ''}
+        ${(c?.td || []).map(t => { const u = unitOf(t.mon), d = tdIn(s, t.mon, r.from_d, r.to_d); return `<small class="pl-t">🏆 ${esc(E.short(t.mon))}: <b>${n2(d.so, u)}/${n2(+t.so, u)}</b> · ${esc(t.hd)}</small>`; }).join('')}</div>
+        <span class="chip ${st.c}">${c && dt && c.target ? st.t + ' ' + pct(st.p) : c ? 'Đã cam kết' : st.t}</span></div>`).join('')}</div>
+      <div class="cm-what mt">${dt ? '<span>💰 Doanh thu</span>' : ''}${(r.mon || []).map(m => `<span>🏆 ${esc(E.short(m))}</span>`).join('')}<span>👥 ${r.nv?.length ? r.nv.length + ' NV' : 'Tất cả NV'}</span></div>
+      ${ql ? `<button class="btn wide ${info.ended ? '' : 'ghost'}" data-sum="${r.id}">🖼️ Ảnh tổng kết kỳ${info.ended ? '' : ' (tạm tính)'}</button>` : ''}
       ${ql ? `<div class="row2"><button class="btn ghost" data-er="${r.id}">✏️ Sửa kỳ</button><button class="btn ghost danger" data-dr="${r.id}">🗑️ Xoá kỳ</button></div>` : ''}`;
     h += card(`${info.running ? '🟢' : info.upcoming ? '⏳' : '🏁'} ${label(r)}`, tbl, 'p', info.running ? `còn ${info.left} ngày` : info.upcoming ? 'sắp bắt đầu' : 'đã kết thúc');
   }
@@ -79,6 +114,7 @@ export async function board(v) {
   v.innerHTML = h;
   v.onclick = async e => {
     if (e.target.closest('#newr')) return roundForm(null, () => board(v));
+    const sm = e.target.closest('[data-sum]'); if (sm) { const r = rounds.find(x => x.id == sm.dataset.sum); return tongKet(r, cs.filter(c => c.round_id === r.id), all.filter(s => inRound(r, s.id))); }
     const er = e.target.closest('[data-er]'); if (er) return roundForm(rounds.find(r => r.id == er.dataset.er), () => board(v));
     const dr = e.target.closest('[data-dr]'); if (dr) { if (!await confirmBox('Xoá kỳ cam kết này và mọi cam kết trong kỳ?', 'Xoá')) return;
       try { await api.roundDelete(+dr.dataset.dr); toast('Đã xoá', 'ok'); board(v); } catch (err) { toast(errMsg(err), 'err'); } }
@@ -93,14 +129,72 @@ function roundForm(r, after) {
   const dl = r ? new Date(r.deadline).toLocaleTimeString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }) : '10:00';
   const sh = sheet(`<div class="row2"><div><label class="fl">Từ ngày</label><input id="rf" type="date" value="${from}"></div><div><label class="fl">Đến ngày</label><input id="rt" type="date" value="${to}"></div></div>
     <label class="fl">Hạn NV nhập cam kết (giờ, ngày bắt đầu)</label><input id="rd" type="time" value="${dl}">
-    <label class="fl">Ghi chú cho NV (không bắt buộc)</label><input id="rn" value="${esc(r?.note || '')}" placeholder="vd: đẩy máy lọc nước, tủ lạnh">
-    <p class="mut sm">Mở kỳ xong, mỗi NV nhận thông báo để tự nhập số triệu cam kết. Tool tự gợi ý theo chỉ tiêu cần/ngày.</p>
+    <div class="cm-sec">👥 Nhân viên cam kết</div>
+    <label class="cm-ck all"><input type="checkbox" id="rall" ${!r?.nv?.length ? 'checked' : ''}> <b>Tất cả nhân viên</b></label>
+    <div class="cm-grid" id="rnv">${workers().filter(s => s.role === 'nv').map(s => `<label class="cm-ck"><input type="checkbox" value="${esc(s.id)}" ${!r?.nv?.length || r.nv.includes(s.id) ? 'checked' : ''}> ${avatar(s.ngan, s.id)} ${esc(s.ngan)}</label>`).join('')}</div>
+    <div class="cm-sec">🎯 Cam kết gì</div>
+    <label class="cm-ck all"><input type="checkbox" id="rdt" ${r?.dt !== false ? 'checked' : ''}> <b>1 · Doanh thu</b> <small class="mut">(triệu, tính theo BCCN)</small></label>
+    <label class="cm-ck all"><input type="checkbox" id="rtd" ${r?.mon?.length ? 'checked' : ''}> <b>2 · Môn thi đua</b> <small class="mut">(tick môn cần cam kết)</small></label>
+    <div class="cm-mon" id="rmon" ${r?.mon?.length ? '' : 'hidden'}>${monList().map(m => `<label class="cm-ck"><input type="checkbox" value="${esc(m)}" ${(r?.mon || []).includes(m) ? 'checked' : ''}> ${esc(E.short(m))} <small class="mut">${unitOf(m)}</small></label>`).join('')}</div>
+    <label class="fl">Ghi chú cho NV (không bắt buộc)</label><input id="rn" value="${esc(r?.note || '')}" placeholder="vd: dồn sức máy lọc nước cuối tuần">
+    <p class="mut sm">Mở kỳ xong, NV được chọn nhận thông báo để cam kết số + ghi hành động mỗi ngày. Mỗi ngày trong kỳ app tạo việc "🎯 Hành động cam kết" hạn 17:00, NV up ảnh, AI kiểm. Hết kỳ app gửi quản lý ảnh tổng kết.</p>
     <button class="btn wide" id="rs">${r ? 'Lưu' : 'Mở kỳ cam kết'}</button>`, { title: r ? 'Sửa kỳ cam kết' : 'Mở kỳ cam kết' });
+  const $q = s2 => sh.el.querySelector(s2);
+  sh.el.addEventListener('change', e => {
+    if (e.target.id === 'rall') sh.el.querySelectorAll('#rnv input').forEach(x => { x.checked = e.target.checked; });
+    else if (e.target.closest('#rnv')) $q('#rall').checked = [...sh.el.querySelectorAll('#rnv input')].every(x => x.checked);
+    if (e.target.id === 'rtd') $q('#rmon').hidden = !e.target.checked;
+  });
   sh.el.querySelector('#rs').onclick = async () => {
+    const ids = [...sh.el.querySelectorAll('#rnv input:checked')].map(x => x.value), tot = sh.el.querySelectorAll('#rnv input').length;
+    const mon = $q('#rtd').checked ? [...sh.el.querySelectorAll('#rmon input:checked')].map(x => x.value) : [], dtOn = $q('#rdt').checked;
+    if (!ids.length) return toast('Chọn ít nhất 1 nhân viên', 'err');
+    if (!dtOn && !mon.length) return toast('Chọn doanh thu hoặc ít nhất 1 môn thi đua', 'err');
     const f = sh.el.querySelector('#rf').value, to2 = sh.el.querySelector('#rt').value, hm = sh.el.querySelector('#rd').value || '10:00';
     if (!f || !to2 || to2 < f) return toast('Ngày chưa hợp lệ', 'err');
-    try { await api.roundSave({ ...(r ? { id: r.id } : {}), from_d: f, to_d: to2, deadline: new Date(f + 'T' + hm + ':00+07:00').toISOString(), note: sh.el.querySelector('#rn').value.trim() || null, ...(r ? {} : { pushed_at: null }) });
+    try { await api.roundSave({ ...(r ? { id: r.id } : {}), from_d: f, to_d: to2, deadline: new Date(f + 'T' + hm + ':00+07:00').toISOString(), note: sh.el.querySelector('#rn').value.trim() || null, nv: ids.length === tot ? null : ids, dt: dtOn, mon, ...(r ? {} : { pushed_at: null }) });
       toast(r ? 'Đã lưu' : 'Đã mở kỳ, NV sẽ nhận thông báo', 'ok'); sh.close(); after(); } catch (err) { toast(errMsg(err), 'err'); }
   };
+}
+
+/* ---------- ảnh tổng kết kỳ (mẫu 3) ---------- */
+let H2C = null;
+const h2c = () => window.html2canvas ? Promise.resolve(window.html2canvas) : H2C || (H2C = new Promise((ok, no) => { const sc = document.createElement('script');
+  sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'; sc.onload = () => ok(window.html2canvas); sc.onerror = () => { H2C = null; sc.remove(); no(new Error('Không tải được bộ dựng ảnh')); }; document.head.appendChild(sc); }));
+export function tongKetHTML(r, cs, nv, jobs) {
+  const info = roundInfo(r), dt = r.dt !== false, ngay = Math.min(info.total, info.total - info.left + (info.running ? 0 : 0));
+  const rows = nv.map(s => { const c = cs.find(x => x.staff_id === s.id), st = statusOf(r, c, s);
+    const td = (c?.td || []).map(t => { const u = unitOf(t.mon), d = tdIn(s, t.mon, r.from_d, r.to_d); return { ...t, u, dat: d.so, p: t.so ? d.so / t.so * 100 : 0 }; });
+    const jj = jobs.filter(j => j.staff_id === s.id), xong = jj.filter(j => j.status === 'done' && j.ai_status !== 'bad').length, sai = jj.filter(j => j.ai_status === 'bad').length;
+    return { s, c, st, td, jj: jj.length, xong, sai, tre: jj.filter(j => j.status === 'done' && j.late).length };
+  });
+  const cdt = rows.filter(x => x.c && x.c.target), sumC = cdt.reduce((a, x) => a + +x.c.target, 0), sumD = cdt.reduce((a, x) => a + x.st.s.sum, 0);
+  const tdAll = rows.flatMap(x => x.td), tdOk = tdAll.filter(t => t.p >= 100).length, jT = rows.reduce((a, x) => a + x.jj, 0), jX = rows.reduce((a, x) => a + x.xong, 0);
+  const cl = p => p >= 100 ? 'g' : p >= 80 ? 'y' : 'r';
+  const kq = p => `<span class="tk-p ${cl(p)}">${pct(p)}</span>`;
+  return `<div class="tk"><div class="tk-h"><b>KẾT QUẢ CAM KẾT SỐ</b><span>Kỳ ${dm(r.from_d)} → ${dm(r.to_d)} · ${info.total} ngày · Siêu thị 23989${info.ended ? '' : ' · <i>tạm tính, còn ' + info.left + ' ngày</i>'}</span></div>
+  <div class="tk-k"><div><small>Nhân viên cam kết</small><b>${rows.filter(x => x.c).length}/${rows.length}</b></div>
+    ${dt ? `<div class="${cl(sumC ? sumD / sumC * 100 : 0)}"><small>Doanh thu đạt / cam kết</small><b>${fmt(sumD, 0)}<em>/${fmt(sumC)} tr</em></b></div>` : ''}
+    ${tdAll.length ? `<div class="${cl(tdOk / tdAll.length * 100)}"><small>Môn thi đua đạt cam kết</small><b>${tdOk}<em>/${tdAll.length} môn</em></b></div>` : ''}
+    <div class="${cl(jT ? jX / jT * 100 : 0)}"><small>Hành động hằng ngày đạt</small><b>${jX}<em>/${jT} lượt</em></b></div></div>
+  ${dt ? `<div class="tk-c"><div class="tk-b b">💰 DOANH THU CAM KẾT</div><table><thead><tr><th class="l">Nhân viên</th><th>Cam kết</th><th>Đạt</th><th>% đạt</th><th>Kết quả</th></tr></thead><tbody>
+    ${rows.slice().sort((a, b) => (b.st.p ?? -1) - (a.st.p ?? -1)).map(x => `<tr><td class="l"><b>${esc(x.s.ten || x.s.ngan)}</b></td><td>${x.c?.target ? fmt(x.c.target) + ' tr' : '–'}</td><td>${x.c?.target ? fmt(x.st.s.sum, 1) + ' tr' : '–'}</td><td>${x.c?.target ? kq(x.st.p) : '–'}</td><td>${!x.c ? '<span class="tk-t r">Không cam kết</span>' : x.st.p >= 100 ? '<span class="tk-t g">✔ Đạt</span>' : `<span class="tk-t r">✖ Thiếu ${fmt(x.c.target - x.st.s.sum, 1)} tr</span>`}</td></tr>`).join('')}</tbody></table></div>` : ''}
+  ${tdAll.length ? `<div class="tk-c"><div class="tk-b p">🏆 THI ĐUA CAM KẾT</div><table><thead><tr><th class="l">Nhân viên · Môn</th><th>Cam kết</th><th>Đạt</th><th>% đạt</th></tr></thead><tbody>
+    ${rows.filter(x => x.td.length).map(x => `<tr class="tk-nv"><td class="l" colspan="4"><b>${esc(x.s.ten || x.s.ngan)}</b> · đạt ${x.td.filter(t => t.p >= 100).length}/${x.td.length} môn</td></tr>` + x.td.sort((a, b) => b.p - a.p).map(t => `<tr><td class="l">${esc(E.short(t.mon))} <small>(${t.u})</small></td><td>${n2(+t.so, t.u)}</td><td>${n2(t.dat, t.u)}</td><td>${kq(t.p)}</td></tr>`).join('')).join('')}</tbody></table></div>` : ''}
+  <div class="tk-c"><div class="tk-b g">📸 HÀNH ĐỘNG MỖI NGÀY · hạn 17:00</div><table><thead><tr><th class="l">Nhân viên</th><th>Hoàn tất</th><th>AI báo sai</th><th>Nộp trễ</th><th>Tỉ lệ</th></tr></thead><tbody>
+    ${rows.filter(x => x.c).sort((a, b) => (b.jj ? b.xong / b.jj : 0) - (a.jj ? a.xong / a.jj : 0)).map(x => `<tr><td class="l"><b>${esc(x.s.ten || x.s.ngan)}</b></td><td>${x.xong}/${x.jj}</td><td>${x.sai || '–'}</td><td>${x.tre || '–'}</td><td>${x.jj ? kq(x.xong / x.jj * 100) : '–'}</td></tr>`).join('')}</tbody></table></div>
+  <div class="tk-f">Doanh thu = cộng BCCN từng ngày trong kỳ · Thi đua = % LKNV cuối kỳ − trước kỳ × target siêu thị ÷ 7 · Hành động: hoàn tất = đã up ảnh và AI không báo sai</div></div>`;
+}
+async function tongKet(r, cs, nv) {
+  const sh = sheet('<div class="loading"><i></i><i></i><i></i></div>', { title: '🖼️ Tổng kết cam kết' });
+  try {
+    const jobs = (await api.jobsBy({ from: r.from_d, cat: 'camket' })).filter(j => j.day <= r.to_d);
+    const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-9999px;top:0;width:1000px'; box.innerHTML = tongKetHTML(r, cs, nv, jobs); document.body.append(box);
+    try { await document.fonts.ready; } catch (e) { /* */ }
+    const H = await h2c(), cv = await H(box.firstElementChild, { scale: 2, backgroundColor: '#e8eef4', logging: false }); box.remove();
+    const url = cv.toDataURL('image/png'), fn = `Cam ket ${dm(r.from_d).replace('/', '-')} den ${dm(r.to_d).replace('/', '-')}.png`;
+    sh.el.innerHTML = `<img src="${url}" style="width:100%;border-radius:10px" alt="Tổng kết cam kết"><div class="row2"><a class="btn" href="${url}" download="${fn}">⬇️ Tải ảnh</a><button class="btn ghost" id="tks">📤 Gửi ảnh</button></div>`;
+    sh.el.querySelector('#tks').onclick = async () => { try { const b = await (await fetch(url)).blob(); await navigator.share({ files: [new File([b], fn, { type: 'image/png' })] }); } catch (e) { toast('Máy này không gửi trực tiếp được, bấm Tải ảnh', 'err'); } };
+  } catch (e) { sh.el.innerHTML = empty('Lỗi dựng ảnh: ' + esc(errMsg(e))); }
 }
 export { staffById };
