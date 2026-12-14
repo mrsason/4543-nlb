@@ -7,16 +7,16 @@ import { ICON } from './icons.js';
 
 const PAGES = {
   home: () => import('./pages/home.js'), dt: () => import('./pages/dt.js'), td: () => import('./pages/td.js'),
-  rank: () => import('./pages/rank.js'), lich: () => import('./pages/lich.js'), more: () => import('./pages/more.js'), kd: () => import('./pages/kd.js'),
+  rank: () => import('./pages/rank.js'), lich: () => import('./pages/lich.js'), more: () => import('./pages/more.js'), kd: () => import('./pages/kd.js'), popup: () => import('./pages/popup.js'),
   notif: () => import('./pages/notif.js'), ql: () => import('./pages/ql.js'), giao: () => import('./pages/giao.js'),
   so: () => import('./pages/so.js'), nv: () => import('./pages/nv.js'), caidat: () => import('./pages/caidat.js'),
 };
 const TABS = {
-  nv: [['home', 'Ca của tôi', 'home'], ['dt', 'Doanh thu', 'money'], ['+', 'Nộp', 'plus'], ['lich', 'Lịch', 'cal'], ['kd', 'Kinh doanh', 'shop']],
-  pg: [['home', 'Ca của tôi', 'home'], ['lich', 'Lịch', 'cal'], ['+', 'Nộp', 'plus'], ['dt', 'Siêu thị', 'money'], ['more', 'Thêm', 'menu']],
-  ql: [['ql', 'Điều hành', 'home'], ['giao', 'Giao việc', 'list'], ['+', 'Tạo', 'plus'], ['so', 'Số liệu', 'chart'], ['more', 'Thêm', 'menu']],
+  nv: [['home', 'Ca của tôi', 'home'], ['dt', 'Doanh thu', 'money'], ['+', 'Nộp', 'plus'], ['lich', 'Lịch', 'cal'], ['kd', 'Kinh doanh', 'shop'], ['popup', 'In Popup', 'tag'], ['more', 'Cài đặt', 'gear']],
+  pg: [['home', 'Ca của tôi', 'home'], ['lich', 'Lịch', 'cal'], ['+', 'Nộp', 'plus'], ['dt', 'Siêu thị', 'money'], ['popup', 'In Popup', 'tag'], ['more', 'Cài đặt', 'gear']],
+  ql: [['ql', 'Điều hành', 'home'], ['giao', 'Giao việc', 'list'], ['+', 'Tạo', 'plus'], ['so', 'Số liệu', 'chart'], ['popup', 'In Popup', 'tag'], ['more', 'Cài đặt', 'gear']],
 };
-const TITLES = { home: 'Ca của tôi', dt: 'Doanh thu', td: 'Thi đua', rank: 'Xếp hạng', lich: 'Lịch làm việc', more: 'Thêm', kd: 'Kinh doanh', notif: 'Thông báo', ql: 'Bàn điều hành', giao: 'Giao việc', so: 'Số liệu', nv: 'Nhân viên', caidat: 'Cài đặt' };
+const TITLES = { home: 'Ca của tôi', dt: 'Doanh thu', td: 'Thi đua', rank: 'Xếp hạng', lich: 'Lịch làm việc', more: 'Cài đặt', kd: 'Kinh doanh', popup: 'In Popup', notif: 'Thông báo', ql: 'Bàn điều hành', giao: 'Giao việc', so: 'Số liệu', nv: 'Nhân viên', caidat: 'Cài đặt' };
 
 const app = $('#app');
 let LOGIN_LIST = [];
@@ -52,13 +52,11 @@ let CUR = null;
 function shell() {
   const tabs = TABS[S.me.role] || TABS.nv;
   app.innerHTML = `<header class="top"><div class="tl"><span class="logo sm">${ICON.logo}</span><b id="ttl"></b></div>
-    <div class="tr"><button class="ib" id="bell" aria-label="Thông báo">${ICON.bell}<i id="bn" hidden></i></button>
-    <button class="me-btn" id="mebtn">${avatar(S.me.ngan, S.me.id)}</button></div></header>
+    <div class="tr"><button class="ib" id="bell" aria-label="Thông báo">${ICON.bell}<i id="bn" hidden></i></button></div></header>
     ${isDemo ? '<div class="demo-bar">Bản xem thử · Số liệu mẫu từ kho số, thao tác không lưu</div>' : ''}
     <main id="view"></main>
-    <nav class="tabbar">${tabs.map(([k, l, ic]) => `<a href="${k === '+' ? '#plus' : '#' + k}" data-t="${k}" class="${k === '+' ? 'plus' : ''}">${ICON[ic]}<span>${l}</span></a>`).join('')}</nav>`;
+    <nav class="tabbar" style="--n:${tabs.length}">${tabs.map(([k, l, ic]) => `<a href="${k === '+' ? '#plus' : '#' + k}" data-t="${k}" class="${k === '+' ? 'plus' : ''}">${ICON[ic]}<span>${l}</span></a>`).join('')}</nav>`;
   $('#bell').onclick = () => go('notif');
-  $('#mebtn').onclick = () => go('more');
 }
 export function go(h) { if (location.hash === '#' + h) route(); else location.hash = h; }
 async function route() {
