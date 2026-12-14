@@ -65,9 +65,9 @@ export function compress(file, max = 1024, q = 0.6) {
 }
 
 /* ---- khối dùng chung ---- */
-export const initials = n => { const p = String(n || '?').trim().split(/\s+/); return (p[p.length - 1] || '?').slice(0, 2).toUpperCase(); };
+export const initials = n => { const p = String(n || '?').trim().split(/\s+/); return p[p.length - 1] || '?'; };   // tên gọi đầy đủ: Như, Cường, Trinh…
 const AV = ['#1f4e9c', '#a31f4b', '#1c7a44', '#9a6a00', '#5b3fa0', '#0f7c8c', '#b5541c', '#3e4c5c'];
-export const avatar = (name, id = '') => { let h = 0; for (const c of String(id || name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `<span class="av" style="background:${AV[h % AV.length]}">${esc(initials(name))}</span>`; };
+export const avatar = (name, id = '') => { let h = 0; for (const c of String(id || name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; const t = initials(name), k = [1, 1, 1, .95, .86, .74, .64][Math.min(6, [...t].length)] || .56; return `<span class="av" style="background:${AV[h % AV.length]}"><b style="font-size:${k}em">${esc(t)}</b></span>`; };
 export const pill = p => `<span class="pl ${cls(p)}">${pct(p)}</span>`;
 export const bar = (p, mark, c) => `<div class="bar"><i class="${c || cls(p)}" style="width:${Math.max(0, Math.min(100, p || 0))}%"></i>${mark != null ? `<b style="left:${Math.min(100, mark)}%"></b>` : ''}</div>`;
 export const kpi = (l, v, c = '', s = '') => `<div class="kp ${c}"><div class="l">${l}</div><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
