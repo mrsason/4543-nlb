@@ -76,7 +76,7 @@ export async function commitClick(e, rerender) {
     ${mons.map((m, i) => { const u = unitOf(m); return `<div class="cm-sec">🏆 ${esc(E.short(m))} <small>(${u})</small></div>
       <div class="cm-2"><div><label class="fl">Cam kết trong kỳ (${u === 'SL' ? 'cái' : 'triệu'})</label><input data-mso="${i}" type="number" inputmode="decimal" min="0" step="${u === 'SL' ? 1 : 0.5}" value="${old(m).so ?? ''}" placeholder="${u === 'SL' ? 'vd 3' : 'vd 10'}"></div></div>
       <label class="fl">Hành động mỗi ngày <b class="low-t">*</b></label><textarea data-mhd="${i}" rows="2" placeholder="vd: tư vấn máy lọc nước cho 3 khách mua tủ lạnh, chụp ảnh tư vấn">${esc(old(m).hd || '')}</textarea>`; }).join('')}
-    ${mons.length || dt ? `<p class="mut sm">📸 Mỗi ngày trong kỳ bạn có việc <b>"🎯 Hành động cam kết"</b> hạn <b>17:00</b>: up ảnh đã làm, AI kiểm ảnh có đúng hành động không.</p>` : ''}
+    ${mons.length || dt ? `<p class="mut sm">📸 Mỗi ngày trong kỳ, <b>mỗi môn cam kết là 1 việc "🎯 Cam kết · tên môn"</b> hạn <b>17:00</b> (${(dt ? 1 : 0) + mons.length} việc/ngày): up ảnh đã làm, AI kiểm ảnh có đúng hành động không.</p>` : ''}
     <button class="btn wide" id="cs">Lưu cam kết</button>`, { title: '🎯 Cam kết số' });
   sh.el.addEventListener('click', ev => { const s = ev.target.closest('[data-s]'); if (s) sh.el.querySelector('#ct').value = s.dataset.s; });
   sh.el.querySelector('#cs').onclick = async () => {
@@ -84,7 +84,7 @@ export async function commitClick(e, rerender) {
     if (dt) { v = parseFloat(String(q('#ct').value).replace(',', '.')); if (!(v > 0)) return toast('Nhập số triệu doanh thu', 'err'); plan = q('#cp').value.trim(); if (!plan) return toast('Nhập hành động mỗi ngày cho doanh thu', 'err'); }
     const td = []; for (let i = 0; i < mons.length; i++) { const so = parseFloat(String(q(`[data-mso="${i}"]`).value).replace(',', '.')), hd = q(`[data-mhd="${i}"]`).value.trim();
       if (!(so > 0)) return toast('Nhập số cam kết môn ' + E.short(mons[i]), 'err'); if (!hd) return toast('Nhập hành động mỗi ngày môn ' + E.short(mons[i]), 'err'); td.push({ mon: mons[i], so, hd }); }
-    try { await api.commitSave(r.id, v, plan, td); toast('Đã lưu cam kết ✓ · việc hằng ngày đã tạo', 'ok'); sh.close(); rerender(); } catch (err) { toast(errMsg(err), 'err'); }
+    try { await api.commitSave(r.id, v, plan, td); toast(`Đã lưu cam kết ✓ · mỗi ngày ${(v ? 1 : 0) + td.length} việc báo cáo hành động`, 'ok'); sh.close(); rerender(); } catch (err) { toast(errMsg(err), 'err'); }
   };
   return true;
 }
@@ -137,7 +137,7 @@ function roundForm(r, after) {
     <label class="cm-ck all"><input type="checkbox" id="rtd" ${r?.mon?.length ? 'checked' : ''}> <b>2 · Môn thi đua</b> <small class="mut">(tick môn cần cam kết)</small></label>
     <div class="cm-mon" id="rmon" ${r?.mon?.length ? '' : 'hidden'}>${monList().map(m => `<label class="cm-ck"><input type="checkbox" value="${esc(m)}" ${(r?.mon || []).includes(m) ? 'checked' : ''}> ${esc(E.short(m))} <small class="mut">${unitOf(m)}</small></label>`).join('')}</div>
     <label class="fl">Ghi chú cho NV (không bắt buộc)</label><input id="rn" value="${esc(r?.note || '')}" placeholder="vd: dồn sức máy lọc nước cuối tuần">
-    <p class="mut sm">Mở kỳ xong, NV được chọn nhận thông báo để cam kết số + ghi hành động mỗi ngày. Mỗi ngày trong kỳ app tạo việc "🎯 Hành động cam kết" hạn 17:00, NV up ảnh, AI kiểm. Hết kỳ app gửi quản lý ảnh tổng kết.</p>
+    <p class="mut sm">Mở kỳ xong, NV được chọn nhận thông báo để cam kết số + ghi hành động mỗi ngày. Mỗi ngày trong kỳ, mỗi môn NV cam kết là 1 việc "🎯 Cam kết · tên môn" hạn 17:00, NV up ảnh, AI kiểm. Hết kỳ app gửi quản lý ảnh tổng kết.</p>
     <button class="btn wide" id="rs">${r ? 'Lưu' : 'Mở kỳ cam kết'}</button>`, { title: r ? 'Sửa kỳ cam kết' : 'Mở kỳ cam kết' });
   const $q = s2 => sh.el.querySelector(s2);
   sh.el.addEventListener('change', e => {
