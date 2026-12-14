@@ -7,16 +7,16 @@ import { ICON } from './icons.js';
 
 const PAGES = {
   home: () => import('./pages/home.js'), dt: () => import('./pages/dt.js'), td: () => import('./pages/td.js'),
-  rank: () => import('./pages/rank.js'), lich: () => import('./pages/lich.js'), more: () => import('./pages/more.js'),
+  rank: () => import('./pages/rank.js'), lich: () => import('./pages/lich.js'), more: () => import('./pages/more.js'), kd: () => import('./pages/kd.js'),
   notif: () => import('./pages/notif.js'), ql: () => import('./pages/ql.js'), giao: () => import('./pages/giao.js'),
   so: () => import('./pages/so.js'), nv: () => import('./pages/nv.js'), caidat: () => import('./pages/caidat.js'),
 };
 const TABS = {
-  nv: [['home', 'Ca của tôi', 'home'], ['dt', 'Doanh thu', 'money'], ['+', 'Nộp', 'plus'], ['lich', 'Lịch', 'cal'], ['more', 'Thêm', 'menu']],
+  nv: [['home', 'Ca của tôi', 'home'], ['dt', 'Doanh thu', 'money'], ['+', 'Nộp', 'plus'], ['lich', 'Lịch', 'cal'], ['kd', 'Kinh doanh', 'shop']],
   pg: [['home', 'Ca của tôi', 'home'], ['lich', 'Lịch', 'cal'], ['+', 'Nộp', 'plus'], ['dt', 'Siêu thị', 'money'], ['more', 'Thêm', 'menu']],
   ql: [['ql', 'Điều hành', 'home'], ['giao', 'Giao việc', 'list'], ['+', 'Tạo', 'plus'], ['so', 'Số liệu', 'chart'], ['more', 'Thêm', 'menu']],
 };
-const TITLES = { home: 'Ca của tôi', dt: 'Doanh thu', td: 'Thi đua', rank: 'Xếp hạng', lich: 'Lịch làm việc', more: 'Thêm', notif: 'Thông báo', ql: 'Bàn điều hành', giao: 'Giao việc', so: 'Số liệu', nv: 'Nhân viên', caidat: 'Cài đặt' };
+const TITLES = { home: 'Ca của tôi', dt: 'Doanh thu', td: 'Thi đua', rank: 'Xếp hạng', lich: 'Lịch làm việc', more: 'Thêm', kd: 'Kinh doanh', notif: 'Thông báo', ql: 'Bàn điều hành', giao: 'Giao việc', so: 'Số liệu', nv: 'Nhân viên', caidat: 'Cài đặt' };
 
 const app = $('#app');
 let LOGIN_LIST = [];
