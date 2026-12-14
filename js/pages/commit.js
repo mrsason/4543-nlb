@@ -9,7 +9,7 @@ const SLRE = /^(sim|vas|nap rut|may lanh|may nuoc nong|den nang luong|den nlmt|m
 const bo = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
 export const unitOf = n => { const m = (E.mons() || []).find(o => o.n === n); return m?.u || (SLRE.test(bo(n)) ? 'SL' : 'DT'); };
 export const monList = () => { const l = E.lastLK(); return l ? Object.keys(l.tg || {}) : (E.mons() || []).map(o => o.n); };
-const inRound = (r, sid) => !r.nv || !r.nv.length || r.nv.includes(sid);
+const inRound = (r, sid) => !r.nv || !r.nv.length || r.nv.map(String).includes(String(sid));
 function nvKey(o, staff) { return o && Object.keys(o.nv || {}).find(n => fold(n) === fold(staff.ten) || String(o.nv[n].ma) === String(staff.id)); }
 export function tdIn(staff, mon, from, to) {   // số NV làm được của 1 môn trong kỳ = (% LK cuối − % LK trước kỳ) × target siêu thị ÷ 7
   const A = E.lkList().filter(x => x.den <= to).pop(); if (!A || A.den < from) return { so: 0, co: false };
