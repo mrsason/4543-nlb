@@ -138,7 +138,7 @@ async function real() {
     async routes() { return chk(await sb.from('routes').select('*').eq('active', true).order('km')); },
     async rounds() { return chk(await sb.from('commit_rounds').select('*').gte('to_d', addDays(vnDate(), -45)).order('from_d', { ascending: false })); },
     async commitments(ids) { return ids.length ? chk(await sb.from('commitments').select('*').in('round_id', ids)) : []; },
-    async commitSave(round, target, plan) { chk(await sb.rpc('commit_save', { p_round: round, p_target: target, p_plan: plan })); },
+    async commitSave(round, target, plan, td = []) { chk(await sb.rpc('commit_save', { p_round: round, p_target: target, p_plan: plan, p_td: td })); },
     async roundSave(r) { const { id, ...rest } = r; return chk(id ? await sb.from('commit_rounds').update(rest).eq('id', id).select().single() : await sb.from('commit_rounds').insert({ ...rest, created_by: ME.id }).select().single()); },
     async roundDelete(id) { chk(await sb.from('commit_rounds').delete().eq('id', id)); },
     async pushKey() { const s = await api.settings(); return s.VAPID_PUBLIC || null; },
@@ -209,8 +209,14 @@ async function demo() {
     ['Hải Vân', 'Trần Tân', 50, 2.5, null], ['Liên Chiểu', 'Bàu Vàng 1, 2, 3 - Phạm Văn Ngôn', 55, 0.1, '2026-11-17'], ['Liên Chiểu', 'Bàu Mạc 2, 3', 30, 1.3, '2026-12-02'],
     ['Hải Vân', 'Xuân Thiều 2, 3, 5 Chợ Nam Ô', 50, 3.4, null], ['Hải Vân', 'Kiệt 884 Nguyễn Lương Bằng', 50, 3.4, null],
   ].map(([phuong, ten, so_nha, km, last_date], i) => ({ id: i + 1, phuong, ten, so_nha, km, last_date, last_by: last_date ? 'Ẩn' : null, link: 'https://maps.google.com', active: true }));
-  const rounds = [{ id: 1, from_d: addDays(today, -1), to_d: addDays(today, 2), deadline: ts(addDays(today, -1), '10:00'), note: 'Kỳ thử', created_by: 'ql' }];
-  let C = [{ round_id: 1, staff_id: 'nv2', target: 160, plan: 'Chốt 2 tủ lạnh + 1 TV' }, { round_id: 1, staff_id: 'nv4', target: 140, plan: 'Bám khách trả chậm' }, { round_id: 1, staff_id: 'nv3', target: 120, plan: '' }];
+  const rounds = [{ id: 1, from_d: addDays(today, -1), to_d: addDays(today, 2), deadline: ts(addDays(today, -1), '10:00'), note: 'Kỳ thử', created_by: 'ql', dt: true, mon: ['Máy lọc nước', 'Sim + VAS'], nv: null },
+    { id: 2, from_d: '2026-12-02', to_d: '2026-12-04', deadline: ts('2026-12-02', '10:00'), note: 'Kỳ đầu tháng', created_by: 'ql', dt: true, mon: ['Máy lọc nước', 'Tủ lạnh, Tủ đông, Tủ mát', 'Sim + VAS'], nv: ['nv1', 'nv2', 'nv3', 'nv4'] }];
+  const HD = { 'Máy lọc nước': 'Tư vấn máy lọc nước cho 3 khách mua tủ lạnh/máy giặt, chụp ảnh lúc tư vấn', 'Tủ lạnh, Tủ đông, Tủ mát': 'Gọi lại 5 khách đã hỏi giá tủ lạnh, chụp danh sách cuộc gọi', 'Sim + VAS': 'Mời 100% khách mua điện thoại mua kèm sim, chụp phiếu' };
+  let C = [{ round_id: 1, staff_id: 'nv2', target: 160, plan: 'Chốt 2 tủ lạnh + 1 TV' }, { round_id: 1, staff_id: 'nv4', target: 140, plan: 'Bám khách trả chậm' }, { round_id: 1, staff_id: 'nv3', target: 120, plan: '' },
+    ...['nv1', 'nv2', 'nv3', 'nv4'].map((sid, i) => ({ round_id: 2, staff_id: sid, target: [130, 110, 95, 120][i], plan: 'Gọi lại khách cũ, chốt 1 đơn lớn/ngày', td: rounds[1].mon.slice(0, 3 - (i % 2)).map((mon, k) => ({ mon, so: [8, 12, 3][k] + i, hd: HD[mon] })) }))];
+  for (const c of C.filter(c => c.round_id === 2)) for (const d of ['2026-12-02', '2026-12-03', '2026-12-04']) { const k = (c.staff_id.charCodeAt(2) + d.charCodeAt(9)) % 5;
+    J.push({ id: seq++, title: 'Hành động cam kết', icon: '🎯', cat: 'camket', staff_id: c.staff_id, day: d, open_at: ts(d, '08:00'), due_at: ts(d, '17:00'), proof: 'photo', min_photos: 1, max_photos: 5, ai_check: true,
+      note: c.td.map(t => '• ' + t.mon + ': ' + t.hd).join('\n'), status: k ? 'done' : 'todo', late: k === 4, ai_status: k === 3 ? 'bad' : k ? 'ok' : null, photos: [] }); }
   const OFF = new Set(); let ME = null;
   const N = [{ id: 1, staff_id: '*', kind: 'new', title: '📌 Việc mới: Kiểm kê kho phụ kiện', body: 'Hạn 16:00 hôm nay', created_at: new Date(Date.now() - 50 * 60000).toISOString(), read_at: null, url: '#home' },
     { id: 2, staff_id: '*', kind: 'remind', title: '⏰ Còn 30 phút: Share bài ca sáng', body: 'Hạn 11:00', created_at: new Date(Date.now() - 4 * 3600e3).toISOString(), read_at: new Date().toISOString(), url: '#home' }];
@@ -274,7 +280,11 @@ async function demo() {
     async templates() { return T; }, async saveTemplate(t) { if (t.id) Object.assign(T.find(x => x.id === t.id), t); else T.push({ ...t, id: T.length + 1 }); }, async deleteTemplate(id) { T.splice(T.findIndex(t => t.id === id), 1); },
     async routes() { return routes; },
     async rounds() { return rounds; }, async commitments(ids) { return C.filter(c => ids.includes(c.round_id)); },
-    async commitSave(round, target, plan) { C = C.filter(c => !(c.round_id === round && c.staff_id === ME.id)); C.push({ round_id: round, staff_id: ME.id, target, plan, updated_at: new Date().toISOString() }); },
+    async commitSave(round, target, plan, td = []) { C = C.filter(c => !(c.round_id === round && c.staff_id === ME.id)); C.push({ round_id: round, staff_id: ME.id, target, plan, td, updated_at: new Date().toISOString() });
+      const r = rounds.find(x => x.id === round); J = J.filter(j => !(j.cat === 'camket' && j.staff_id === ME.id && j.status === 'todo'));
+      for (let d = today > r.from_d ? today : r.from_d; d <= r.to_d; d = addDays(d, 1)) if (d > today || new Date() < new Date(ts(d, '17:00')))
+        J.push({ id: seq++, title: 'Hành động cam kết', icon: '🎯', cat: 'camket', staff_id: ME.id, day: d, open_at: ts(d, '08:00'), due_at: ts(d, '17:00'), proof: 'photo', min_photos: 1, max_photos: 5, ai_check: true,
+          note: [plan ? '• Doanh thu: ' + plan : '', ...td.map(t => '• ' + t.mon + ': ' + t.hd)].filter(Boolean).join('\n'), status: 'todo', photos: [] }); },
     async roundSave(r) { if (r.id) { Object.assign(rounds.find(x => x.id === r.id), r); return r; } const n = { ...r, id: rounds.length + 1 }; rounds.unshift(n); return n; },
     async roundDelete(id) { rounds.splice(rounds.findIndex(r => r.id === id), 1); },
     async pushKey() { return null; }, async pushSave() { }, async pushTest() { },
