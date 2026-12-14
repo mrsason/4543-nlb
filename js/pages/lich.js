@@ -12,6 +12,20 @@ const NGUON = { office: 'phân ca HRM', sheet: 'sheet lịch PG', anh: 'ảnh (A
 const OFFICE = 'https://office.thegioididong.com/quan-ly-phan-ca';
 const num = x => String(x).replace('.', ',');
 let WK = 'nay';
+const THU = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const o = (x, c) => `<td><span class="lc ${c}">${x}</span></td>`;
+/* 1 bảng tuần: nhân viên trên, PG dưới — vừa màn hình, không cần kéo ngang */
+function bangTuan(N, L, m, me) {
+  const t = vnDate();
+  const head = THU.map((d, i) => { const dd = addDays(m, i); return `<th class="${dd === t ? 'td' : ''}">${d}<small>${dm(dd)}</small></th>`; }).join('');
+  const nv = N ? N.nv.map(([tn, g, d]) => `<tr class="${fold(tn) === fold(me.ten) ? 'me' : ''}"><td class="ln"><div>${esc(tn.split(' ').pop())}</div><small>${num(g)}h</small></td>${d.map(a => { const [x, c] = lab(a); return o(esc(x).replace(/^(Ca|Cả) /, '$1<br>'), c); }).join('')}</tr>`).join('')
+    : `<tr><td colspan="8" class="lt-e">Chưa có lịch nhân viên tuần này</td></tr>`;
+  const PGT = { 'Sáng': ['Sáng', 's'], 'Chiều': ['Chiều', 'c'], 'Gãy': ['Ca<br>gãy', 'g'], 'Off': ['OFF', 'o'] };
+  const pg = L ? L.pg.map(([tn, a]) => `<tr class="${fold(tn) === fold(me.ngan) && me.role === 'pg' ? 'me' : ''}"><td class="ln"><div>${esc(tn)}</div></td>${a.map(x => { const k = pgCa(x), [lb, c] = PGT[k] || [esc(k || '–'), 'o']; return o(lb, c); }).join('')}</tr>`).join('') : '';
+  return `<section class="lt"><div class="lt-h"><b>LỊCH LÀM VIỆC</b><span>${dm(m)} – ${dm(addDays(m, 6))}/${m.slice(0, 4)}</span></div>
+    <div class="lt-lg"><span class="lc s">Sáng 7:30–15:00</span><span class="lc c">Chiều 15:00–22:00</span><span class="lc g">Ca gãy</span><span class="lc o">Nghỉ</span></div>
+    <table class="lt-t"><colgroup><col class="cn">${'<col>'.repeat(7)}</colgroup><thead><tr><th class="ln">Tên</th>${head}</tr></thead><tbody>${nv}${pg ? `<tr class="lt-sep"><td colspan="8">PG</td></tr>${pg}` : ''}</tbody></table></section>`;
+}
 
 export async function render(v) {
   const me = S.me, t = vnDate(), mon = mondayOf(t), m = WK === 'sau' ? addDays(mon, 7) : mon;
@@ -28,17 +42,11 @@ export async function render(v) {
     <p class="mut sm">Đọc ngay trên máy, không dùng AI. Có file mẫu để điền: tên + 7 ngày (S / C / G / OFF, mã ca 1–6 hoặc giờ 7h30-15h).</p>
     <button class="btn wide ghost" id="lanh">📷 Nhập lịch bằng ảnh phân ca (AI)</button>
     <p class="mut sm">Chụp hoặc chọn 1–3 ảnh, AI đọc ra bảng, anh xem lại rồi mới lưu.</p>`, 'g');
-  if (N) {
-    h += card('Lịch nhân viên', `<div class="legend"><span class="ca s">Sáng 7:30–15:00</span><span class="ca c">Chiều 15:00–22:00</span><span class="ca g">Ca ghép</span><span class="ca o">OFF</span></div>
-    <div class="scroll"><table class="lich"><thead><tr><th class="l">NV</th>${dayHead(N.ngay)}</tr></thead><tbody>${N.nv.map(([tn, g, d]) => `<tr class="${fold(tn) === fold(me.ten) ? 'me' : ''}"><td class="l"><b>${esc(tn.split(' ').pop())}</b><small>${num(g)}h</small></td>${d.map(a => { const [x, c] = lab(a); const hh = hrs(a); return `<td><span class="ca ${c}">${x}</span>${hh ? `<small>${num(hh)}h</small>` : ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
-    <div class="mut sm">Ca 1 ${SLOTS[1].join('–')} · 2 ${SLOTS[2].join('–')} · 3 ${SLOTS[3].join('–')} · 4 ${SLOTS[4].join('–')} · 5 ${SLOTS[5].join('–')} · 6 ${SLOTS[6].join('–')}</div>${src(N)}`, 'b', 'Tuần ' + esc(N.tuan));
-  } else h += card('Lịch nhân viên', empty(`Chưa có lịch nhân viên tuần ${dm(m)} – ${dm(addDays(m, 6))}.`), 'b');
-  if (L) {
-    h += card('Lịch PG', `<div class="scroll"><table class="lich"><thead><tr><th class="l">PG</th>${dayHead(L.ngay)}</tr></thead><tbody>${L.pg.map(([tn, a]) => `<tr class="${fold(tn) === fold(me.ngan) && me.role === 'pg' ? 'me' : ''}"><td class="l"><b>${esc(tn)}</b></td>${a.map(x => { const k = pgCa(x), g = (String(x).match(/\((.*)\)/) || [])[1]; return `<td><span class="ca ${PGC[k] || ''}">${esc(k || '–')}</span>${g ? `<small>${esc(g)}</small>` : ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
-    <table class="tb sm"><thead><tr><th class="l">Giờ ca</th><th>Sáng</th><th>Chiều</th><th>Gãy</th></tr></thead><tbody>${L.pg.map(([tn, , a, b, g]) => `<tr><td class="l">${esc(tn)}</td><td>${esc(a || '–')}</td><td>${esc(b || '–')}</td><td>${esc(g || '–')}</td></tr>`).join('')}</tbody></table>${src(L)}
-    ${S.kv.lienKet?.lichPG && me.role !== 'nv' ? `<a class="btn ghost wide" href="${esc(S.kv.lienKet.lichPG)}" target="_blank" rel="noopener">✎ PG điền lịch tuần sau ↗</a>` : ''}`, 'p', 'Tuần ' + esc(String(L.tuan).replace('/2026', '')));
-  } else h += card('Lịch PG', empty(WK === 'sau' ? `Lịch PG tuần ${dm(m)} – ${dm(addDays(m, 6))} tự lấy lúc 8h sáng thứ 2 ${dm(m)}.` : `Chưa có lịch PG tuần ${dm(m)} – ${dm(addDays(m, 6))}.`)
-    + (S.kv.lienKet?.lichPG && me.role !== 'nv' ? `<a class="btn ghost wide" href="${esc(S.kv.lienKet.lichPG)}" target="_blank" rel="noopener">✎ PG điền lịch tuần sau ↗</a>` : ''), 'p');
+  h += bangTuan(N, L, m, me);
+  if (N) h += `<div class="mut sm lt-note">Ca 1 ${SLOTS[1].join('–')} · 2 ${SLOTS[2].join('–')} · 3 ${SLOTS[3].join('–')} · 4 ${SLOTS[4].join('–')} · 5 ${SLOTS[5].join('–')} · 6 ${SLOTS[6].join('–')}</div>${src(N)}`;
+  if (L) h += `<details class="lt-pg"><summary>Giờ ca PG</summary><table class="tb sm"><thead><tr><th class="l">PG</th><th>Sáng</th><th>Chiều</th><th>Gãy</th></tr></thead><tbody>${L.pg.map(([tn, , a, b, g]) => `<tr><td class="l">${esc(tn)}</td><td>${esc(a || '–')}</td><td>${esc(b || '–')}</td><td>${esc(g || '–')}</td></tr>`).join('')}</tbody></table>${src(L)}</details>`;
+  else h += `<div class="mut sm lt-note">${WK === 'sau' ? `Lịch PG tuần ${dm(m)} – ${dm(addDays(m, 6))} tự lấy lúc 8h sáng thứ 2 ${dm(m)}.` : `Chưa có lịch PG tuần ${dm(m)} – ${dm(addDays(m, 6))}.`}</div>`;
+  if (S.kv.lienKet?.lichPG && me.role !== 'nv') h += `<a class="btn ghost wide" href="${esc(S.kv.lienKet.lichPG)}" target="_blank" rel="noopener">✎ PG điền lịch tuần sau ↗</a>`;
   v.innerHTML = h;
   v.querySelector('[data-seg="wk"]').onclick = e => { const b = e.target.closest('button'); if (b) { WK = b.dataset.v; render(v); } };
   if (!isQL()) return;
