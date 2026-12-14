@@ -50,6 +50,7 @@ async function real() {
     async lichPG(force) { return api.fn('lich_pg', { force: !!force }); },
     // ---- số liệu: AI đọc 1 ảnh (b64 JPEG) → chữ JSON thô; lưu số đã kiểm ----
     async soDoc(prompt, b64) { return (await api.fn('so_doc', { prompt, img: { m: 'image/jpeg', b: b64 } })).txt; },
+    async popupAnh(b64) { return (await api.fn('popup_anh', { img: { m: 'image/jpeg', b: b64 } })).items || []; },
     async soLuu(key, val) { return chk(await sb.rpc('so_luu', { p_key: key, p_val: val })); },
     async soGs(key, warn) { return api.fn('so_gs', { key, warn }); },
     async soAnh(p) { return api.fn('so_anh', p); },
@@ -235,6 +236,7 @@ async function demo() {
       return { ok: true, giu: ok.length, bo: (kind === 'pg' ? val.pg : val.nv).map(r => r[0]).filter(n => !S.some(s => s.role === kind && (fold(s.ten) === fold(n) || fold(s.ngan) === fold(n)))) }; },
     async lichVe() { return 'demo-ve'; },
     // bản xem thử: dựng lại ảnh realtime từ số mẫu (cố ý đọc sai 1 dòng để thấy cảnh báo)
+    async popupAnh() { await wait(0, 900); return [{ ten: 'Máy giặt Samsung Inverter 9 kg WW90T3040WW/SV', gia_goc: 9990000, gia_giam: 7490000, qua: '' }, { ten: 'Máy lạnh Daikin Inverter 1 HP FTKB25ZVMV', gia_goc: 11290000, gia_giam: 8990000, qua: 'Miễn phí lắp đặt' }]; },
     async soDoc(prompt) {
       const rk = Object.keys(KV).filter(k => k.startsWith('rt|')).sort().pop(), r = KV[rk], again = /LẦN ĐỌC TRƯỚC/.test(prompt);
       const now = new Date(Date.now() + 7 * 3600e3), cap = now.toISOString().slice(11, 16) + ' ' + now.toISOString().slice(8, 10) + '/' + now.toISOString().slice(5, 7) + '/' + now.toISOString().slice(0, 4);
