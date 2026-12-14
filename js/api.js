@@ -282,9 +282,10 @@ async function demo() {
     async rounds() { return rounds; }, async commitments(ids) { return C.filter(c => ids.includes(c.round_id)); },
     async commitSave(round, target, plan, td = []) { C = C.filter(c => !(c.round_id === round && c.staff_id === ME.id)); C.push({ round_id: round, staff_id: ME.id, target, plan, td, updated_at: new Date().toISOString() });
       const r = rounds.find(x => x.id === round); J = J.filter(j => !(j.cat === 'camket' && j.staff_id === ME.id && j.status === 'todo'));
-      for (let d = today > r.from_d ? today : r.from_d; d <= r.to_d; d = addDays(d, 1)) if (d > today || new Date() < new Date(ts(d, '17:00')))
-        J.push({ id: seq++, title: 'Hành động cam kết', icon: '🎯', cat: 'camket', staff_id: ME.id, day: d, open_at: ts(d, '08:00'), due_at: ts(d, '17:00'), proof: 'photo', min_photos: 1, max_photos: 5, ai_check: true,
-          note: [plan ? '• Doanh thu: ' + plan : '', ...td.map(t => '• ' + t.mon + ': ' + t.hd)].filter(Boolean).join('\n'), status: 'todo', photos: [] }); },
+      const it = [...(plan ? [{ mon: 'Doanh thu', hd: plan }] : []), ...td];
+      for (let d = today > r.from_d ? today : r.from_d; d <= r.to_d; d = addDays(d, 1)) if (d > today || new Date() < new Date(ts(d, '17:00'))) for (const x of it)
+        J.push({ id: seq++, title: 'Cam kết · ' + x.mon, icon: '🎯', cat: 'camket', staff_id: ME.id, day: d, open_at: ts(d, '08:00'), due_at: ts(d, '17:00'), proof: 'photo', min_photos: 1, max_photos: 5, ai_check: true,
+          note: 'Up ảnh đã làm hành động hôm nay: ' + x.hd, status: 'todo', photos: [] }); },
     async roundSave(r) { if (r.id) { Object.assign(rounds.find(x => x.id === r.id), r); return r; } const n = { ...r, id: rounds.length + 1 }; rounds.unshift(n); return n; },
     async roundDelete(id) { rounds.splice(rounds.findIndex(r => r.id === id), 1); },
     async pushKey() { return null; }, async pushSave() { }, async pushTest() { },
