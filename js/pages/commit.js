@@ -229,7 +229,7 @@ export function tongKetHTML(r, cs, nv, jobs) {
 async function tongKet(r, cs, nv) {
   const sh = sheet('<div class="loading"><i></i><i></i><i></i></div>', { title: '🖼️ Tổng kết cam kết' });
   try {
-    const jobs = (await api.jobsBy({ from: r.from_d, cat: 'camket' })).filter(j => j.day <= r.to_d);
+    const jobs = (await api.jobsBy({ from: r.from_d, cat: 'camket' })).filter(j => j.day <= r.to_d && (j.cm_round == null || j.cm_round == r.id));
     const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-9999px;top:0;width:1000px'; box.innerHTML = tongKetHTML(r, cs, nv, jobs); document.body.append(box);
     try { await document.fonts.ready; } catch (e) { /* */ }
     const H = await h2c(), cv = await H(box.firstElementChild, { scale: 2, backgroundColor: '#e8eef4', logging: false }); box.remove();
