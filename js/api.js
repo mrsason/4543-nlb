@@ -209,7 +209,7 @@ async function demo() {
     ['Hải Vân', 'Trần Tân', 50, 2.5, null], ['Liên Chiểu', 'Bàu Vàng 1, 2, 3 - Phạm Văn Ngôn', 55, 0.1, '2026-11-17'], ['Liên Chiểu', 'Bàu Mạc 2, 3', 30, 1.3, '2026-12-02'],
     ['Hải Vân', 'Xuân Thiều 2, 3, 5 Chợ Nam Ô', 50, 3.4, null], ['Hải Vân', 'Kiệt 884 Nguyễn Lương Bằng', 50, 3.4, null],
   ].map(([phuong, ten, so_nha, km, last_date], i) => ({ id: i + 1, phuong, ten, so_nha, km, last_date, last_by: last_date ? 'Ẩn' : null, link: 'https://maps.google.com', active: true }));
-  const rounds = [{ id: 1, from_d: addDays(today, -1), to_d: addDays(today, 2), deadline: ts(addDays(today, -1), '10:00'), note: 'Kỳ thử', created_by: 'ql', dt: true, mon: ['Máy lọc nước', 'Sim + VAS'], nv: null },
+  const rounds = [{ id: 1, from_d: addDays(today, -1), to_d: addDays(today, 2), deadline: ts(addDays(today, -1), '10:00'), note: 'Kỳ thử', created_by: 'ql', dt: true, tdt: true, mon: ['Máy lọc nước'], nv: null },
     { id: 2, from_d: '2026-12-02', to_d: '2026-12-04', deadline: ts('2026-12-02', '10:00'), note: 'Kỳ đầu tháng', created_by: 'ql', dt: true, mon: ['Máy lọc nước', 'Tủ lạnh, Tủ đông, Tủ mát', 'Sim + VAS'], nv: ['nv1', 'nv2', 'nv3', 'nv4'] }];
   const HD = { 'Máy lọc nước': 'Tư vấn máy lọc nước cho 3 khách mua tủ lạnh/máy giặt, chụp ảnh lúc tư vấn', 'Tủ lạnh, Tủ đông, Tủ mát': 'Gọi lại 5 khách đã hỏi giá tủ lạnh, chụp danh sách cuộc gọi', 'Sim + VAS': 'Mời 100% khách mua điện thoại mua kèm sim, chụp phiếu' };
   let C = [{ round_id: 1, staff_id: 'nv2', target: 160, plan: 'Chốt 2 tủ lạnh + 1 TV' }, { round_id: 1, staff_id: 'nv4', target: 140, plan: 'Bám khách trả chậm' }, { round_id: 1, staff_id: 'nv3', target: 120, plan: '' },
