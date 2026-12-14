@@ -1,5 +1,5 @@
 /* 🏠 Ca của tôi (NV + PG) */
-import { api } from '../api.js';
+import { api, treTu } from '../api.js';
 import { S, isPG, lk, myLK, ranking, shiftOf, weekDays, today as todayDT, roundInfo, soldIn } from '../state.js';
 import { esc, fmt, pct, vnDate, dayLabel, DOWL, dowOf, dm, kpi, card, bar, cls, toast, errMsg, avatar, empty, sheet } from '../ui.js';
 import { jobCard, openSubmit, sortJobs, stateOf, isPending } from '../jobs.js';
@@ -64,16 +64,16 @@ function treBar(L, t) {
   if (!L || !L.length) return '';
   const top = L.filter(x => x.so > 0).slice(0, 3), th = +t.slice(5, 7);
   return `<section class="trebar" data-tre>${top.length
-    ? `<div class="tb-t">⏰ Trễ việc nhiều nhất<small>Tháng ${th} · bấm xem thêm ›</small></div><div class="tb-cs">${top.map(x => { const r = rkOf(L, x); return `<span class="tb-c"><i class="r${r}">${r}</i>${esc(x.ngan)}<em>${x.so}</em></span>`; }).join('')}</div>`
+    ? `<div class="tb-t">⏰ Trễ việc nhiều nhất<small>${treTu(t).endsWith('-01') ? 'Tháng ' + th : 'Từ ' + dm(treTu(t))} · bấm xem thêm ›</small></div><div class="tb-cs">${top.map(x => { const r = rkOf(L, x); return `<span class="tb-c"><i class="r${r}">${r}</i>${esc(x.ngan)}<em>${x.so}</em></span>`; }).join('')}</div>`
     : `<div class="tb-t ok">🎉 Tháng ${th} chưa ai trễ việc<small>Giữ vững nhé!</small></div>`}</section>`;
 }
 async function treSheet(L, t) {
   const me = S.me, th = +t.slice(5, 7), mine = L.find(x => x.id === me.id);
   let h = `<div class="tb-ls">${L.map(x => { const r = rkOf(L, x); return `<div class="tb-r${x.id === me.id ? ' me' : ''}"><i class="${x.so && r <= 3 ? 'r' + r : 'r0'}">${r}</i><b>${esc(x.ten)}</b><small>${x.tre} nộp trễ · ${x.qh} quá hạn</small><em>${x.so}</em></div>`; }).join('')}</div>
-    <p class="mut sm">Tính từ 01/${String(th).padStart(2, '0')} đến hôm nay · trễ = nộp sau hạn + quá hạn chưa nộp · ngày nghỉ, việc tắt không tính.</p>`;
+    <p class="mut sm">Tính từ ${dm(treTu(t))} đến hôm nay · trễ = nộp sau hạn + quá hạn chưa nộp · ngày nghỉ, việc tắt không tính.</p>`;
   const sh = sheet(h + (mine ? '<div class="mut sm c">Đang tải việc trễ của bạn…</div>' : ''), { title: `⏰ Trễ việc tháng ${th}` });
   if (!mine) return;
-  const now = new Date(), js = (await api.jobsBy({ from: t.slice(0, 8) + '01' }).catch(() => []))
+  const now = new Date(), js = (await api.jobsBy({ from: treTu(t) }).catch(() => []))
     .filter(j => j.staff_id === me.id && j.day <= t && ((j.status === 'done' && j.late) || (j.status === 'todo' && new Date(j.due_at) < now))).sort((a, b) => b.day.localeCompare(a.day));
   const b = sh.el; if (!b) return;
   b.innerHTML = h + `<div class="sec-t">Việc trễ của bạn (${js.length})</div>` + (js.length ? `<div class="tb-my">${js.map(j => `<div><span>${dm(j.day)}</span><b>${esc(j.icon || '')} ${esc(j.title)}</b><small class="${j.status === 'done' ? 'mid-t' : 'low-t'}">${j.status === 'done' ? 'nộp trễ' : 'quá hạn'}</small></div>`).join('')}</div>` : empty('Bạn không trễ việc nào tháng này 👍'));
