@@ -119,6 +119,8 @@ async function real() {
     async setSetting(key, val) { chk(await sb.from('settings').upsert({ key, val, updated_at: new Date().toISOString() })); },
     async setPrivate(key, val) { chk(await sb.rpc('set_private', { p_key: key, p_val: val })); },
     async privateStatus() { return chk(await sb.rpc('private_status')) || {}; },
+    async kdSheet(link) { return api.fn('kd_sheet', { link }); },
+    async kdLuu(p) { return chk(await sb.rpc('kd_luu', { p })); },
     async treThang() {   // ưu tiên hàm SQL tre_thang; chưa có thì tự đếm (NV được xem việc cả shop)
       const r = await sb.rpc('tre_thang'); if (!r.error) return r.data;
       const t = vnDate(), now = new Date().toISOString();
@@ -262,6 +264,7 @@ async function demo() {
       if (p.route_id) { /* demo: đánh dấu khi xong */ } return { batch: b, n: p.staff.length * p.days.length }; },
     async notify() { }, async updateJob(id, patch, grp) { J.filter(j => grp ? j.grp === grp : j.id === id).forEach(j => Object.assign(j, patch)); }, async deleteJob(id) { J = J.filter(j => j.id !== id); },
     async setSetting() { }, async setPrivate() { }, async privateStatus() { return { GEMINI_KEY: false }; },
+    async kdSheet() { throw new Error('Bản xem thử: hãy chọn file Excel'); }, async kdLuu(p) { KV.kd = { ...(KV.kd || {}), ...p }; },
     async treThang() { const m = treTu(today), now = new Date();
       return S.filter(s => s.role === 'nv').map(s => { const js = J.filter(j => j.staff_id === s.id && j.day >= m && j.day <= today), tre = js.filter(j => j.status === 'done' && j.late).length, qh = js.filter(j => j.status === 'todo' && new Date(j.due_at) < now).length;
         return { id: s.id, ngan: s.ngan, ten: s.ten, so: tre + qh, tre, qh }; }).sort((a, b) => b.so - a.so); },
