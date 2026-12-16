@@ -71,7 +71,7 @@ const CROWN = (id, k, sz) => { const [a, b, c, d] = KIM[k]; return `<svg class="
   <circle cx="6" cy="15" r="3.6" fill="url(#g${id})" stroke="${d}" stroke-width="1.3"/><circle cx="32" cy="5" r="3.8" fill="url(#g${id})" stroke="${d}" stroke-width="1.3"/><circle cx="58" cy="15" r="3.6" fill="url(#g${id})" stroke="${d}" stroke-width="1.3"/>
   <circle cx="32" cy="30" r="4.4" fill="#e0193a" stroke="#7a0016"/><circle cx="20" cy="33" r="3" fill="#1f6fe0" stroke="#0c3a85"/><circle cx="44" cy="33" r="3" fill="#1fae5b" stroke="#0b5c2e"/><circle cx="30.6" cy="28.6" r="1.3" fill="#fff" opacity=".9"/>
   <g clip-path="url(#c${id})"><rect class="vd-sh" x="-30" y="0" width="20" height="48" fill="url(#h${id})"/></g></svg>`; };
-function vinhDanh(c) {
+export function vinhDanh(c) {
   const nv = (c?.nv || []).filter(n => !n.thieu); if (!nv.length) return '';
   const top = f => { const m = Math.max(...nv.map(n => +n[f] || 0)); if (!(m > 0)) return null;
     return { ten: nv.filter(n => Math.abs((+n[f] || 0) - m) < 1e-9).map(n => String(n.ten).split(' ').pop()).join(', '), v: m }; };
@@ -80,14 +80,14 @@ function vinhDanh(c) {
   return `<section class="vdbar" data-go="dt/hang"><div class="vd-t">👑 Vinh Danh<small>Lũy kế đến ${dm(c.s.den)} · bấm xem hạng ›</small></div>
     <div class="vd-cs">${L.map(([k, t, x, f], i) => `<span class="vd-c ${k}"><span class="vd-h">${CROWN(i, 'vang', k)}<small>${t}</small></span><span class="vd-v"><b${x.ten.includes(',') ? ' class="nh"' : ''}>${esc(x.ten)}</b><em>${f(x.v)}</em></span></span>`).join('')}</div></section>`;
 }
-function treBar(L, t) {
+export function treBar(L, t) {
   if (!L || !L.length) return '';
   const top = L.filter(x => x.so > 0).slice(0, 3), th = +t.slice(5, 7);
   return `<section class="trebar" data-tre>${top.length
     ? `<div class="tb-t">⏰ Trễ việc nhiều nhất<small>${treTu(t).endsWith('-01') ? 'Tháng ' + th : 'Từ ' + dm(treTu(t))} · bấm xem thêm ›</small></div><div class="tb-cs">${top.map(x => { const r = rkOf(L, x); return `<span class="tb-c"><i class="r${r}">${r}</i>${esc(x.ngan)}<em>${x.so}</em></span>`; }).join('')}</div>`
     : `<div class="tb-t ok">🎉 Tháng ${th} chưa ai trễ việc<small>Giữ vững nhé!</small></div>`}</section>`;
 }
-async function treSheet(L, t) {
+export async function treSheet(L, t) {
   const me = S.me, th = +t.slice(5, 7), mine = L.find(x => x.id === me.id);
   let h = `<div class="tb-ls">${L.map(x => { const r = rkOf(L, x); return `<div class="tb-r${x.id === me.id ? ' me' : ''}"><i class="${x.so && r <= 3 ? 'r' + r : 'r0'}">${r}</i><b>${esc(x.ten)}</b><small>${x.tre} nộp trễ · ${x.qh} quá hạn</small><em>${x.so}</em></div>`; }).join('')}</div>
     <p class="mut sm">Tính từ ${dm(treTu(t))} đến hôm nay · trễ = nộp sau hạn + quá hạn chưa nộp · ngày nghỉ, việc tắt không tính.</p>`;
