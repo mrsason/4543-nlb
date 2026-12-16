@@ -27,16 +27,25 @@ export function jobCard(j, { who = false } = {}) {
     <span class="chip ${st.c}">${esc(st.t)}</span></button>`;
 }
 
-/* ---------- 5 bài share mới nhất (lấy từ web Điểm danh 4543) ---------- */
+/* ---------- bài share: lấy từ máy chủ app (bài đã qua AI / QL duyệt); lỗi thì đọc thẳng web Điểm danh ---------- */
 let BAI = null;
 async function baiShare(el, fb) {
   if (!el) return;
+  const nut = b => `<div class="bs-b"><a class="btn sm fb" href="${esc(b.u)}" target="_blank" rel="noopener">Mở Facebook ↗</a><button class="btn sm ghost" data-copy="${esc(b.u)}">📋 Chép link</button></div>`;
   try {
-    if (!BAI || Date.now() - BAI.t > 5 * 60e3) { const r = await fetch(DD_URL + '?api=posts'); const o = await r.json(); if (!o.posts) throw 0; BAI = { t: Date.now(), o }; }
-    const ps = BAI.o.posts.slice(0, 5); if (!ps.length) throw 0;
-    el.innerHTML = `<div class="ddh">📣 ${ps.length} bài mới nhất cần share${BAI.o.luc ? ` <small>· lấy lúc ${esc(String(BAI.o.luc).slice(11, 16))}</small>` : ''}</div>` +
-      ps.map((p, i) => `<a class="ddl" href="${esc(p.u)}" target="_blank" rel="noopener"><b>${i + 1}</b><span>${esc(p.t)}</span><i>↗</i></a>`).join('');
-  } catch (e) { el.innerHTML = fb ? `<a class="btn ghost wide" href="${esc(fb)}" target="_blank" rel="noopener">🔗 Mở fanpage ↗</a>` : ''; }
+    const { dangShare, baiImg } = await import('./pages/bai.js');
+    const ps = dangShare(await api.baiList()); if (!ps.length) throw 0;
+    el.innerHTML = `<div class="ddh">📣 ${ps.length} bài cần share <small>· mỗi bài 10 lần</small></div>` +
+      ps.map(b => `<div class="bs-nv">${baiImg(b)}<div class="bs-x"><b>${b.src === 'ghim' ? '<span class="bs-pin">GHIM</span>' : ''}${esc(b.t)}</b>${b.tt ? `<div class="bs-tt">${esc(b.tt)}</div>` : ''}</div>${nut(b)}</div>`).join('');
+  } catch (e0) {
+    try {
+      if (!BAI || Date.now() - BAI.t > 5 * 60e3) { const r = await fetch(DD_URL + '?api=posts'); const o = await r.json(); if (!o.posts) throw 0; BAI = { t: Date.now(), o }; }
+      const ps = BAI.o.posts.slice(0, 6); if (!ps.length) throw 0;
+      el.innerHTML = `<div class="ddh">📣 ${ps.length} bài mới nhất cần share</div>` +
+        ps.map((p, i) => `<a class="ddl" href="${esc(p.u)}" target="_blank" rel="noopener"><b>${i + 1}</b><span>${esc(p.t)}</span><i>↗</i></a>`).join('');
+    } catch (e) { el.innerHTML = fb ? `<a class="btn ghost wide" href="${esc(fb)}" target="_blank" rel="noopener">🔗 Mở fanpage ↗</a>` : ''; }
+  }
+  el.onclick = e => { const c = e.target.closest('[data-copy]'); if (!c) return; navigator.clipboard?.writeText(c.dataset.copy).then(() => toast('Đã chép link', 'ok'), () => toast('Không chép được, bấm Mở Facebook', 'err')); };
 }
 
 /* ---------- hộp nộp việc ---------- */
