@@ -139,6 +139,10 @@ async function real() {
     async saveTemplate(t) { const { id, ...rest } = t; chk(id ? await sb.from('job_templates').update(rest).eq('id', id) : await sb.from('job_templates').insert(rest)); },
     async deleteTemplate(id) { chk(await sb.from('job_templates').delete().eq('id', id)); },
     async routes() { return chk(await sb.from('routes').select('*').eq('active', true).order('km')); },
+    async baiList() { return chk(await sb.from('bai_share').select('*').order('lay_at', { ascending: false }).limit(60)); },
+    async baiXet(k, act) { chk(await sb.rpc('bai_xet', { p_k: k, p_act: act })); },
+    async baiGhim(u, t) { return chk(await sb.rpc('bai_ghim', { p_u: u, p_t: t || null })); },
+    async baiLay() { return api.fn('bai_lay'); },
     async rounds() { return chk(await sb.from('commit_rounds').select('*').gte('to_d', addDays(vnDate(), -45)).order('from_d', { ascending: false })); },
     async commitments(ids) { return ids.length ? chk(await sb.from('commitments').select('*').in('round_id', ids)) : []; },
     async commitSave(round, target, plan, td = []) { chk(await sb.rpc('commit_save', { p_round: round, p_target: target, p_plan: plan, p_td: td })); },
@@ -212,6 +216,14 @@ async function demo() {
     ['Hải Vân', 'Trần Tân', 50, 2.5, null], ['Liên Chiểu', 'Bàu Vàng 1, 2, 3 - Phạm Văn Ngôn', 55, 0.1, '2026-11-17'], ['Liên Chiểu', 'Bàu Mạc 2, 3', 30, 1.3, '2026-12-02'],
     ['Hải Vân', 'Xuân Thiều 2, 3, 5 Chợ Nam Ô', 50, 3.4, null], ['Hải Vân', 'Kiệt 884 Nguyễn Lương Bằng', 50, 3.4, null],
   ].map(([phuong, ten, so_nha, km, last_date], i) => ({ id: i + 1, phuong, ten, so_nha, km, last_date, last_by: last_date ? 'Ẩn' : null, link: 'https://maps.google.com', active: true }));
+  const pic = (e, c1, c2) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="160" height="160" fill="url(#a)"/><text x="80" y="102" font-size="72" text-anchor="middle">${e}</text></svg>`);
+  const BAI = [
+    { k: 'p9', t: 'Máy giặt cửa ngang – quà tặng', tt: 'Máy giặt 9kg inverter, tặng bộ nồi, giao lắp trong ngày.', u: 'https://www.facebook.com/', img: pic('🧺', '#c43a66', '#ffb36b'), src: 'auto', status: 'giu', hien: true, ly_do: 'Ảnh có địa chỉ "ĐMX 120 Tôn Đức Thắng" – shop khác', luc: today + ' 09:00', xet_by: 'ai' },
+    { k: 'pin1', t: 'Tuyển đồng đội – thu nhập 10–20 triệu', u: 'https://www.facebook.com/share/p/1K3pAQgMEj/', src: 'ghim', status: 'dang', hien: true, luc: today + ' 08:00' },
+    { k: 'p8', t: 'Tivi 55 inch giảm sâu cuối năm', tt: 'Tivi 4K 55 inch giá ưu đãi, tặng giá treo, trả chậm 0%.', u: 'https://www.facebook.com/', img: pic('📺', '#1f4e9c', '#5aa0ff'), src: 'auto', status: 'dang', hien: true, luc: today + ' 09:00', xet_by: 'ai' },
+    { k: 'p7', t: 'Máy lọc nước RO – lắp tận nhà', tt: 'Máy lọc nước 10 lõi nóng lạnh, trả chậm 0%.', u: 'https://www.facebook.com/', img: pic('💧', '#0b6b33', '#7fd8a3'), src: 'auto', status: 'dang', hien: true, luc: today + ' 09:00', xet_by: 'ai' },
+    { k: 'p6', t: 'Tủ lạnh inverter giá tốt', tt: 'Tủ lạnh 2 cánh inverter, giảm thêm khi trả chậm.', u: 'https://www.facebook.com/', img: pic('❄️', '#6a3fb5', '#c9a6ff'), src: 'auto', status: 'dang', hien: true, luc: addDays(today, -1) + ' 13:00', xet_by: 'ai' },
+    { k: 'p5', t: 'Loa karaoke ưu đãi', u: 'https://www.facebook.com/', img: pic('🔊', '#2c6f8f', '#9fe0f5'), src: 'auto', status: 'go', hien: false, luc: addDays(today, -2) + ' 09:00', xet_by: 'ai' }];
   const rounds = [{ id: 1, from_d: addDays(today, -1), to_d: addDays(today, 2), deadline: ts(addDays(today, -1), '10:00'), note: 'Kỳ thử', created_by: 'ql', dt: true, tdt: true, mon: ['Máy lọc nước'], nv: null },
     { id: 2, from_d: '2026-12-02', to_d: '2026-12-04', deadline: ts('2026-12-02', '10:00'), note: 'Kỳ đầu tháng', created_by: 'ql', dt: true, mon: ['Máy lọc nước', 'Tủ lạnh, Tủ đông, Tủ mát', 'Sim + VAS'], nv: ['nv1', 'nv2', 'nv3', 'nv4'] }];
   const HD = { 'Máy lọc nước': 'Tư vấn máy lọc nước cho 3 khách mua tủ lạnh/máy giặt, chụp ảnh lúc tư vấn', 'Tủ lạnh, Tủ đông, Tủ mát': 'Gọi lại 5 khách đã hỏi giá tủ lạnh, chụp danh sách cuộc gọi', 'Sim + VAS': 'Mời 100% khách mua điện thoại mua kèm sim, chụp phiếu' };
@@ -282,6 +294,10 @@ async function demo() {
     async jobsBy(f) { return J.filter(j => j.day >= f.from && (!f.cat || j.cat === f.cat)); },
     async templates() { return T; }, async saveTemplate(t) { if (t.id) Object.assign(T.find(x => x.id === t.id), t); else T.push({ ...t, id: T.length + 1 }); }, async deleteTemplate(id) { T.splice(T.findIndex(t => t.id === id), 1); },
     async routes() { return routes; },
+    async baiList() { return BAI; },
+    async baiXet(k, act) { const b = BAI.find(x => x.k === k); if (b) { b.status = act; b.xet_by = 'ql'; } },
+    async baiGhim(u, t) { if (!/^https:\/\/(www\.)?facebook\.com\//.test(u)) throw new Error('Dán link bài Facebook (https://facebook.com/...)'); BAI.unshift({ k: 'pin:' + u, t: t || 'Link anh Kha ghim', u, src: 'ghim', status: 'dang', hien: true, luc: today + ' 10:00' }); },
+    async baiLay() { return { n: 0 }; },
     async rounds() { return rounds; }, async commitments(ids) { return C.filter(c => ids.includes(c.round_id)); },
     async commitSave(round, target, plan, td = []) { C = C.filter(c => !(c.round_id === round && c.staff_id === ME.id)); C.push({ round_id: round, staff_id: ME.id, target, plan, td, updated_at: new Date().toISOString() });
       const r = rounds.find(x => x.id === round); J = J.filter(j => !(j.cat === 'camket' && j.staff_id === ME.id && j.status === 'todo'));
