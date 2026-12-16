@@ -49,7 +49,10 @@ async function real() {
     },
     async lichPG(force) { return api.fn('lich_pg', { force: !!force }); },
     // ---- số liệu: AI đọc 1 ảnh (b64 JPEG) → chữ JSON thô; lưu số đã kiểm ----
-    async soDoc(prompt, b64) { return (await api.fn('so_doc', { prompt, img: { m: 'image/jpeg', b: b64 } })).txt; },
+    // AI Google quá tải (503/429/mạng chập chờn) → tự chờ rồi thử lại tối đa 4 lần; onWait(giây còn, lần) để hiện đếm ngược
+    async soDoc(prompt, b64, onWait) { for (let k = 0; ; k++) { try { return (await api.fn('so_doc', { prompt, img: { m: 'image/jpeg', b: b64 } })).txt; } catch (e) {
+      if (k >= 4 || !QT.test(String(e?.message || e))) throw e;
+      for (let s = [8, 15, 25, 40][k]; s > 0; s--) { onWait?.(s, k + 1); await new Promise(r => setTimeout(r, 1000)); } } } },
     async popupAnh(b64) { return (await api.fn('popup_anh', { img: { m: 'image/jpeg', b: b64 } })).items || []; },
     async soLuu(key, val) { return chk(await sb.rpc('so_luu', { p_key: key, p_val: val })); },
     async soGs(key, warn) { return api.fn('so_gs', { key, warn }); },
@@ -297,4 +300,5 @@ async function demo() {
   return api;
 }
 
+export const QT = /\b(503|429|500|502|504)\b|high demand|overload|UNAVAILABLE|RESOURCE_EXHAUSTED|quá 100 giây|quá tải|Failed to fetch|NetworkError|Load failed/i;   // lỗi tạm thời của AI / mạng
 export const api = await (DEMO ? demo() : real());
