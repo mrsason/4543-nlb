@@ -5,15 +5,16 @@ import { esc, fmt, pct, vnDate, vnHM, dm, DOWL, dowOf, kpi, card, bar, cls, empt
 import { stateOf, openSubmit, jobCard, sortJobs } from '../jobs.js';
 import { statusOf } from './commit.js';
 import { go } from '../app.js';
+import { vinhDanh, treBar, treSheet } from './home.js';
 
 let XEM = null;   // null: việc đang diễn ra · 'over': chỉ việc quá hạn · 'all': tất cả việc
 export async function render(v) {
   const t = vnDate(); await api.generate(t);
-  const [jobs, ps, rounds] = await Promise.all([api.jobs(t), api.pushStatus().catch(() => []), api.rounds().catch(() => [])]);
+  const [jobs, ps, rounds, tre] = await Promise.all([api.jobs(t), api.pushStatus().catch(() => []), api.rounds().catch(() => []), api.treThang().catch(() => null)]);
   const seenG = new Set(); const live = jobs.filter(j => j.status !== 'off' && (!j.grp || (!seenG.has(j.grp) && seenG.add(j.grp))));
   const over = live.filter(j => stateOf(j).k === 'over'), done = live.filter(j => j.status === 'done');
   const noPush = workers().filter(s => !(ps.find(p => p.staff_id === s.id)?.n > 0));
-  let h = `<div class="upd">${DOWL[dowOf(t)]}, ${dm(t)}</div>
+  let h = `<div class="upd">${DOWL[dowOf(t)]}, ${dm(t)}</div>${vinhDanh(lk()) + treBar(tre, t)}
   <div class="hot"><button class="h1 ${over.length ? 'low' : 'ok'} ${XEM === 'over' ? 'on' : ''}" data-xem="over"><b>${over.length}</b><span>Việc quá hạn</span></button>
     <button class="h2 ${XEM === 'all' ? 'on' : ''}" data-xem="all"><b>${done.length}/${live.length}</b><span>Việc đã xong</span></button>
     <button class="h3 ${noPush.length ? 'mid' : 'ok'}" data-go="nv"><b>${noPush.length}</b><span>Chưa bật thông báo</span></button></div>`;
@@ -59,6 +60,7 @@ export async function render(v) {
   v.onclick = e => {
     const x = e.target.closest('[data-xem]'); if (x) { const n = x.dataset.xem || null; XEM = XEM === n ? null : n; return render(v).then(() => v.querySelector('.hot + .card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
+    if (e.target.closest('[data-tre]') && tre) return treSheet(tre, t);
     const j = e.target.closest('[data-job]'); if (j) openSubmit(jobs.find(x => x.id == j.dataset.job), () => render(v));
   };
 }
