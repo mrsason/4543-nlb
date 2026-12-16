@@ -61,6 +61,17 @@ const pctPill = p => `<span class="pl ${cls(p)}">${pct(p)}</span>`;
 /* ⏰ Top 3 trễ việc tháng này (cả shop đều thấy) — nộp sau hạn + quá hạn chưa nộp */
 const rkOf = (L, x) => 1 + L.filter(y => y.so > x.so).length;   // bằng số trễ thì cùng hạng
 /* 👑 Vinh danh top 1: doanh thu (vàng) · thi đua (bạc) · máy lọc nước (đồng) — theo lũy kế mới nhất */
+const VOTAY = `<svg class="vd-mc" viewBox="0 0 64 64" aria-hidden="true">
+  <circle cx="32" cy="58" rx="0" r="0"/>
+  <path d="M14 64 C14 46 22 40 32 40 C42 40 50 46 50 64 Z" fill="#1f6fe0"/><path d="M26 40 L32 47 L38 40 L35 39 L32 43 L29 39 Z" fill="#0d4fb8"/><rect x="38" y="51" width="8" height="5" rx="1" fill="#ffd400"/>
+  <circle cx="32" cy="24" r="14" fill="#ffd9b8"/><path d="M18 22 C18 10 46 8 46 22 C42 16 24 16 18 22 Z" fill="#3a2a20"/>
+  <circle cx="27" cy="25" r="1.8" fill="#2a1d14"/><circle cx="37" cy="25" r="1.8" fill="#2a1d14"/>
+  <path d="M26.5 31 Q32 36 37.5 31" stroke="#b5462f" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <circle cx="23" cy="30" r="2.4" fill="#ffb3a1" opacity=".7"/><circle cx="41" cy="30" r="2.4" fill="#ffb3a1" opacity=".7"/>
+  <g class="vd-hl"><ellipse cx="25" cy="49" rx="5" ry="6.5" fill="#ffd9b8" stroke="#e8b48f"/></g>
+  <g class="vd-hr"><ellipse cx="39" cy="49" rx="5" ry="6.5" fill="#ffd9b8" stroke="#e8b48f"/></g>
+  <g class="vd-sp"><path d="M10 40 l3 -4 M8 47 h5 M54 40 l-3 -4 M56 47 h-5" stroke="#f2b400" stroke-width="2.2" stroke-linecap="round"/></g>
+</svg>`;
 const KIM = { vang: ['#fff6c2', '#ffd34d', '#e0a000', '#8a5600'], bac: ['#ffffff', '#e4e8ee', '#a7b0bb', '#5f6874'], dong: ['#ffe2c2', '#e3a466', '#b0692b', '#6b3810'] };
 const CROWN = (id, k, sz) => { const [a, b, c, d] = KIM[k]; return `<svg class="vd-cr ${sz}" viewBox="0 0 64 48" aria-hidden="true"><defs>
   <linearGradient id="g${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".4" stop-color="${b}"/><stop offset=".75" stop-color="${c}"/><stop offset="1" stop-color="${d}"/></linearGradient>
@@ -77,7 +88,7 @@ export function vinhDanh(c) {
     return { ten: nv.filter(n => Math.abs((+n[f] || 0) - m) < 1e-9).map(n => String(n.ten).split(' ').pop()).join(', '), v: m }; };
   const L = [['l1', 'Doanh thu', top('p'), v => pct(v)], ['l2', 'Thi đua', top('somon'), v => `${v}/${c.rows.length}`], ['l3', 'Lọc nước', top('mln'), v => pct(v)]].filter(x => x[2]);
   if (!L.length) return '';
-  return `<section class="vdbar" data-go="dt/hang"><div class="vd-t">👑 Vinh Danh<small>Lũy kế đến ${dm(c.s.den)} · bấm xem hạng ›</small></div>
+  return `<section class="vdbar" data-go="dt/hang"><div class="vd-t"><span class="vd-tl">${VOTAY}👑 Vinh Danh</span><small>Lũy kế đến ${dm(c.s.den)} · bấm xem hạng ›</small></div>
     <div class="vd-cs">${L.map(([k, t, x, f], i) => `<span class="vd-c ${k}"><span class="vd-h">${CROWN(i, 'vang', k)}<small>${t}</small></span><span class="vd-v"><b${x.ten.includes(',') ? ' class="nh"' : ''}>${esc(x.ten)}</b><em>${f(x.v)}</em></span></span>`).join('')}</div></section>`;
 }
 export function treBar(L, t) {
