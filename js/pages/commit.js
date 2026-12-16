@@ -1,5 +1,5 @@
 /* 🎯 Cam kết số: QL mở kỳ (chọn NV, doanh thu và/hoặc môn thi đua) → NV cam kết số + hành động mỗi ngày
-   → mỗi ngày có việc "Hành động cam kết" hạn 17h, up ảnh, AI kiểm → hết kỳ: ảnh tổng kết gửi QL */
+   → mỗi ngày có việc "Hành động cam kết" hạn 17h (ca chiều 19h), up ảnh, AI kiểm → hết kỳ: ảnh tổng kết gửi QL */
 import { api } from '../api.js';
 import { S, isQL, workers, roundInfo, soldIn, suggestCommit, staffById, E, lk, myLK } from '../state.js';
 import { esc, fmt, pct, dm, dayLabel, when, vnDate, addDays, dowOf, sheet, toast, errMsg, bar, cls, card, empty, confirmBox, avatar, fold } from '../ui.js';
@@ -101,7 +101,7 @@ export async function commitClick(e, rerender) {
         <div class="mut sm">Cần bán thêm ~<b>${n2(lam(x.can, x.u), x.u)} ${x.u === 'SL' ? 'cái' : 'tr'}</b> trong kỳ để dự kiến ≥ 100%</div>
         <div class="cm-tf"><label class="fl">Cam kết trong kỳ (${x.u === 'SL' ? 'cái' : 'triệu'})</label><input data-tso="${i}" type="number" inputmode="decimal" min="0" step="${x.u === 'SL' ? 1 : 0.5}" value="${o.so ?? lam(x.can, x.u)}">
         <label class="fl">Hành động mỗi ngày <b class="low-t">*</b></label><div class="cm-hint">Ghi gạch đầu dòng, cụ thể rõ từng hành động; mỗi ngày có data khách hàng thu thập đầy đủ (tên, SĐT, nhu cầu, kết quả).</div><textarea data-thd="${i}" rows="4" placeholder="vd:\n- Gọi lại 5 khách đã hỏi giá, ghi tên + SĐT + nhu cầu\n- Tư vấn 3 khách mua tủ lạnh xem máy lọc nước, chụp ảnh lúc tư vấn">${esc(o.hd || '')}</textarea></div></div>`; }).join('') || empty('Bạn đã về đích dự kiến tất cả các môn 🎉')}</div>` : ''}
-    ${mons.length || dt || r.tdt ? `<p class="mut sm">📸 Mỗi ngày trong kỳ, <b>mỗi môn cam kết là 1 việc "🎯 Cam kết · tên môn"</b> hạn <b>17:00</b> (${r.tdt ? 'số việc = số môn bạn chọn' : (dt ? 1 : 0) + mons.length + ' việc/ngày'}): up ảnh đã làm, AI kiểm ảnh có đúng hành động không.</p>` : ''}
+    ${mons.length || dt || r.tdt ? `<p class="mut sm">📸 Mỗi ngày trong kỳ, <b>mỗi môn cam kết là 1 việc "🎯 Cam kết · tên môn"</b> hạn <b>17:00</b> (ca chiều <b>19:00</b>) (${r.tdt ? 'số việc = số môn bạn chọn' : (dt ? 1 : 0) + mons.length + ' việc/ngày'}): up ảnh đã làm, AI kiểm ảnh có đúng hành động không.</p>` : ''}
     <button class="btn wide" id="cs">Lưu cam kết</button>`, { title: '🎯 Cam kết số' });
   sh.el.addEventListener('click', ev => { const s = ev.target.closest('[data-s]'); if (s) sh.el.querySelector('#ct').value = s.dataset.s; });
   sh.el.addEventListener('change', ev => { const ck = ev.target.closest('[data-tck]'); if (!ck) return; ck.closest('.cm-ti').classList.toggle('on', ck.checked);
@@ -169,7 +169,7 @@ function roundForm(r, after) {
     <label class="cm-ck all"><input type="checkbox" id="rtd" ${r?.mon?.length ? 'checked' : ''}> <b>3 · Môn thi đua chỉ định</b> <small class="mut">(quản lý tick môn bắt buộc)</small></label>
     <div class="cm-mon" id="rmon" ${r?.mon?.length ? '' : 'hidden'}>${monList().map(m => `<label class="cm-ck"><input type="checkbox" value="${esc(m)}" ${(r?.mon || []).includes(m) ? 'checked' : ''}> ${esc(E.short(m))} <small class="mut">${unitOf(m)}</small></label>`).join('')}</div>
     <label class="fl">Ghi chú cho NV (không bắt buộc)</label><input id="rn" value="${esc(r?.note || '')}" placeholder="vd: dồn sức máy lọc nước cuối tuần">
-    <p class="mut sm">Mở kỳ xong, NV được chọn nhận thông báo để cam kết số + ghi hành động mỗi ngày. Mỗi ngày trong kỳ, mỗi môn NV cam kết là 1 việc "🎯 Cam kết · tên môn" hạn 17:00, NV up ảnh, AI kiểm. Hết kỳ app gửi quản lý ảnh tổng kết.</p>
+    <p class="mut sm">Mở kỳ xong, NV được chọn nhận thông báo để cam kết số + ghi hành động mỗi ngày. Mỗi ngày trong kỳ, mỗi môn NV cam kết là 1 việc "🎯 Cam kết · tên môn" hạn 17:00 (ca chiều 19:00), NV up ảnh, AI kiểm. Hết kỳ app gửi quản lý ảnh tổng kết.</p>
     <button class="btn wide" id="rs">${r ? 'Lưu' : 'Mở kỳ cam kết'}</button>`, { title: r ? 'Sửa kỳ cam kết' : 'Mở kỳ cam kết' });
   const $q = s2 => sh.el.querySelector(s2);
   sh.el.addEventListener('change', e => {
@@ -222,7 +222,7 @@ export function tongKetHTML(r, cs, nv, jobs) {
     ${rows.slice().sort((a, b) => (b.st.p ?? -1) - (a.st.p ?? -1)).map(x => `<tr><td class="l"><b>${esc(x.s.ten || x.s.ngan)}</b></td><td>${x.c?.target ? fmt(x.c.target) + ' tr' : '–'}</td><td>${x.c?.target ? fmt(x.st.s.sum, 1) + ' tr' : '–'}</td><td>${x.c?.target ? kq(x.st.p) : '–'}</td><td>${!x.c ? '<span class="tk-t r">Không cam kết</span>' : x.st.p >= 100 ? '<span class="tk-t g">✔ Đạt</span>' : `<span class="tk-t r">✖ Thiếu ${fmt(x.c.target - x.st.s.sum, 1)} tr</span>`}</td></tr>`).join('')}</tbody></table></div>` : ''}
   ${tdAll.length ? `<div class="tk-c"><div class="tk-b p">🏆 THI ĐUA CAM KẾT</div><table><thead><tr><th class="l">Nhân viên · Môn</th><th>Cam kết</th><th>Đạt</th><th>% đạt</th></tr></thead><tbody>
     ${rows.filter(x => x.td.length).map(x => `<tr class="tk-nv"><td class="l" colspan="4"><b>${esc(x.s.ten || x.s.ngan)}</b> · đạt ${x.td.filter(t => t.p >= 100).length}/${x.td.length} môn</td></tr>` + x.td.sort((a, b) => b.p - a.p).map(t => `<tr><td class="l">${esc(E.short(t.mon))} <small>(${t.u})</small></td><td>${n2(+t.so, t.u)}</td><td>${n2(t.dat, t.u)}</td><td>${kq(t.p)}</td></tr>`).join('')).join('')}</tbody></table></div>` : ''}
-  <div class="tk-c"><div class="tk-b g">📸 HÀNH ĐỘNG MỖI NGÀY · hạn 17:00</div><table><thead><tr><th class="l">Nhân viên</th><th>Hoàn tất</th><th>AI báo sai</th><th>Nộp trễ</th><th>Tỉ lệ</th></tr></thead><tbody>
+  <div class="tk-c"><div class="tk-b g">📸 HÀNH ĐỘNG MỖI NGÀY · hạn 17h / ca chiều 19h</div><table><thead><tr><th class="l">Nhân viên</th><th>Hoàn tất</th><th>AI báo sai</th><th>Nộp trễ</th><th>Tỉ lệ</th></tr></thead><tbody>
     ${rows.filter(x => x.c).sort((a, b) => (b.jj ? b.xong / b.jj : 0) - (a.jj ? a.xong / a.jj : 0)).map(x => `<tr><td class="l"><b>${esc(x.s.ten || x.s.ngan)}</b></td><td>${x.xong}/${x.jj}</td><td>${x.sai || '–'}</td><td>${x.tre || '–'}</td><td>${x.jj ? kq(x.xong / x.jj * 100) : '–'}</td></tr>`).join('')}</tbody></table></div>
   <div class="tk-f">Doanh thu = cộng BCCN từng ngày trong kỳ · Thi đua = % LKNV cuối kỳ − trước kỳ × target siêu thị ÷ 7 · Hành động: hoàn tất = đã up ảnh và AI không báo sai</div></div>`;
 }
