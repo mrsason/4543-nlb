@@ -9,14 +9,14 @@ const PAGES = {
   home: () => import('./pages/home.js'), dt: () => import('./pages/dt.js'), td: () => import('./pages/td.js'),
   rank: () => import('./pages/rank.js'), lich: () => import('./pages/lich.js'), more: () => import('./pages/more.js'), kd: () => import('./pages/kd.js'), popup: () => import('./pages/popup.js'),
   notif: () => import('./pages/notif.js'), ql: () => import('./pages/ql.js'), giao: () => import('./pages/giao.js'),
-  so: () => import('./pages/so.js'), nv: () => import('./pages/nv.js'), caidat: () => import('./pages/caidat.js'),
+  so: () => import('./pages/so.js'), nv: () => import('./pages/nv.js'), caidat: () => import('./pages/caidat.js'), bai: () => import('./pages/bai.js'),
 };
 const TABS = {
   nv: [['home', 'Ca của tôi', 'home'], ['dt', 'Doanh thu', 'money'], ['+', 'Nộp', 'plus'], ['lich', 'Lịch', 'cal'], ['kd', 'Kinh doanh', 'shop'], ['popup', 'In Popup', 'tag'], ['more', 'Cài đặt', 'gear']],
   pg: [['home', 'Ca của tôi', 'home'], ['lich', 'Lịch', 'cal'], ['+', 'Nộp', 'plus'], ['dt', 'Siêu thị', 'money'], ['popup', 'In Popup', 'tag'], ['more', 'Cài đặt', 'gear']],
   ql: [['ql', 'Điều hành', 'home'], ['giao', 'Giao việc', 'list'], ['+', 'Tạo', 'plus'], ['so', 'Số liệu', 'chart'], ['popup', 'In Popup', 'tag'], ['more', 'Cài đặt', 'gear']],
 };
-const TITLES = { home: 'Ca của tôi', dt: 'Doanh thu', td: 'Thi đua', rank: 'Xếp hạng', lich: 'Lịch làm việc', more: 'Cài đặt', kd: 'Kinh doanh', popup: 'In Popup', notif: 'Thông báo', ql: 'Bàn điều hành', giao: 'Giao việc', so: 'Số liệu', nv: 'Nhân viên', caidat: 'Cài đặt' };
+const TITLES = { home: 'Ca của tôi', dt: 'Doanh thu', td: 'Thi đua', rank: 'Xếp hạng', lich: 'Lịch làm việc', more: 'Cài đặt', kd: 'Kinh doanh', popup: 'In Popup', notif: 'Thông báo', ql: 'Bàn điều hành', giao: 'Giao việc', so: 'Số liệu', nv: 'Nhân viên', caidat: 'Cài đặt', bai: 'Bài share' };
 
 const app = $('#app');
 let LOGIN_LIST = [];
@@ -64,7 +64,7 @@ async function route() {
   if (k === 'plus') { const m = await import('./pages/plus.js'); history.replaceState(null, '', '#' + (CUR || home())); return m.run(); }
   if (k === 'td' || k === 'rank') { rest = [k === 'td' ? 'td' : 'hang', ...rest]; k = 'dt'; }   // thi đua + hạng nay nằm trong tab Doanh thu
   if (!PAGES[k]) k = home();
-  if (['ql', 'giao', 'nv', 'caidat'].includes(k) && !isQL()) k = 'home';
+  if (['ql', 'giao', 'nv', 'caidat', 'bai'].includes(k) && !isQL()) k = 'home';
   CUR = k;
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('on', a.dataset.t === k));
   $('#ttl').textContent = TITLES[k] || '';
