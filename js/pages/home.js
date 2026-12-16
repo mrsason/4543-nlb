@@ -19,7 +19,7 @@ export async function render(v) {
   const c = lk(), my = isPG() ? null : myLK(c);
   const rk = my ? ranking(c).find(x => x.ten === my.ten) : null;
 
-  let h = treBar(tre, t) + `<section class="hero">
+  let h = vinhDanh(c) + treBar(tre, t) + `<section class="hero">
     <div class="hr1">${avatar(me.ngan, me.id)}<div><div class="hi">Chào ${esc(me.ngan)} 👋</div>
     <div class="hs">${DOWL[dowOf(t)]}, ${dm(t)} · ${sh ? (sh.off ? '<b>Hôm nay OFF</b>' : `Ca <b>${esc(sh.label)}</b> ${esc(sh.txt || '')}`) : 'Chưa có lịch ca tuần này'}</div></div></div>
     <div class="hr2"><div><b>${doneN}/${needN}</b><span>Việc xong</span></div>
@@ -60,6 +60,26 @@ const pctPill = p => `<span class="pl ${cls(p)}">${pct(p)}</span>`;
 
 /* ⏰ Top 3 trễ việc tháng này (cả shop đều thấy) — nộp sau hạn + quá hạn chưa nộp */
 const rkOf = (L, x) => 1 + L.filter(y => y.so > x.so).length;   // bằng số trễ thì cùng hạng
+/* 👑 Vinh danh top 1: doanh thu (vàng) · thi đua (bạc) · máy lọc nước (đồng) — theo lũy kế mới nhất */
+const KIM = { vang: ['#fff6c2', '#ffd34d', '#e0a000', '#8a5600'], bac: ['#ffffff', '#e4e8ee', '#a7b0bb', '#5f6874'], dong: ['#ffe2c2', '#e3a466', '#b0692b', '#6b3810'] };
+const CROWN = (id, k, sz) => { const [a, b, c, d] = KIM[k]; return `<svg class="vd-cr ${sz}" viewBox="0 0 64 48" aria-hidden="true"><defs>
+  <linearGradient id="g${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".4" stop-color="${b}"/><stop offset=".75" stop-color="${c}"/><stop offset="1" stop-color="${d}"/></linearGradient>
+  <linearGradient id="h${id}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <clipPath id="c${id}"><path d="M6 16 L18 28 L32 6 L46 28 L58 16 L53 40 H11 Z"/><rect x="10" y="39" width="44" height="7" rx="2"/></clipPath></defs>
+  <path d="M6 16 L18 28 L32 6 L46 28 L58 16 L53 40 H11 Z" fill="url(#g${id})" stroke="${d}" stroke-width="1.6" stroke-linejoin="round"/>
+  <rect x="10" y="39" width="44" height="7" rx="2" fill="url(#g${id})" stroke="${d}" stroke-width="1.6"/>
+  <circle cx="6" cy="15" r="3.6" fill="url(#g${id})" stroke="${d}" stroke-width="1.3"/><circle cx="32" cy="5" r="3.8" fill="url(#g${id})" stroke="${d}" stroke-width="1.3"/><circle cx="58" cy="15" r="3.6" fill="url(#g${id})" stroke="${d}" stroke-width="1.3"/>
+  <circle cx="32" cy="30" r="4.4" fill="#e0193a" stroke="#7a0016"/><circle cx="20" cy="33" r="3" fill="#1f6fe0" stroke="#0c3a85"/><circle cx="44" cy="33" r="3" fill="#1fae5b" stroke="#0b5c2e"/><circle cx="30.6" cy="28.6" r="1.3" fill="#fff" opacity=".9"/>
+  <g clip-path="url(#c${id})"><rect class="vd-sh" x="-30" y="0" width="20" height="48" fill="url(#h${id})"/></g></svg>`; };
+function vinhDanh(c) {
+  const nv = (c?.nv || []).filter(n => !n.thieu); if (!nv.length) return '';
+  const top = f => { const m = Math.max(...nv.map(n => +n[f] || 0)); if (!(m > 0)) return null;
+    return { ten: nv.filter(n => Math.abs((+n[f] || 0) - m) < 1e-9).map(n => String(n.ten).split(' ').pop()).join(', '), v: m }; };
+  const L = [['l1', 'Doanh thu', top('p'), v => pct(v)], ['l2', 'Thi đua', top('somon'), v => `${v}/${c.rows.length}`], ['l3', 'Lọc nước', top('mln'), v => pct(v)]].filter(x => x[2]);
+  if (!L.length) return '';
+  return `<section class="vdbar" data-go="dt/hang"><div class="vd-t">👑 Vinh Danh<small>Lũy kế đến ${dm(c.s.den)} · bấm xem hạng ›</small></div>
+    <div class="vd-cs">${L.map(([k, t, x, f], i) => `<span class="vd-c ${k}"><span class="vd-h">${CROWN(i, 'vang', k)}<small>${t}</small></span><span class="vd-v"><b${x.ten.includes(',') ? ' class="nh"' : ''}>${esc(x.ten)}</b><em>${f(x.v)}</em></span></span>`).join('')}</div></section>`;
+}
 function treBar(L, t) {
   if (!L || !L.length) return '';
   const top = L.filter(x => x.so > 0).slice(0, 3), th = +t.slice(5, 7);
