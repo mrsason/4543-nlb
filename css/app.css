@@ -445,3 +445,10 @@ table.tgt tr.tang td{background:#f0faf4}table.tgt tr.giam td{background:#fff5f5}
 .btn.fb{background:#1877f2;border-color:#1877f2;color:#fff}
 .bs-qc{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit;margin-bottom:10px;display:flex;gap:8px;align-items:center;justify-content:space-between}.bs-qc b.low-t{color:var(--low)}
 .bs-st{font-size:11.5px;font-weight:800;border-radius:7px;padding:2px 7px;background:var(--nabg);color:var(--na)}.bs-st.dang{background:var(--okbg);color:var(--ok)}.bs-st.bo,.bs-st.go{background:var(--lowbg);color:var(--low)}
+.vd-tl{display:flex;align-items:center;gap:6px}
+.vd-mc{width:42px;height:42px;flex:none;margin:-10px 0 -4px -4px;overflow:visible}
+.vd-hl{animation:vdClapL .5s ease-in-out infinite;transform-origin:25px 49px}.vd-hr{animation:vdClapR .5s ease-in-out infinite;transform-origin:39px 49px}
+@keyframes vdClapL{0%,100%{transform:translateX(-3px) rotate(-8deg)}50%{transform:translateX(3px) rotate(4deg)}}
+@keyframes vdClapR{0%,100%{transform:translateX(3px) rotate(8deg)}50%{transform:translateX(-3px) rotate(-4deg)}}
+.vd-sp{animation:vdSp .5s ease-in-out infinite}@keyframes vdSp{0%,100%{opacity:0}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.vd-hl,.vd-hr,.vd-sp{animation:none}}
