@@ -3,7 +3,7 @@
    2. Nhân viên — 7 thẻ sức khỏe nhân viên (ảnh LKNV cá nhân)
    3. Gửi số realtime — ảnh realtime mới nhất; quản lý up hình dữ liệu cho AI đọc, tự kiểm rồi lưu (+ ghi sang Google Sheet)
    4. Cam kết số — kỳ cam kết doanh thu: NV tự cam kết, tool cộng DT từng ngày */
-import { api } from '../api.js';
+import { api, QT } from '../api.js';
 import { S, isQL, loadAll, staffById } from '../state.js';
 import { E, R } from '../engine.js';
 import { esc, seg, card, empty, toast, errMsg, vnDate, dm } from '../ui.js';
@@ -256,14 +256,16 @@ async function act(a, btn, v) {
         F.st = 'Đang nén ảnh…'; F.err = 0; render(v, []);
         const b64 = await toB64(F.f), t0 = Date.now();
         F.st = 'AI đang đọc…'; render(v, []);
-        let items = parseJ(await api.soDoc(prompt(), b64)), nghi = kiemAnh(items);
-        if (nghi.length) { F.st = `Nghi sai ${nghi.length} chỗ → AI đọc lại…`; render(v, []); items = parseJ(await api.soDoc(prompt(nghi.join('; ')), b64)); nghi = kiemAnh(items); }
+        const cho = (s2, k) => { F.st = `⏳ AI Google đang quá tải · tự thử lại sau ${s2}s (lần ${k}/4)`; render(v, []); };
+        let items = parseJ(await api.soDoc(prompt(), b64, cho)), nghi = kiemAnh(items);
+        if (nghi.length) { F.st = `Nghi sai ${nghi.length} chỗ → AI đọc lại…`; render(v, []);
+          try { const i2 = parseJ(await api.soDoc(prompt(nghi.join('; ')), b64, cho)), n2 = kiemAnh(i2); if (n2.length <= nghi.length) { items = i2; nghi = n2; } } catch (e) { /* lỗi lần soát lại → giữ kết quả lần đầu */ } }
         F.items = items; F.issues = nghi;
         F.st = (nghi.length ? `⚠ còn ${nghi.length} chỗ nghi sai · ` : '✔ ') + Math.round((Date.now() - t0) / 1000) + 's · ' + items.map(j => ({ td_luyke: 'Thi đua lũy kế', td_ngay: 'Thi đua ngày', nganh: 'Ngành hàng', nv_ngay: 'NV trong ngày', nv_luyke: 'Thẻ ' + (j.ten || 'NV'), khac: 'Ảnh khác' }[j.loai] || j.loai) + (j.rows ? ` ${j.rows.length} dòng` : '')).join(', ');
-      } catch (e) { F.err = 1; F.st = errMsg(e) + ' · bấm AI đọc số để thử lại'; }
+      } catch (e) { F.err = 1; F.st = (QT.test(errMsg(e)) ? 'AI Google đang quá tải, đã tự thử lại 4 lần' : errMsg(e)) + ' · đợi 1–2 phút rồi bấm AI đọc số (chỉ đọc lại ảnh lỗi)'; }
       render(v, []);
     };
-    await Promise.all([0, 1, 2].map(async () => { while (qi < todo.length) await one(todo[qi++]); }));
+    await Promise.all([0, 1].map(async () => { while (qi < todo.length) await one(todo[qi++]); }));   // 2 ảnh cùng lúc cho đỡ dồn yêu cầu
     U.busy = false; U.items = [].concat(...U.files.filter(f => f.items).map(f => f.items)).filter(i => i.loai !== 'khac');
     if (U.items.length) { U.kind = doanLoai(U.items); U.draft = ghep(); } else toast('Chưa đọc được bảng số nào', 'err');
     hẹnTựLưu(v);
