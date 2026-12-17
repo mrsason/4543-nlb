@@ -25,9 +25,7 @@ export async function render(v) {
   const over = live.filter(j => stateOf(j).k === 'over'), done = live.filter(j => j.status === 'done');
   const IT = gom(jobs, can, bai);
   let h = `<div class="upd">${DOWL[dowOf(t)]}, ${dm(t)}</div>`;
-  // 📊 tab Số liệu đặt ngay trong Bàn điều hành
   const c = lk();
-  h += `<div id="qlSo" class="qlso"><div class="loading"><i></i><i></i><i></i></div></div>`;
   h += `<div class="mini2">${vdMini(c)}${treMini(tre, t)}</div>` + aiBox() + inboxHTML(IT, jobs);
   h += `<div class="hot k2"><button class="h1 ${over.length ? 'low' : 'ok'} ${XEM === 'over' ? 'on' : ''}" data-xem="over"><b>${over.length}</b><span>Việc quá hạn</span></button>
     <button class="h2 ${XEM === 'all' ? 'on' : ''}" data-xem="all"><b>${done.length}/${live.length}</b><span>Việc đã xong</span></button></div>`;
@@ -60,9 +58,7 @@ export async function render(v) {
     <button class="btn wide" data-go="giao/new">➕ Giao việc</button>`, 'g');
 
   v.innerHTML = h; aiBind(v, () => render(v));
-  import('./solieu.js').then(m => m.render(v.querySelector('#qlSo'), [])).catch(e => { const d = v.querySelector('#qlSo'); if (d) d.innerHTML = empty('Lỗi tải số liệu: ' + esc(e.message || e)); });
   v.onclick = e => {
-    if (e.target.closest('#qlSo')) return;   // vùng Số liệu tự xử lý bấm
     const x = e.target.closest('[data-xem]'); if (x) { const n = x.dataset.xem || null; XEM = XEM === n ? null : n; return render(v).then(() => v.querySelector('.hot + .card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
     if (e.target.closest('[data-tre]') && tre) return treSheet(tre, t);
