@@ -30,7 +30,7 @@ export async function render(v) {
   if (cho.length) h += `<div class="note">🤖 AI đang soát ${cho.length} bài vừa lấy…</div>`;
   h += card(`📣 Đang cho NV share (${dang.length})`, (dang.length ? dang.map(b => `<div class="bs-p sm">${baiImg(b, 'sm')}<div class="bs-x">
       <b>${b.src === 'ghim' ? '<span class="bs-pin">GHIM</span>' : ''}${esc(b.t)}</b>${b.tt ? `<div class="bs-tt">${esc(b.tt)}</div>` : ''}
-      <div class="bs-m">${b.src === 'ghim' ? 'Link anh ghim' : (b.xet_by === 'ai' ? '🤖 AI duyệt' : '✅ Anh duyệt') + ' · lấy ' + esc(gio(b.luc))}</div></div>
+      <div class="bs-m">${b.src === 'ghim' ? 'Link anh ghim' : (b.xet_by === 'ai' ? '🤖 AI duyệt' : b.xet_by === 'fb' ? '📘 Anh tự đăng' : '✅ Anh duyệt') + ' · lấy ' + esc(gio(b.luc))}</div></div>
       <div class="bs-a col"><a class="btn sm ghost" href="${esc(b.u)}" target="_blank" rel="noopener">↗</a><button class="btn sm ghost red" data-x="go" data-k="${esc(b.k)}">Gỡ</button></div></div>`).join('') : empty('Chưa có bài nào.'))
     + `<div class="bs-pinrow"><input id="bsu" inputmode="url" placeholder="Dán link bài Facebook để ghim…"><button class="btn sm" id="bsg">📌 Ghim</button></div>
       <button class="btn wide ghost" id="bsl">🔄 Lấy bài trang nguồn ngay</button>
