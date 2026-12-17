@@ -143,6 +143,9 @@ async function real() {
     async baiXet(k, act) { chk(await sb.rpc('bai_xet', { p_k: k, p_act: act })); },
     async baiGhim(u, t) { return chk(await sb.rpc('bai_ghim', { p_u: u, p_t: t || null })); },
     async baiLay() { return api.fn('bai_lay'); },
+    async repostList() { return chk(await sb.from('repost').select('id,page,src_url,src_time,bai,imgs,status,ly_do,fb_url,lay_at,xet_by').not('status', 'in', '(cu,moi)').order('lay_at', { ascending: false }).limit(30)); },
+    async repostDang(id, bai) { return api.fn('repost_dang', { id, bai }); },
+    async repostBo(id) { return api.fn('repost_bo', { id }); },
     async aiLenh(p) { return api.fn('ai_lenh', p); },
     async nhan(to, title, body, url) { return api.fn('nhan', { to, title, body, url }); },
     async nhacAdd(rows) { chk(await sb.from('nhac').insert(rows)); },
@@ -232,6 +235,11 @@ async function demo() {
     { k: 'p7', t: 'Máy lọc nước RO – lắp tận nhà', tt: 'Máy lọc nước 10 lõi nóng lạnh, trả chậm 0%.', u: 'https://www.facebook.com/', img: pic('💧', '#0b6b33', '#7fd8a3'), src: 'auto', status: 'dang', hien: true, luc: today + ' 09:00', xet_by: 'ai' },
     { k: 'p6', t: 'Tủ lạnh inverter giá tốt', tt: 'Tủ lạnh 2 cánh inverter, giảm thêm khi trả chậm.', u: 'https://www.facebook.com/', img: pic('❄️', '#6a3fb5', '#c9a6ff'), src: 'auto', status: 'dang', hien: true, luc: addDays(today, -1) + ' 13:00', xet_by: 'ai' },
     { k: 'p5', t: 'Loa karaoke ưu đãi', u: 'https://www.facebook.com/', img: pic('🔊', '#2c6f8f', '#9fe0f5'), src: 'auto', status: 'go', hien: false, luc: addDays(today, -2) + ' 09:00', xet_by: 'ai' }];
+  const RP = [
+    { id: 'r1', page: 'Cửa Hàng Điện Máy Điện Thắng Bắc', src_url: 'https://www.facebook.com/', bai: '🧊 TỦ LẠNH INVERTER 2 CÁNH – TIẾT KIỆM ĐIỆN\nNgăn đá lớn, làm lạnh nhanh, vận hành êm.\n💰 Giá chỉ 8.990.000đ\nGhé shop xem máy và nhận tư vấn.\n📍 Điện Máy Xanh – 251 Nguyễn Lương Bằng (Ngã 3 Nguyễn Chánh), P. Liên Chiểu, Đà Nẵng\n🗺️ Dẫn đường: https://maps.app.goo.gl/44cs4Fyzo4LKq88q6',
+      imgs: [{ u: pic('❄️', '#6a3fb5', '#c9a6ff') }, { u: pic('🏪', '#c43a66', '#ffb36b'), bo: '144 Ngô Thì Nhậm, TP. Đà Nẵng' }], status: 'giu', ly_do: 'Ảnh có tên / địa chỉ / SĐT shop khác – ảnh 2: 144 Ngô Thì Nhậm', lay_at: new Date().toISOString() },
+    { id: 'r2', page: 'cuahangdientugiatot.dn', bai: '📺 TIVI 4K 55 INCH – HÌNH ẢNH SẮC NÉT\n💰 Giá 9.990.000đ', imgs: [{ u: pic('📺', '#1f4e9c', '#5aa0ff') }], status: 'dang', fb_url: 'https://www.facebook.com/', xet_by: 'ai', lay_at: new Date(Date.now() - 3600e3).toISOString() },
+    { id: 'r3', page: 'cuahangdientugiatot.dn', status: 'bo', ly_do: 'Bài video', lay_at: new Date(Date.now() - 7200e3).toISOString() }];
   const rounds = [{ id: 1, from_d: addDays(today, -1), to_d: addDays(today, 2), deadline: ts(addDays(today, -1), '10:00'), note: 'Kỳ thử', created_by: 'ql', dt: true, tdt: true, mon: ['Máy lọc nước'], nv: null },
     { id: 2, from_d: '2026-12-02', to_d: '2026-12-04', deadline: ts('2026-12-02', '10:00'), note: 'Kỳ đầu tháng', created_by: 'ql', dt: true, mon: ['Máy lọc nước', 'Tủ lạnh, Tủ đông, Tủ mát', 'Sim + VAS'], nv: ['nv1', 'nv2', 'nv3', 'nv4'] }];
   const HD = { 'Máy lọc nước': 'Tư vấn máy lọc nước cho 3 khách mua tủ lạnh/máy giặt, chụp ảnh lúc tư vấn', 'Tủ lạnh, Tủ đông, Tủ mát': 'Gọi lại 5 khách đã hỏi giá tủ lạnh, chụp danh sách cuộc gọi', 'Sim + VAS': 'Mời 100% khách mua điện thoại mua kèm sim, chụp phiếu' };
@@ -294,7 +302,7 @@ async function demo() {
     async assign(p) { const b = uid(); for (const s of p.staff) for (const d of p.days) J.push({ id: seq++, title: p.title, icon: p.icon || '📌', cat: p.cat || 'khac', staff_id: s, day: d, open_at: ts(d, p.open_hm || '00:00'), due_at: ts(d, p.due_hm || '21:30'), proof: p.proof || 'photo', min_photos: +p.min_photos || 1, max_photos: +p.max_photos || 5, note: p.note, link: p.link, route_id: p.route_id, ref: p.ref, nhom: p.cat === 'toroi' ? 'Tờ rơi' : p.cat === 'roadshow' ? 'Roadshow' : 'Việc được giao', status: 'todo', photos: [], batch: b });
       if (p.route_id) { /* demo: đánh dấu khi xong */ } return { batch: b, n: p.staff.length * p.days.length }; },
     async notify() { }, async updateJob(id, patch, grp) { J.filter(j => grp ? j.grp === grp : j.id === id).forEach(j => Object.assign(j, patch)); }, async deleteJob(id) { J = J.filter(j => j.id !== id); },
-    async setSetting() { }, async setPrivate() { }, async privateStatus() { return { GEMINI_KEY: false }; },
+    async setSetting() { }, async setPrivate() { }, async privateStatus() { return { GEMINI_KEY: false, APIFY_TOKEN: true, APIFY_TOKEN_2: false, FB_PAGE_TOKEN: false }; },
     async kdSheet() { throw new Error('Bản xem thử: hãy chọn file Excel'); }, async kdLuu(p) { KV.kd = { ...(KV.kd || {}), ...p }; },
     async treThang() { const m = treTu(today), now = new Date();
       return S.filter(s => s.role === 'nv').map(s => { const js = J.filter(j => j.staff_id === s.id && j.day >= m && j.day <= today), tre = js.filter(j => j.status === 'done' && j.late).length, qh = js.filter(j => j.status === 'todo' && new Date(j.due_at) < now).length;
@@ -305,7 +313,10 @@ async function demo() {
     async baiList() { return BAI; },
     async baiXet(k, act) { const b = BAI.find(x => x.k === k); if (b) { b.status = act; b.xet_by = 'ql'; } },
     async baiGhim(u, t) { if (!/^https:\/\/(www\.)?facebook\.com\//.test(u)) throw new Error('Dán link bài Facebook (https://facebook.com/...)'); BAI.unshift({ k: 'pin:' + u, t: t || 'Link anh Kha ghim', u, src: 'ghim', status: 'dang', hien: true, luc: today + ' 10:00' }); },
-    async baiLay() { return { n: 0 }; },
+    async baiLay() { return { n: 0, apify: 'bản thử' }; },
+    async repostList() { return RP; },
+    async repostDang(id) { const x = RP.find(r => r.id === id); if (x) x.status = 'dang'; return { url: '#' }; },
+    async repostBo(id) { const x = RP.find(r => r.id === id); if (x) x.status = 'xoa'; },
     async aiLenh(p) { await wait(0, 900); const t = vnDate(), d = addDays(t, 4), d0 = addDays(t, 3);
       if (!/kiểm kê/i.test(p.text || '')) return { tra_loi: 'Bản thử (demo): Trợ lý AI chỉ chạy thật trên app.', hoi_lai: null, viec: [], nhac: [], sua_mau: [], mau_moi: [] };
       return { tra_loi: 'Em tách được 3 việc và 3 mốc nhắc:', hoi_lai: null,

@@ -1,4 +1,4 @@
-/* ⚙️ Cài đặt (QL): đồng bộ kho số, lưu ảnh vào Google Drive, khoá AI */
+/* ⚙️ Cài đặt (QL): đồng bộ kho số, lưu ảnh vào Google Drive, khoá AI, khoá đăng bài fanpage */
 import { api } from '../api.js';
 import { S, loadAll } from '../state.js';
 import { esc, card, toast, errMsg, when, confirmBox } from '../ui.js';
@@ -34,6 +34,12 @@ export async function render(v) {
     <label class="fl">Dán khoá Gemini (lấy ở aistudio.google.com → Get API key, hoặc khoá đang dùng cho web Dữ Liệu 4543)</label>
     <input id="gk" type="password" placeholder="AIza…" autocomplete="off"><button class="btn wide ghost" id="gss">Lưu khoá</button>
     <p class="mut sm">Khoá lưu trên máy chủ, web không đọc lại được.</p>`, 'p')
+  + card('3 · Đăng bài fanpage (trang nguồn → fanpage shop)', `<p>Máy chủ app tự lấy bài 2 trang nguồn lúc 9:00 và 14:15 (Apify), AI viết lại rồi đăng lên fanpage shop bằng token trang — không cần mở máy tính, không qua GitHub / Telegram.</p>
+    <div class="kps k3">${[['APIFY_TOKEN', 'Apify 1'], ['APIFY_TOKEN_2', 'Apify 2 (dự phòng)'], ['FB_PAGE_TOKEN', 'Token trang FB']].map(([k, l]) => `<div class="kp ${ps[k] ? 'ok' : 'low'}"><div class="l">${l}</div><div class="v sm">${ps[k] ? 'Đã có' : 'Chưa có'}</div></div>`).join('')}</div>
+    ${[['APIFY_TOKEN', 'Khoá Apify tài khoản 1 (console.apify.com → Settings → API & Integrations)', 'apify_api_…'], ['APIFY_TOKEN_2', 'Khoá Apify tài khoản 2 – dự phòng khi tài khoản 1 hết tiền', 'apify_api_…'],
+      ['FB_PAGE_TOKEN', 'Token trang Facebook không hết hạn (token đang dùng cho bot GitHub, xem Hướng dẫn bước 4)', 'EAA…']].map(([k, l, ph]) =>
+      `<label class="fl">${l}</label><div class="bs-pinrow"><input data-pk="${k}" type="password" placeholder="${ph}" autocomplete="off"><button class="btn sm" data-pks="${k}">Lưu</button></div>`).join('')}
+    <p class="mut sm">Khoá lưu trên máy chủ, web không đọc lại được. Duyệt / sửa bài bị giữ ở 📣 Bài share Facebook.</p>`, 'g')
   + card('ℹ️ Đăng nhập', `<p>NV/PG: chọn tên → mật khẩu mặc định <b>4543</b>, tự đổi trong ☰ Thêm.</p><p>Quản lý: chọn 🔑 Quản lý → mật khẩu chung của anh. Mật khẩu chung này cũng vào được tài khoản của mọi NV/PG.</p>`, 'b');
   const gsr = v.querySelector('#gsr'); if (gsr) gsr.onclick = async () => { if (!await confirmBox('Xoá mã nối cũ? Sau đó chạy lại ketNoiApp4543 trong Apps Script.', 'Nối lại')) return;
     try { await api.gsNoiLai(); await loadAll(true); toast('Đã xoá mã nối cũ', 'ok'); render(v); } catch (e) { toast(errMsg(e), 'err'); } };
@@ -44,6 +50,8 @@ export async function render(v) {
   v.querySelector('#ds').onclick = async () => { const u = v.querySelector('#du').value.trim();
     if (u && !/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(u)) return toast('URL phải dạng https://script.google.com/macros/s/…/exec', 'err');
     try { await api.setSetting('DRIVE_URL', u || null); await loadAll(true); toast('Đã lưu', 'ok'); render(v); } catch (e) { toast(errMsg(e), 'err'); } };
+  v.querySelectorAll('[data-pks]').forEach(b => b.onclick = async () => { const k = b.dataset.pks, val = v.querySelector(`[data-pk="${k}"]`).value.trim(); if (!val) return toast('Dán khoá trước', 'err');
+    try { await api.setPrivate(k, val); toast('Đã lưu', 'ok'); render(v); } catch (e) { toast(errMsg(e), 'err'); } });
   v.querySelector('#gss').onclick = async () => { const k = v.querySelector('#gk').value.trim(); if (!k) return toast('Dán khoá trước', 'err');
     try { await api.setPrivate('GEMINI_KEY', k); toast('Đã lưu khoá', 'ok'); render(v); } catch (e) { toast(errMsg(e), 'err'); } };
 }
