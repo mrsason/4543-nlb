@@ -493,3 +493,5 @@ table.tgt tr.tang td{background:#f0faf4}table.tgt tr.giam td{background:#fff5f5}
 .rnv summary::-webkit-details-marker{display:none}.rnv summary span{font-size:12.5px;color:var(--mut)}.rnv summary span i{font-style:normal;font-weight:700}
 .rnv summary::after{content:'›';color:#9aa6b4;font-weight:800;transition:transform .15s}.rnv[open] summary::after{transform:rotate(90deg)}
 .rnv .jobs{padding:0 8px 8px}
+.note.yc{background:#fff4e5;color:#7a4300;border-left:4px solid #f0a020}.note.yc ul{margin:4px 0 0;padding-left:18px}.note.yc.old{background:#fffaf0}
+.yc-b{width:100%;margin-bottom:8px;background:#d97706}.yc-f{background:#fff8ec;border-radius:12px;padding:10px;margin-bottom:10px}.yc-f textarea{width:100%;margin-bottom:6px}.yc-c{display:flex;align-items:center;gap:8px;font-size:14px;margin:4px 0 8px}.yc-c input{width:18px;height:18px}
