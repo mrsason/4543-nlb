@@ -123,7 +123,7 @@ export async function render(v, [sub]) {
   v.onclick = e => {
     const sb = e.target.closest('[data-seg] button');
     if (sb) { const g = sb.closest('[data-seg]').dataset.seg;
-      if (g === 'so') { TAB = sb.dataset.v; history.replaceState(null, '', '#so/' + TAB); stopAuto(); return loadAll().catch(() => 0).then(() => render(v, [])); }
+      if (g === 'so') { TAB = sb.dataset.v; if (v.id !== 'qlSo') history.replaceState(null, '', '#so/' + TAB); stopAuto(); return loadAll().catch(() => 0).then(() => render(v, [])); }
       if (g === 'rtk') { RTK = sb.dataset.v; return render(v, []); }
       if (g === 'kind' && U.items) { stopAuto(); U.kind = sb.dataset.v; U.draft = ghep(); return render(v, []); }
     }
@@ -285,11 +285,11 @@ async function act(a, btn, v) {
     const warn = D.warn.filter(w => w[0] !== 'THÔNG TIN').slice(0, 40), ten = `${KIND[D.kind]} ${D.key.split('|')[1].slice(8, 10)}/${D.key.split('|')[1].slice(5, 7)}`;
     U.files = []; U.draft = U.items = null; TAB = D.kind === 'lk' ? 'st' : 'rt';
     LKD = D.kind === 'lk' ? D.key.slice(3) : null; RTK = D.kind === 'rt' ? D.key : null;
-    const h = '#so/' + TAB; if (location.hash !== h) history.replaceState(null, '', h);
+    const h = '#so/' + TAB; if (v.id !== 'qlSo' && location.hash !== h) history.replaceState(null, '', h);
     render(v, [TAB]); window.scrollTo(0, 0);
     toast(`Đã lưu ${ten}${r.cu ? ' (thay bản cũ, bản cũ vẫn cất lại)' : ''}`, 'ok');
     // 2) chạy nền: tải lại số từ máy chủ + ghi sang Dữ Liệu 4543 / Kho số 4543
-    loadAll(true).then(() => { if (document.body.contains(v) && location.hash.startsWith('#so')) render(v, []); }).catch(() => 0);
+    loadAll(true).then(() => { if (document.body.contains(v) && (v.id === 'qlSo' || location.hash.startsWith('#so'))) render(v, []); }).catch(() => 0);
     api.soGs(D.key, warn).then(g => {
       if (g && g.ok) toast('Đã ghi sang Dữ Liệu 4543' + (g.kho ? ' + Kho số 4543' : '') + (g.note ? ' · ' + g.note : ''), 'ok');
       else toast('Google Sheet chưa nhận, máy chủ tự ghi lại trong ít phút' + (g && g.error ? ' (' + g.error + ')' : ''));

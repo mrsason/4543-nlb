@@ -1,11 +1,11 @@
 /* 🔔 Cần anh duyệt: AI báo lỗi · NV xin bỏ trễ · việc quá hạn · bài share khả nghi */
 import { api } from '../api.js';
-import { nameOf } from '../state.js';
+import { nameOf, staffById } from '../state.js';
 import { esc, sheet, toast, errMsg, vnHM, dm, zoom } from '../ui.js';
 import { stateOf } from '../jobs.js';
 import { go } from '../app.js';
 
-const ten = id => String(nameOf(id) || id || '').split(' ').pop();
+const ten = id => staffById(id)?.ten || nameOf(id) || id || '?';   // họ tên đầy đủ để biết rõ ai nộp
 const phut = j => Math.max(1, Math.round((new Date(j.done_at) - new Date(j.due_at)) / 60e3));
 const phutTxt = m => m >= 60 ? Math.floor(m / 60) + ' giờ ' + (m % 60 ? m % 60 + ' phút' : '') : m + ' phút';
 
@@ -51,13 +51,13 @@ export function duyetSheet(it, i, today, after) {
     const anh = (j.photos || []).map(p => `<img src="${esc(p.u)}" data-z="${esc(p.u)}" alt="ảnh">`).join('');
     const tt = `<div class="dv-t"><b>${esc(j.icon || '📌')} ${esc(j.title)}</b><small>${dm(j.day)} · hạn ${vnHM(j.due_at)}</small></div>`;
     let h = '';
-    if (x.k === 'ai') h = tt + `<div class="dv-who">${esc(nameOf(j.done_by))} · nộp ${vnHM(j.done_at)} · ${j.late ? '<b class="mid-t">trễ ' + phutTxt(phut(j)) + '</b>' : 'đúng hạn'}</div>
+    if (x.k === 'ai') h = tt + `<div class="dv-who">👤 Người nộp: <b>${esc(ten(j.done_by || j.staff_id))}</b> · nộp ${vnHM(j.done_at)} · ${j.late ? '<b class="mid-t">trễ ' + phutTxt(phut(j)) + '</b>' : 'đúng hạn'}</div>
       <div class="dv-why"><b>🤖 AI thấy lỗi:</b> ${esc(j.ai_note || '(không ghi lý do)')}</div>${anh ? `<div class="thumbs">${anh}</div>` : '<div class="mut sm">Không có ảnh.</div>'}
       ${j.done_note ? `<div class="dv-note">📝 NV ghi: "${esc(j.done_note)}"</div>` : ''}
       <div class="dv-a"><button class="btn" data-a="aiok">✅ Đúng, cho qua</button><button class="btn ghost danger" data-a="lai">↩️ Bắt nộp lại</button>
       ${j.late ? '' : '<button class="btn ghost" data-a="tre">⏰ Tính trễ</button>'}<button class="btn ghost" data-a="nhan">💬 Nhắn NV</button></div>
       <p class="mut sm">"Cho qua" → AI ghi nhớ, lần sau không báo lỗi tương tự ở việc này.</p>`;
-    if (x.k === 'xin') h = tt + `<div class="dv-who">${esc(nameOf(j.done_by || j.staff_id))} · nộp ${vnHM(j.done_at)} · <b class="mid-t">trễ ${phutTxt(phut(j))}</b></div>
+    if (x.k === 'xin') h = tt + `<div class="dv-who">👤 Người nộp: <b>${esc(ten(j.done_by || j.staff_id))}</b> · nộp ${vnHM(j.done_at)} · <b class="mid-t">trễ ${phutTxt(phut(j))}</b></div>
       <div class="dv-why x"><b>🙏 Lý do xin bỏ trễ:</b> ${esc(j.xin_mien)}</div>${anh ? `<div class="thumbs">${anh}</div>` : ''}
       <div class="dv-a"><button class="btn" data-a="mok">✅ Đồng ý bỏ trễ</button><button class="btn ghost danger" data-a="mno">✖ Vẫn tính trễ</button><button class="btn ghost" data-a="nhan">💬 Nhắn NV</button></div>`;
     if (x.k === 'qh') { const ds = qhNames(x, today);

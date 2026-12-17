@@ -20,20 +20,14 @@ let XEM = null;   // null: việc đang diễn ra · 'over': chỉ việc quá h
 export async function render(v) {
   const dv = sessionStorage.getItem('dmx-duyet'); sessionStorage.removeItem('dmx-duyet');
   const t = vnDate(); await api.generate(t);
-  const [jobs, rounds, tre, bai, can] = await Promise.all([api.jobs(t), api.rounds().catch(() => []), api.treThang().catch(() => null), api.baiList().catch(() => null), api.canDuyet().catch(() => [])]);
+  const [jobs, tre, bai, can] = await Promise.all([api.jobs(t), api.treThang().catch(() => null), api.baiList().catch(() => null), api.canDuyet().catch(() => [])]);
   const seenG = new Set(); const live = jobs.filter(j => j.status !== 'off' && (!j.grp || (!seenG.has(j.grp) && seenG.add(j.grp))));
   const over = live.filter(j => stateOf(j).k === 'over'), done = live.filter(j => j.status === 'done');
   const IT = gom(jobs, can, bai);
   let h = `<div class="upd">${DOWL[dowOf(t)]}, ${dm(t)}</div>`;
-  // 📊 số liệu
-  const c = lk(), td = todayDT();
-  if (c) h += card('💰 Doanh thu', `<div class="kps k2">${td ? kpi(td.kind === 'rt' ? 'Hôm nay · ' + td.r.gio : 'Hôm nay (chốt)', fmt(td.r.stDT, 0) + `<small> / ${fmt(td.x.stT, 0)} tr</small>`, cls(td.r.stDT * td.x.Kh / td.x.stT * 100)) : kpi('Hôm nay', '–')}${kpi('% dự kiến tháng', pct(c.st.p), cls(c.st.p))}${kpi('Lũy kế', fmt(c.st.dt, 0) + '<small> tr</small>')}${kpi('Môn dự kiến về đích', c.st.monDK + '<small>/' + c.rows.length + '</small>')}</div>
-    ${bar(c.st.p, c.dq / c.N * 100)}<button class="link-btn" data-go="so">Xem chi tiết số liệu ›</button>`, 'b', 'Đến ' + dm(c.s.den));
-  const r = rounds.find(x => !roundInfo(x).ended);
-  if (r) { const cs = await api.commitments([r.id]); const nv = workers().filter(s => s.role === 'nv');
-    const st = nv.map(s => statusOf(r, cs.find(x => x.staff_id === s.id), s));
-    h += card('🎯 Cam kết doanh thu', `<div class="kps k4">${kpi('Đã cam kết', cs.length + '/' + nv.length)}${kpi('Đạt', st.filter(x => x.k === 'dat').length, 'ok')}${kpi('Kịp', st.filter(x => x.k === 'kip').length, 'ok')}${kpi('Chậm', st.filter(x => x.k === 'cham').length, 'mid')}</div><button class="link-btn" data-go="so/cm">Xem từng người ›</button>`, 'p', `${dm(r.from_d)} → ${dm(r.to_d)}`);
-  } else h += card('🎯 Cam kết doanh thu', `<p class="mut">Chưa có kỳ cam kết đang chạy.</p><button class="btn wide ghost" data-go="so/cm">Mở kỳ cam kết</button>`, 'p');
+  // 📊 tab Số liệu đặt ngay trong Bàn điều hành
+  const c = lk();
+  h += `<div id="qlSo" class="qlso"><div class="loading"><i></i><i></i><i></i></div></div>`;
   h += `<div class="mini2">${vdMini(c)}${treMini(tre, t)}</div>` + aiBox() + inboxHTML(IT, jobs);
   h += `<div class="hot k2"><button class="h1 ${over.length ? 'low' : 'ok'} ${XEM === 'over' ? 'on' : ''}" data-xem="over"><b>${over.length}</b><span>Việc quá hạn</span></button>
     <button class="h2 ${XEM === 'all' ? 'on' : ''}" data-xem="all"><b>${done.length}/${live.length}</b><span>Việc đã xong</span></button></div>`;
@@ -66,7 +60,9 @@ export async function render(v) {
     <button class="btn wide" data-go="giao/new">➕ Giao việc</button>`, 'g');
 
   v.innerHTML = h; aiBind(v, () => render(v));
+  import('./solieu.js').then(m => m.render(v.querySelector('#qlSo'), [])).catch(e => { const d = v.querySelector('#qlSo'); if (d) d.innerHTML = empty('Lỗi tải số liệu: ' + esc(e.message || e)); });
   v.onclick = e => {
+    if (e.target.closest('#qlSo')) return;   // vùng Số liệu tự xử lý bấm
     const x = e.target.closest('[data-xem]'); if (x) { const n = x.dataset.xem || null; XEM = XEM === n ? null : n; return render(v).then(() => v.querySelector('.hot + .card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
     if (e.target.closest('[data-tre]') && tre) return treSheet(tre, t);
