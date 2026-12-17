@@ -34,7 +34,7 @@ export async function render(v) {
     <label class="fl">Dán khoá Gemini (lấy ở aistudio.google.com → Get API key, hoặc khoá đang dùng cho web Dữ Liệu 4543)</label>
     <input id="gk" type="password" placeholder="AIza…" autocomplete="off"><button class="btn wide ghost" id="gss">Lưu khoá</button>
     <p class="mut sm">Khoá lưu trên máy chủ, web không đọc lại được.</p>`, 'p')
-  + card('3 · Đăng bài fanpage (trang nguồn → fanpage shop)', `<p>Máy chủ app tự lấy bài 2 trang nguồn lúc 9:00 và 14:15 (Apify), AI viết lại rồi đăng lên fanpage shop bằng token trang — không cần mở máy tính, không qua GitHub / Telegram.</p>
+  + card('3 · Đăng bài fanpage (trang nguồn → fanpage shop)', `<p>Máy chủ app tự lấy bài 2 trang nguồn lúc 9:00 và 15:00 (Apify), AI viết lại rồi đăng lên fanpage shop bằng token trang — không cần mở máy tính, không qua GitHub / Telegram.</p>
     <div class="kps k3">${[['APIFY_TOKEN', 'Apify 1'], ['APIFY_TOKEN_2', 'Apify 2 (dự phòng)'], ['FB_PAGE_TOKEN', 'Token trang FB']].map(([k, l]) => `<div class="kp ${ps[k] ? 'ok' : 'low'}"><div class="l">${l}</div><div class="v sm">${ps[k] ? 'Đã có' : 'Chưa có'}</div></div>`).join('')}</div>
     ${[['APIFY_TOKEN', 'Khoá Apify tài khoản 1 (console.apify.com → Settings → API & Integrations)', 'apify_api_…'], ['APIFY_TOKEN_2', 'Khoá Apify tài khoản 2 – dự phòng khi tài khoản 1 hết tiền', 'apify_api_…'],
       ['FB_PAGE_TOKEN', 'Token trang Facebook không hết hạn (token đang dùng cho bot GitHub, xem Hướng dẫn bước 4)', 'EAA…']].map(([k, l, ph]) =>
