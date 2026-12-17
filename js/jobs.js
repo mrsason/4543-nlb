@@ -8,6 +8,7 @@ export function stateOf(j, now = Date.now()) {
   if (j.status === 'off') return { k: 'off', t: j.off_reason || 'Miễn', c: 'na' };
   if (j.status === 'done') { const by = j.grp && j.done_by && j.done_by !== j.staff_id ? nameOf(j.done_by) + ' ' : '';
     if (j.ai_status === 'bad') return { k: 'late', t: '🤖 Báo cáo cần xem', c: 'low' };
+    if (j.ai_status === 'ql_sai') return { k: 'late', t: '✍️ QL nhận xét sai', c: 'low' };
     return j.late ? { k: 'late', t: by + 'nộp trễ ' + vnHM(j.done_at), c: 'mid' } : { k: 'done', t: (by ? by + 'xong ' : 'Xong ') + vnHM(j.done_at), c: 'ok' }; }
   const o = new Date(j.open_at).getTime(), d = new Date(j.due_at).getTime();
   if (now < o - 5 * 60e3) return { k: 'wait', t: 'Mở lúc ' + vnHM(j.open_at), c: 'na' };
@@ -58,6 +59,8 @@ export async function openSubmit(j, after) {
     <div class="mut">${esc(nameOf(j.staff_id))} · Mở ${vnHM(j.open_at)} · Hạn ${when(j.due_at)}</div></div><span class="chip ${st.c}">${esc(st.t)}</span></div>
     ${j.grp ? `<div class="note grp">👥 <b>Việc chung của ca</b>${mates.length ? ': ' + mates.map(esc).join(', ') : ''}. Chỉ cần 1 người nộp ảnh là xong cho cả ca.</div>` : ''}
     ${j.note ? `<div class="note">${esc(j.note).replace(/\n/g, '<br>')}</div>` : ''}
+    ${j.ql_yc ? `<div class="note yc">✍️ <b>Quản lý nhận xét${j.ql_yc_at ? ' ' + vnHM(j.ql_yc_at) : ''}:</b> ${esc(j.ql_yc).replace(/\n/g, '<br>')}${j.status !== 'done' ? '<br><small>Sửa đúng theo nhận xét rồi nộp lại.</small>' : ''}</div>` : ''}
+    ${j.status !== 'done' && j.status !== 'off' ? '<div id="ycc"></div>' : ''}
     ${j.ai_check && j.status !== 'done' ? `<div class="mut sm">🤖 AI sẽ xem ảnh có đúng việc không. Chụp rõ nội dung công việc.</div>` : ''}
     ${j.cat === 'share' ? `<div class="ddp" id="ddp"><div class="mut sm">⏳ Đang lấy 5 bài mới nhất…</div></div>` : j.link ? `<a class="btn ghost wide" href="${esc(j.link)}" target="_blank" rel="noopener">🔗 Mở link ${j.cat === 'toroi' ? 'bản đồ tuyến' : ''} ↗</a>` : ''}`;
   let body = head;
@@ -81,6 +84,7 @@ export async function openSubmit(j, after) {
   }
   const sh = sheet(body, { title: 'Việc' });
   if (j.cat === 'share') baiShare(sh.el.querySelector('#ddp'), j.link);
+  ycCu(j, sh.el.querySelector('#ycc'));
   sh.el.addEventListener('click', e => { const z = e.target.closest('[data-z]'); if (z) zoom(z.dataset.z); });
   const xb = sh.el.querySelector('#xin'); xb && xb.addEventListener('click', async () => { const ly = sh.el.querySelector('#xly').value.trim(); if (!ly) return toast('Nhập lý do trước');
     xb.disabled = true; try { await api.xinMien(j.id, ly); toast('Đã gửi quản lý duyệt', 'ok'); sh.close(); after && after(); } catch (err) { toast(errMsg(err), 'err'); xb.disabled = false; } });
@@ -103,8 +107,8 @@ export async function openSubmit(j, after) {
 /* ---------- nút quản lý (QL) ---------- */
 function manageButtons(j, sh, after) {
   const box = document.createElement('div'); box.className = 'mg';
-  box.innerHTML = `<div class="sec-t">Quản lý</div><div class="row3">
-    ${j.ai_status === 'bad' ? '<button class="btn" data-a="aiok">✅ Báo cáo đúng (AI học)</button>' : ''}
+  box.innerHTML = `<div class="sec-t">Quản lý</div>${j.status === 'done' ? '<button class="btn yc-b wide" data-a="yc">✍️ Yêu cầu · nhận xét chỗ sai</button>' : ''}<div class="row3">
+    ${j.ai_status === 'bad' || j.ai_status === 'ql_sai' ? '<button class="btn" data-a="aiok">✅ Báo cáo đúng (AI học)</button>' : ''}
     ${j.status !== 'off' ? '<button class="btn ghost" data-a="off">🆓 Miễn</button>' : '<button class="btn ghost" data-a="reopen">↩️ Bỏ miễn</button>'}
     ${j.status === 'done' ? `<button class="btn ghost" data-a="reopen">${j.ai_status === 'bad' ? '↩️ Bắt nộp lại' : '↩️ Mở lại'}</button>` : '<button class="btn ghost" data-a="due">⏰ Đổi hạn</button>'}
     <button class="btn ghost danger" data-a="del">🗑️ Xoá</button></div>`;
@@ -112,6 +116,7 @@ function manageButtons(j, sh, after) {
   box.addEventListener('click', async e => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     try {
+      if (a === 'yc') { yeuCauBox(j, box, sh, after); return; }
       if (a === 'aiok') { await api.updateJob(j.id, { ai_status: 'ok_ql' }, j.grp); toast('Đã ghi nhận: AI sẽ không báo lỗi "' + (j.ai_note || '').slice(0, 40) + '" ở việc này nữa', 'ok'); }
       if (a === 'off') await api.updateJob(j.id, { status: 'off', off_reason: 'QL miễn' }, j.grp);
       if (a === 'reopen') await api.updateJob(j.id, { status: 'todo', off_reason: null, done_at: null, done_by: null, late: false, photos: [], remind_at: null, overdue_at: null, ai_status: null, ai_note: null, ai_tries: 0, ai_pushed_at: null }, j.grp);
@@ -123,5 +128,32 @@ function manageButtons(j, sh, after) {
       toast('Đã cập nhật', 'ok'); sh.close(); after && after();
     } catch (err) { toast(errMsg(err), 'err'); }
   });
+}
+/* lưu ý QL từng nhận xét ở việc này (các lần trước) → NV xem trước khi nộp */
+async function ycCu(j, el) {
+  if (!el) return;
+  try { const L = (await api.ycCu(j.template_id, j.cat)).filter(n => n && n !== j.ql_yc); if (!L.length) return;
+    el.innerHTML = `<div class="note yc old">📌 <b>Lưu ý từ quản lý (lần trước):</b><ul>${L.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`; } catch (e) { }
+}
+
+/* QL: nhận xét báo cáo sai → gửi thẳng NV liên quan, AI ghi nhớ để soát lần sau */
+function yeuCauBox(j, box, sh, after) {
+  if (box.querySelector('.yc-f')) return box.querySelector('.yc-f textarea').focus();
+  const f = document.createElement('div'); f.className = 'yc-f';
+  f.innerHTML = `<textarea rows="3" placeholder="Chỗ nào sai, cần làm thế nào cho đúng… (vd: chưa lau sàn góc trái, ảnh phải thấy toàn quầy)"></textarea>
+    <label class="yc-c"><input type="checkbox" checked> Bắt nộp lại (hạn thêm 1 giờ)</label>
+    <button class="btn wide">📨 Gửi nhân viên</button>
+    <p class="mut sm">Nhận xét gửi thẳng tới ${j.grp ? 'các bạn trong ca' : esc(nameOf(j.done_by || j.staff_id))}. AI ghi nhớ để soát kỹ lỗi này ở việc này từ lần sau.</p>`;
+  box.querySelector('.yc-b').after(f); const ta = f.querySelector('textarea'); ta.focus();
+  const bt = f.querySelector('button');
+  bt.onclick = async () => { const t = ta.value.trim(); if (!t) return toast('Nhập nhận xét trước'); const lai = f.querySelector('input').checked;
+    bt.disabled = true; bt.textContent = 'Đang gửi…';
+    try { const r = await api.yeuCau(j.id, t, lai);
+      let dst = [r?.who || j.done_by || j.staff_id];
+      if (j.grp) try { dst = [...new Set([...dst, ...(await api.jobs(j.day)).filter(x => x.grp === j.grp).map(x => x.staff_id)])]; } catch (e) { }
+      const due = lai ? vnHM(new Date(Math.max(Date.now() + 3600e3, new Date(j.due_at).getTime())).toISOString()) : '';
+      await api.nhan(dst, (lai ? '↩️ Nộp lại: ' : '✍️ Nhận xét: ') + j.title, t + (lai ? ` · Nộp lại trước ${due}` : ''), './#home').catch(() => {});
+      toast(lai ? 'Đã gửi nhận xét · yêu cầu nộp lại' : 'Đã gửi nhận xét · AI đã ghi nhớ', 'ok'); sh.close(); after && after(); }
+    catch (e) { toast(errMsg(e), 'err'); bt.disabled = false; bt.textContent = '📨 Gửi nhân viên'; } };
 }
 export { compress };
