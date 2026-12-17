@@ -148,6 +148,8 @@ async function real() {
     async nhacAdd(rows) { chk(await sb.from('nhac').insert(rows)); },
     async canDuyet() { return chk(await sb.from('jobs').select('*').gte('day', addDays(vnDate(), -7)).or('and(ai_status.eq.bad,status.eq.done),and(xin_mien.not.is.null,xin_kq.is.null)').order('day', { ascending: false }).limit(60)); },
     async xinMien(id, ly) { chk(await sb.rpc('job_xin_mien', { p_id: id, p_ly: ly })); },
+    async yeuCau(id, note, lai) { return chk(await sb.rpc('job_yeu_cau', { p_id: id, p_note: note, p_lai: !!lai })); },
+    async ycCu(tpl, cat) { const r = await sb.rpc('yc_cu', { p_template: tpl || null, p_cat: cat || null }); return r.error ? [] : r.data || []; },
     async mienDuyet(id, ok) { chk(await sb.rpc('job_mien_duyet', { p_id: id, p_ok: ok })); },
     async rounds() { return chk(await sb.from('commit_rounds').select('*').gte('to_d', addDays(vnDate(), -45)).order('from_d', { ascending: false })); },
     async commitments(ids) { return ids.length ? chk(await sb.from('commitments').select('*').in('round_id', ids)) : []; },
@@ -195,7 +197,7 @@ async function demo() {
   T.slice(0, 3).forEach(t => { t.nhom = 'Hằng ngày'; t.scope = 'each'; }); T[3].nhom = 'Vào ca'; T[3].scope = 'each';
   const ts = (d, hm) => new Date(d + 'T' + hm + ':00+07:00').toISOString();
   const ph = (t, c) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400"><rect width="300" height="400" fill="${c}"/><text x="150" y="200" font-family="Arial" font-size="22" fill="#fff" text-anchor="middle">${t}</text></svg>`);
-  let J = [], seq = 1;
+  let J = [], seq = 1; const YC = [];
   const nowHM = new Date();
   for (const d of [addDays(today, -1), today]) for (const t of T.filter(x => x.scope !== 'shift')) for (const s of S.filter(x => x.role !== 'ql')) {
     const due = ts(d, t.due_hm), past = new Date(due) < nowHM, k = (s.sort * 7 + t.id * 3) % 10;
@@ -315,6 +317,9 @@ async function demo() {
     async nhacAdd() { },
     async canDuyet() { const t = vnDate(); return J.filter(j => j.day >= addDays(t, -7) && ((j.ai_status === 'bad' && j.status === 'done') || (j.xin_mien && !j.xin_kq))); },
     async xinMien(id, ly) { J.filter(j => j.id === id).forEach(j => { j.xin_mien = ly; j.xin_kq = null; }); },
+    async yeuCau(id, note, lai) { const j0 = J.find(j => j.id === id); const who = j0.done_by || j0.staff_id; YC.unshift({ t: j0.template_id, c: j0.cat, n: note });
+      J.filter(j => j0.grp ? j.grp === j0.grp : j.id === id).forEach(j => Object.assign(j, lai ? { status: 'todo', done_at: null, done_by: null, late: false, photos: [], ai_status: null, ai_note: null, due_at: new Date(Math.max(Date.now() + 3600e3, new Date(j.due_at).getTime())).toISOString() } : { ai_status: 'ql_sai', ai_note: note }, { ql_yc: note, ql_yc_at: new Date().toISOString() })); return { who }; },
+    async ycCu(tpl, cat) { return YC.filter(x => tpl ? x.t === tpl : x.c === cat).slice(0, 3).map(x => x.n); },
     async mienDuyet(id, ok) { J.filter(j => j.id === id).forEach(j => { j.xin_kq = ok ? 'ok' : 'no'; if (ok) j.late = false; }); },
     async rounds() { return rounds; }, async commitments(ids) { return C.filter(c => ids.includes(c.round_id)); },
     async commitSave(round, target, plan, td = []) { C = C.filter(c => !(c.round_id === round && c.staff_id === ME.id)); C.push({ round_id: round, staff_id: ME.id, target, plan, td, updated_at: new Date().toISOString() });
