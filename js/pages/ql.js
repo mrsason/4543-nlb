@@ -8,6 +8,17 @@ import { go } from '../app.js';
 import { treSheet, VOTAY } from './home.js';
 import { gom, inboxHTML, duyetSheet } from './duyet.js';
 import { aiBox, aiBind } from './troly.js';
+import { dangShare } from './bai.js';
+
+const baiCard = L => { if (!L) return ''; const g = L.filter(b => b.status === 'giu').length, d = dangShare(L).length;
+  return `<button class="note bs-qc" data-go="bai"><span>📣 <b>Bài share Facebook</b> · ${d} bài NV đang share${g ? ` · <b class="low-t">⚠️ ${g} bài chờ duyệt</b>` : ''}</span><b>›</b></button>`; };
+/* việc giao riêng (cam kết số…): gom theo từng NV, bấm để mở */
+const riengNV = list => { const by = {}; list.forEach(j => (by[j.staff_id] ||= []).push(j));
+  return Object.entries(by).sort((a, b) => S.staff.findIndex(x => x.id === a[0]) - S.staff.findIndex(x => x.id === b[0])).map(([id, L]) => {
+    const k = L.map(j => stateOf(j).k), xong = k.filter(x => x === 'done' || x === 'late').length, qh = k.filter(x => x === 'over').length, sap = k.filter(x => x === 'soon').length;
+    return `<details class="rnv"><summary><b>${esc(nameOf(id))}</b><span>${L.length} việc · <i class="ok-t">${xong} xong</i>${qh ? ` · <i class="low-t">${qh} quá hạn</i>` : ''}${sap ? ` · <i class="mid-t">${sap} sắp hết hạn</i>` : ''}</span></summary>
+      <div class="jobs">${L.map(j => jobCard(j)).join('')}</div></details>`; }).join(''); };
+
 
 /* 👑 Vinh Danh + ⏰ Trễ việc: 2 ô nhỏ */
 const vdMini = c => { const nv = (c?.nv || []).filter(n => !n.thieu); if (!nv.length) return '';
@@ -26,7 +37,7 @@ export async function render(v) {
   const IT = gom(jobs, can, bai);
   let h = `<div class="upd">${DOWL[dowOf(t)]}, ${dm(t)}</div>`;
   const c = lk();
-  h += `<div class="mini2">${vdMini(c)}${treMini(tre, t)}</div>` + aiBox() + inboxHTML(IT, jobs);
+  h += `<div class="mini2">${vdMini(c)}${treMini(tre, t)}</div>` + baiCard(bai) + aiBox() + inboxHTML(IT, jobs);
   h += `<div class="hot k2"><button class="h1 ${over.length ? 'low' : 'ok'} ${XEM === 'over' ? 'on' : ''}" data-xem="over"><b>${over.length}</b><span>Việc quá hạn</span></button>
     <button class="h2 ${XEM === 'all' ? 'on' : ''}" data-xem="all"><b>${done.length}/${live.length}</b><span>Việc đã xong</span></button></div>`;
 
@@ -51,7 +62,7 @@ export async function render(v) {
         <div class="names">${list.map(j => { const st = stateOf(j); return `<button class="nm ${st.c}" data-job="${j.id}" title="${esc(st.t)}">${esc(nameOf(j.staff_id))}</button>`; }).join('')}</div></div>`;
     }).join('')).join('');
   const manual = sortJobs(jobs.filter(j => !j.template_id && (XEM === 'all' || hien(j))));
-  const rieng = manual.length ? `<div class="jg-h">📌 Giao riêng</div><div class="jobs">${manual.map(j => jobCard(j, { who: true })).join('')}</div>` : '';
+  const rieng = manual.length ? `<div class="jg-h">📌 Giao riêng · bấm tên để xem</div>${riengNV(manual)}` : '';
   const TEN = { over: '⛔ Việc quá hạn', all: '📋 Tất cả việc hôm nay' };
   const bo = XEM ? `<button class="btn ghost wide sm" data-xem="">‹ Về việc đang mở</button>` : '';
   h += card(TEN[XEM] || '📋 Việc đang mở', bo + ((tplRows + rieng) || empty(XEM === 'over' ? 'Không có việc quá hạn 🎉' : XEM ? 'Chưa có việc hôm nay.' : 'Không có việc nào đang mở hoặc quá hạn.')) + `<div class="legend"><span class="nm ok">Xong</span><span class="nm open">Đang mở</span><span class="nm mid">Trễ / sắp hết hạn</span><span class="nm low">Quá hạn / ảnh cần xem</span><span class="nm">Chưa tới / miễn</span></div>
