@@ -65,6 +65,9 @@ export async function openSubmit(j, after) {
     const ai = j.ai_status === 'bad' ? `<div class="ai bad">🤖 AI thấy bất thường — ${esc(j.ai_note || '')}</div>` : j.ai_status === 'ok' ? `<div class="ai ok">🤖 AI: báo cáo đúng việc ✓</div>` : j.ai_status === 'ok_ql' ? `<div class="ai ok">✅ Quản lý xác nhận ảnh đúng</div>` : j.status === 'done' && !j.ai_status ? `<div class="ai">🤖 AI đang soát báo cáo…</div>` : '';
     body += `<div class="done-box"><div class="ok-t">✅ ${j.done_by && j.done_by !== j.staff_id ? esc(nameOf(j.done_by)) + ' đã nộp' : 'Đã nộp'} lúc ${when(j.done_at)}${j.late ? ' · <b class="low-t">trễ</b>' : ''}</div>${ai}
       ${photos ? `<div class="thumbs">${photos}</div>` : ''}${j.done_note ? `<div class="mut">📝 ${esc(j.done_note)}</div>` : ''}</div>`;
+    const toi = mine || j.done_by === S.me.id;
+    if (toi && !ql && j.late) body += j.xin_mien ? `<div class="note">🙏 Đã xin bỏ trễ: "${esc(j.xin_mien)}" · ${j.xin_kq === 'ok' ? '<b class="ok-t">QL đã đồng ý</b>' : j.xin_kq === 'no' ? '<b class="low-t">QL không đồng ý</b>' : 'chờ quản lý duyệt'}</div>`
+      : `<div class="xin"><textarea id="xly" rows="2" placeholder="Lý do nộp trễ (vd: kẹt khách, hàng về muộn…)"></textarea><button class="btn ghost wide" id="xin">🙏 Xin bỏ trễ</button></div>`;
     if (mine && !ql) body += `<p class="mut c">Nộp nhầm? Báo quản lý mở lại để nộp lại.</p>`;
   } else if (j.status === 'off') {
     body += `<div class="note">Việc này đã được miễn (${esc(j.off_reason || '')}).</div>`;
@@ -79,6 +82,8 @@ export async function openSubmit(j, after) {
   const sh = sheet(body, { title: 'Việc' });
   if (j.cat === 'share') baiShare(sh.el.querySelector('#ddp'), j.link);
   sh.el.addEventListener('click', e => { const z = e.target.closest('[data-z]'); if (z) zoom(z.dataset.z); });
+  const xb = sh.el.querySelector('#xin'); xb && xb.addEventListener('click', async () => { const ly = sh.el.querySelector('#xly').value.trim(); if (!ly) return toast('Nhập lý do trước');
+    xb.disabled = true; try { await api.xinMien(j.id, ly); toast('Đã gửi quản lý duyệt', 'ok'); sh.close(); after && after(); } catch (err) { toast(errMsg(err), 'err'); xb.disabled = false; } });
   const files = []; const inp = sh.el.querySelector('input[type=file]'), go = sh.el.querySelector('#go');
   const draw = () => { const pv = sh.el.querySelector('#pv'); if (!pv) return;
     pv.innerHTML = files.map((f, i) => `<span class="th"><img src="${URL.createObjectURL(f)}" alt=""><b data-rm="${i}">✕</b></span>`).join('');

@@ -61,7 +61,7 @@ const pctPill = p => `<span class="pl ${cls(p)}">${pct(p)}</span>`;
 /* ⏰ Top 3 trễ việc tháng này (cả shop đều thấy) — nộp sau hạn + quá hạn chưa nộp */
 const rkOf = (L, x) => 1 + L.filter(y => y.so > x.so).length;   // bằng số trễ thì cùng hạng
 /* 👑 Vinh danh top 1: doanh thu (vàng) · thi đua (bạc) · máy lọc nước (đồng) — theo lũy kế mới nhất */
-const VOTAY = `<svg class="vd-mc" viewBox="0 0 64 64" aria-hidden="true">
+export const VOTAY = `<svg class="vd-mc" viewBox="0 0 64 64" aria-hidden="true">
   <circle cx="32" cy="58" rx="0" r="0"/>
   <path d="M14 64 C14 46 22 40 32 40 C42 40 50 46 50 64 Z" fill="#1f6fe0"/><path d="M26 40 L32 47 L38 40 L35 39 L32 43 L29 39 Z" fill="#0d4fb8"/><rect x="38" y="51" width="8" height="5" rx="1" fill="#ffd400"/>
   <circle cx="32" cy="24" r="14" fill="#ffd9b8"/><path d="M18 22 C18 10 46 8 46 22 C42 16 24 16 18 22 Z" fill="#3a2a20"/>

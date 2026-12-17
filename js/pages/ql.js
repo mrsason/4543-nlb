@@ -1,26 +1,42 @@
 /* 🏠 Bàn điều hành (QL) */
 import { api } from '../api.js';
 import { S, lk, today as todayDT, workers, nameOf, roundInfo } from '../state.js';
-import { esc, fmt, pct, vnDate, vnHM, dm, DOWL, dowOf, kpi, card, bar, cls, empty } from '../ui.js';
+import { esc, fmt, pct, vnDate, vnHM, dm, DOWL, dowOf, kpi, card, bar, cls, empty, toast } from '../ui.js';
 import { stateOf, openSubmit, jobCard, sortJobs } from '../jobs.js';
 import { statusOf } from './commit.js';
 import { go } from '../app.js';
-import { vinhDanh, treBar, treSheet } from './home.js';
-import { dangShare } from './bai.js';
+import { treSheet, VOTAY } from './home.js';
+import { gom, inboxHTML, duyetSheet } from './duyet.js';
+import { aiBox, aiBind } from './troly.js';
 
-const baiCard = L => { if (!L) return ''; const g = L.filter(b => b.status === 'giu').length, d = dangShare(L).length;
-  return `<button class="note bs-qc" data-go="bai"><span>📣 <b>Bài share</b> · ${d} bài NV đang share${g ? ` · <b class="low-t">⚠️ ${g} bài chờ duyệt</b>` : ''}</span><b>›</b></button>`; };
+/* 👑 Vinh Danh + ⏰ Trễ việc: 2 ô nhỏ */
+const vdMini = c => { const nv = (c?.nv || []).filter(n => !n.thieu); if (!nv.length) return '';
+  const top = f => { const m = Math.max(...nv.map(n => +n[f] || 0)); return m > 0 ? nv.filter(n => Math.abs((+n[f] || 0) - m) < 1e-9).map(n => String(n.ten).split(' ').pop()).join(', ') : null; };
+  const L = [['DT', top('p')], ['TĐ', top('somon')], ['MLN', top('mln')]].filter(x => x[1]); if (!L.length) return '';
+  return `<button class="mn vd" data-go="dt/hang">${VOTAY}<span><b>👑 Vinh Danh</b><small>${L.map(([k, n]) => `${k} <b>${esc(n)}</b>`).join(' · ')} ›</small></span></button>`; };
+const treMini = (L, t) => { if (!L) return ''; const top = L.filter(x => x.so > 0).slice(0, 3);
+  return `<button class="mn tre" data-tre><span><b>⏰ Trễ nhiều nhất</b><small>${top.length ? top.map(x => `${esc(x.ngan)} <b>${x.so}</b>`).join(' · ') + ' ›' : '🎉 Tháng này chưa ai trễ'}</small></span></button>`; };
 let XEM = null;   // null: việc đang diễn ra · 'over': chỉ việc quá hạn · 'all': tất cả việc
 export async function render(v) {
+  const dv = sessionStorage.getItem('dmx-duyet'); sessionStorage.removeItem('dmx-duyet');
   const t = vnDate(); await api.generate(t);
-  const [jobs, ps, rounds, tre, bai] = await Promise.all([api.jobs(t), api.pushStatus().catch(() => []), api.rounds().catch(() => []), api.treThang().catch(() => null), api.baiList().catch(() => null)]);
+  const [jobs, rounds, tre, bai, can] = await Promise.all([api.jobs(t), api.rounds().catch(() => []), api.treThang().catch(() => null), api.baiList().catch(() => null), api.canDuyet().catch(() => [])]);
   const seenG = new Set(); const live = jobs.filter(j => j.status !== 'off' && (!j.grp || (!seenG.has(j.grp) && seenG.add(j.grp))));
   const over = live.filter(j => stateOf(j).k === 'over'), done = live.filter(j => j.status === 'done');
-  const noPush = workers().filter(s => !(ps.find(p => p.staff_id === s.id)?.n > 0));
-  let h = `<div class="upd">${DOWL[dowOf(t)]}, ${dm(t)}</div>${vinhDanh(lk()) + treBar(tre, t)}${baiCard(bai)}
-  <div class="hot"><button class="h1 ${over.length ? 'low' : 'ok'} ${XEM === 'over' ? 'on' : ''}" data-xem="over"><b>${over.length}</b><span>Việc quá hạn</span></button>
-    <button class="h2 ${XEM === 'all' ? 'on' : ''}" data-xem="all"><b>${done.length}/${live.length}</b><span>Việc đã xong</span></button>
-    <button class="h3 ${noPush.length ? 'mid' : 'ok'}" data-go="nv"><b>${noPush.length}</b><span>Chưa bật thông báo</span></button></div>`;
+  const IT = gom(jobs, can, bai);
+  let h = `<div class="upd">${DOWL[dowOf(t)]}, ${dm(t)}</div>`;
+  // 📊 số liệu
+  const c = lk(), td = todayDT();
+  if (c) h += card('💰 Doanh thu', `<div class="kps k2">${td ? kpi(td.kind === 'rt' ? 'Hôm nay · ' + td.r.gio : 'Hôm nay (chốt)', fmt(td.r.stDT, 0) + `<small> / ${fmt(td.x.stT, 0)} tr</small>`, cls(td.r.stDT * td.x.Kh / td.x.stT * 100)) : kpi('Hôm nay', '–')}${kpi('% dự kiến tháng', pct(c.st.p), cls(c.st.p))}${kpi('Lũy kế', fmt(c.st.dt, 0) + '<small> tr</small>')}${kpi('Môn dự kiến về đích', c.st.monDK + '<small>/' + c.rows.length + '</small>')}</div>
+    ${bar(c.st.p, c.dq / c.N * 100)}<button class="link-btn" data-go="so">Xem chi tiết số liệu ›</button>`, 'b', 'Đến ' + dm(c.s.den));
+  const r = rounds.find(x => !roundInfo(x).ended);
+  if (r) { const cs = await api.commitments([r.id]); const nv = workers().filter(s => s.role === 'nv');
+    const st = nv.map(s => statusOf(r, cs.find(x => x.staff_id === s.id), s));
+    h += card('🎯 Cam kết doanh thu', `<div class="kps k4">${kpi('Đã cam kết', cs.length + '/' + nv.length)}${kpi('Đạt', st.filter(x => x.k === 'dat').length, 'ok')}${kpi('Kịp', st.filter(x => x.k === 'kip').length, 'ok')}${kpi('Chậm', st.filter(x => x.k === 'cham').length, 'mid')}</div><button class="link-btn" data-go="so/cm">Xem từng người ›</button>`, 'p', `${dm(r.from_d)} → ${dm(r.to_d)}`);
+  } else h += card('🎯 Cam kết doanh thu', `<p class="mut">Chưa có kỳ cam kết đang chạy.</p><button class="btn wide ghost" data-go="so/cm">Mở kỳ cam kết</button>`, 'p');
+  h += `<div class="mini2">${vdMini(c)}${treMini(tre, t)}</div>` + aiBox() + inboxHTML(IT, jobs);
+  h += `<div class="hot k2"><button class="h1 ${over.length ? 'low' : 'ok'} ${XEM === 'over' ? 'on' : ''}" data-xem="over"><b>${over.length}</b><span>Việc quá hạn</span></button>
+    <button class="h2 ${XEM === 'all' ? 'on' : ''}" data-xem="all"><b>${done.length}/${live.length}</b><span>Việc đã xong</span></button></div>`;
 
   // bảng việc lặp lại theo nhóm: việc mỗi người (tên tô màu) · việc chung ca (ai đã nộp)
   const NH = ['Vào ca', 'Đầu ca sáng', 'Hằng ngày', 'Đầu ca chiều', 'Định kỳ tuần', 'Cuối ngày'];
@@ -42,28 +58,22 @@ export async function render(v) {
       return `<div class="tg"><div class="tg-h"><b>${esc(j0.icon)} ${esc(j0.title)}</b><small>Hạn ${vnHM(j0.due_at)} · ${n}/${m}</small></div>
         <div class="names">${list.map(j => { const st = stateOf(j); return `<button class="nm ${st.c}" data-job="${j.id}" title="${esc(st.t)}">${esc(nameOf(j.staff_id))}</button>`; }).join('')}</div></div>`;
     }).join('')).join('');
-  const TEN = { over: '⛔ Việc quá hạn', all: '📋 Tất cả việc hôm nay' };
-  const bo = XEM ? `<button class="btn ghost wide sm" data-xem="">‹ Về việc đang diễn ra</button>` : '';
-  h += card(TEN[XEM] || '📋 Việc đang diễn ra', bo + (tplRows || empty(XEM === 'over' ? 'Không có việc quá hạn 🎉' : XEM ? 'Chưa có việc hôm nay.' : 'Không có việc nào đang mở hoặc quá hạn.')) + `<div class="legend"><span class="nm ok">Xong</span><span class="nm open">Đang mở</span><span class="nm mid">Trễ / sắp hết hạn</span><span class="nm low">Quá hạn / ảnh cần xem</span><span class="nm">Chưa tới / miễn</span></div>`, 'g');
-
   const manual = sortJobs(jobs.filter(j => !j.template_id && (XEM === 'all' || hien(j))));
-  h += card('📌 Việc giao riêng hôm nay', (manual.length ? `<div class="jobs">${manual.map(j => jobCard(j, { who: true })).join('')}</div>` : empty('Không có.')) + `<button class="btn wide" data-go="giao/new">➕ Giao việc</button>`, 'g');
+  const rieng = manual.length ? `<div class="jg-h">📌 Giao riêng</div><div class="jobs">${manual.map(j => jobCard(j, { who: true })).join('')}</div>` : '';
+  const TEN = { over: '⛔ Việc quá hạn', all: '📋 Tất cả việc hôm nay' };
+  const bo = XEM ? `<button class="btn ghost wide sm" data-xem="">‹ Về việc đang mở</button>` : '';
+  h += card(TEN[XEM] || '📋 Việc đang mở', bo + ((tplRows + rieng) || empty(XEM === 'over' ? 'Không có việc quá hạn 🎉' : XEM ? 'Chưa có việc hôm nay.' : 'Không có việc nào đang mở hoặc quá hạn.')) + `<div class="legend"><span class="nm ok">Xong</span><span class="nm open">Đang mở</span><span class="nm mid">Trễ / sắp hết hạn</span><span class="nm low">Quá hạn / ảnh cần xem</span><span class="nm">Chưa tới / miễn</span></div>
+    <button class="btn wide" data-go="giao/new">➕ Giao việc</button>`, 'g');
 
-  const c = lk(), td = todayDT();
-  if (c) h += card('💰 Doanh thu', `<div class="kps k2">${td ? kpi(td.kind === 'rt' ? 'Hôm nay · ' + td.r.gio : 'Hôm nay (chốt)', fmt(td.r.stDT, 0) + `<small> / ${fmt(td.x.stT, 0)} tr</small>`, cls(td.r.stDT * td.x.Kh / td.x.stT * 100)) : kpi('Hôm nay', '–')}${kpi('% dự kiến tháng', pct(c.st.p), cls(c.st.p))}${kpi('Lũy kế', fmt(c.st.dt, 0) + '<small> tr</small>')}${kpi('Môn dự kiến về đích', c.st.monDK + '<small>/' + c.rows.length + '</small>')}</div>
-    ${bar(c.st.p, c.dq / c.N * 100)}<button class="link-btn" data-go="so">Xem chi tiết số liệu ›</button>`, 'b', 'Đến ' + dm(c.s.den));
-
-  const r = rounds.find(x => !roundInfo(x).ended);
-  if (r) { const cs = await api.commitments([r.id]); const nv = workers().filter(s => s.role === 'nv');
-    const st = nv.map(s => statusOf(r, cs.find(x => x.staff_id === s.id), s));
-    h += card('🎯 Cam kết doanh thu', `<div class="kps k4">${kpi('Đã cam kết', cs.length + '/' + nv.length)}${kpi('Đạt', st.filter(x => x.k === 'dat').length, 'ok')}${kpi('Kịp', st.filter(x => x.k === 'kip').length, 'ok')}${kpi('Chậm', st.filter(x => x.k === 'cham').length, 'mid')}</div><button class="link-btn" data-go="so/cm">Xem từng người ›</button>`, 'p', `${dm(r.from_d)} → ${dm(r.to_d)}`);
-  } else h += card('🎯 Cam kết doanh thu', `<p class="mut">Chưa có kỳ cam kết đang chạy.</p><button class="btn wide ghost" data-go="so/cm">Mở kỳ cam kết</button>`, 'p');
-
-  v.innerHTML = h;
+  v.innerHTML = h; aiBind(v, () => render(v));
   v.onclick = e => {
     const x = e.target.closest('[data-xem]'); if (x) { const n = x.dataset.xem || null; XEM = XEM === n ? null : n; return render(v).then(() => v.querySelector('.hot + .card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
     if (e.target.closest('[data-tre]') && tre) return treSheet(tre, t);
+    const d = e.target.closest('[data-dv]'); if (d) return duyetSheet(IT, +d.dataset.dv, jobs, () => render(v));
+    if (e.target.closest('.aib')) return;
     const j = e.target.closest('[data-job]'); if (j) openSubmit(jobs.find(x => x.id == j.dataset.job), () => render(v));
   };
+  if (dv) { const id = +dv, i = dv === 'qh' ? IT.findIndex(x => x.k === 'qh') : IT.findIndex(x => x.j && (x.j.id === id || (x.j.grp && can.some(y => y.id === id && y.grp === x.j.grp))));
+    if (i >= 0) duyetSheet(IT, i, jobs, () => render(v)); else toast('Mục này đã được xử lý', 'ok'); }
 }

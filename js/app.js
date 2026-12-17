@@ -62,6 +62,7 @@ export function go(h) { if (location.hash === '#' + h) route(); else location.ha
 async function route() {
   let [k, ...rest] = location.hash.slice(1).split('/');
   if (k === 'plus') { const m = await import('./pages/plus.js'); history.replaceState(null, '', '#' + (CUR || home())); return m.run(); }
+  if (k === 'duyet') { sessionStorage.setItem('dmx-duyet', rest[0] || ''); history.replaceState(null, '', '#ql'); k = 'ql'; rest = []; }   // bấm thông báo AI / quá hạn / xin bỏ trễ → mở thẳng màn duyệt
   if (k === 'td' || k === 'rank') { rest = [k === 'td' ? 'td' : 'hang', ...rest]; k = 'dt'; }   // thi đua + hạng nay nằm trong tab Doanh thu
   if (!PAGES[k]) k = home();
   if (['ql', 'giao', 'nv', 'caidat', 'bai'].includes(k) && !isQL()) k = 'home';
