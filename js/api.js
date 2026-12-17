@@ -135,6 +135,10 @@ async function real() {
     },
     async jobsBy(f) { let q = sb.from('jobs').select('*').gte('day', f.from); if (f.cat) q = q.eq('cat', f.cat); return chk(await q.order('day', { ascending: false }).limit(500)); },
     async deleteJob(id) { chk(await sb.from('jobs').delete().eq('id', id)); },
+    /* huỷ việc từ ngày này về sau: việc cố định → tắt luôn mẫu; việc giao riêng → cùng tên (1 NV hoặc tất cả) */
+    async huyTuNay(j, all, ly) { let q = sb.from('jobs').update({ status: 'off', off_reason: ly }).gte('day', j.day).eq('status', 'todo');
+      if (j.template_id) q = q.eq('template_id', j.template_id); else { q = q.is('template_id', null).eq('title', j.title); if (!all) q = q.eq('staff_id', j.staff_id); }
+      const r = chk(await q.select('id')); if (j.template_id) chk(await sb.from('job_templates').update({ active: false }).eq('id', j.template_id)); return r.length; },
     async templates() { return chk(await sb.from('job_templates').select('*').order('sort')); },
     async saveTemplate(t) { const { id, ...rest } = t; chk(id ? await sb.from('job_templates').update(rest).eq('id', id) : await sb.from('job_templates').insert(rest)); },
     async deleteTemplate(id) { chk(await sb.from('job_templates').delete().eq('id', id)); },
@@ -301,7 +305,7 @@ async function demo() {
     async isOff(day = today) { return OFF.has(ME.id + day); },
     async assign(p) { const b = uid(); for (const s of p.staff) for (const d of p.days) J.push({ id: seq++, title: p.title, icon: p.icon || '📌', cat: p.cat || 'khac', staff_id: s, day: d, open_at: ts(d, p.open_hm || '00:00'), due_at: ts(d, p.due_hm || '21:30'), proof: p.proof || 'photo', min_photos: +p.min_photos || 1, max_photos: +p.max_photos || 5, note: p.note, link: p.link, route_id: p.route_id, ref: p.ref, nhom: p.cat === 'toroi' ? 'Tờ rơi' : p.cat === 'roadshow' ? 'Roadshow' : 'Việc được giao', status: 'todo', photos: [], batch: b });
       if (p.route_id) { /* demo: đánh dấu khi xong */ } return { batch: b, n: p.staff.length * p.days.length }; },
-    async notify() { }, async updateJob(id, patch, grp) { J.filter(j => grp ? j.grp === grp : j.id === id).forEach(j => Object.assign(j, patch)); }, async deleteJob(id) { J = J.filter(j => j.id !== id); },
+    async notify() { }, async updateJob(id, patch, grp) { J.filter(j => grp ? j.grp === grp : j.id === id).forEach(j => Object.assign(j, patch)); }, async huyTuNay(j, all, ly) { const L = J.filter(x => x.day >= j.day && x.status === 'todo' && (j.template_id ? x.template_id === j.template_id : !x.template_id && x.title === j.title && (all || x.staff_id === j.staff_id))); L.forEach(x => { x.status = 'off'; x.off_reason = ly; }); return L.length; }, async deleteJob(id) { J = J.filter(j => j.id !== id); },
     async setSetting() { }, async setPrivate() { }, async privateStatus() { return { GEMINI_KEY: false, APIFY_TOKEN: true, APIFY_TOKEN_2: false, FB_PAGE_TOKEN: false }; },
     async kdSheet() { throw new Error('Bản xem thử: hãy chọn file Excel'); }, async kdLuu(p) { KV.kd = { ...(KV.kd || {}), ...p }; },
     async treThang() { const m = treTu(today), now = new Date();

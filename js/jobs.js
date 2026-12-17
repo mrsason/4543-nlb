@@ -2,7 +2,7 @@
 import { DD_URL } from './config.js';
 import { api } from './api.js';
 import { S, isQL, nameOf } from './state.js';
-import { esc, sheet, toast, errMsg, when, minsTxt, vnHM, zoom, confirmBox, compress } from './ui.js';
+import { esc, sheet, toast, errMsg, when, minsTxt, vnHM, zoom, confirmBox, compress, dm } from './ui.js';
 
 export function stateOf(j, now = Date.now()) {
   if (j.status === 'off') return { k: 'off', t: j.off_reason || 'Miễn', c: 'na' };
@@ -109,7 +109,7 @@ function manageButtons(j, sh, after) {
   const box = document.createElement('div'); box.className = 'mg';
   box.innerHTML = `<div class="sec-t">Quản lý</div>${j.status === 'done' ? '<button class="btn yc-b wide" data-a="yc">✍️ Yêu cầu · nhận xét chỗ sai</button>' : ''}<div class="row3">
     ${j.ai_status === 'bad' || j.ai_status === 'ql_sai' ? '<button class="btn" data-a="aiok">✅ Báo cáo đúng (AI học)</button>' : ''}
-    ${j.status !== 'off' ? '<button class="btn ghost" data-a="off">🆓 Miễn</button>' : '<button class="btn ghost" data-a="reopen">↩️ Bỏ miễn</button>'}
+    ${j.status !== 'off' ? '<button class="btn ghost" data-a="off">🚫 Huỷ / Miễn</button>' : '<button class="btn ghost" data-a="reopen">↩️ Bỏ miễn</button>'}
     ${j.status === 'done' ? `<button class="btn ghost" data-a="reopen">${j.ai_status === 'bad' ? '↩️ Bắt nộp lại' : '↩️ Mở lại'}</button>` : '<button class="btn ghost" data-a="due">⏰ Đổi hạn</button>'}
     <button class="btn ghost danger" data-a="del">🗑️ Xoá</button></div>`;
   sh.el.appendChild(box);
@@ -118,7 +118,16 @@ function manageButtons(j, sh, after) {
     try {
       if (a === 'yc') { yeuCauBox(j, box, sh, after); return; }
       if (a === 'aiok') { await api.updateJob(j.id, { ai_status: 'ok_ql' }, j.grp); toast('Đã ghi nhận: AI sẽ không báo lỗi "' + (j.ai_note || '').slice(0, 40) + '" ở việc này nữa', 'ok'); }
-      if (a === 'off') await api.updateJob(j.id, { status: 'off', off_reason: 'QL miễn' }, j.grp);
+      if (a === 'off') { if (box.querySelector('.huy')) return; const row = document.createElement('div'); row.className = 'huy';
+        row.innerHTML = `<div class="sec-t">Huỷ việc "${esc(j.title)}"</div><button class="btn ghost wide" data-h="1">Chỉ hôm nay (${dm(j.day)})</button>
+          ${j.template_id ? '<button class="btn ghost danger wide" data-h="tpl">Từ hôm nay về sau · tắt việc cố định này</button>'
+            : `<button class="btn ghost danger wide" data-h="nv">Từ hôm nay về sau · chỉ ${esc(nameOf(j.staff_id))}</button><button class="btn ghost danger wide" data-h="all">Từ hôm nay về sau · tất cả NV có việc này</button>`}`;
+        box.appendChild(row); row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        row.onclick = async ev => { const h = ev.target.closest('[data-h]')?.dataset.h; if (!h) return; ev.target.disabled = true;
+          try { if (h === '1') { await api.updateJob(j.id, { status: 'off', off_reason: 'QL huỷ hôm nay' }, j.grp); toast('Đã huỷ việc hôm nay', 'ok'); }
+            else { const n = await api.huyTuNay(j, h === 'all', 'QL huỷ từ ' + dm(j.day)); toast(`Đã huỷ ${n} việc từ ${dm(j.day)} về sau` + (h === 'tpl' ? ' · đã tắt việc cố định' : ''), 'ok'); }
+            sh.close(); after && after(); } catch (err) { toast(errMsg(err), 'err'); ev.target.disabled = false; } };
+        return; }
       if (a === 'reopen') await api.updateJob(j.id, { status: 'todo', off_reason: null, done_at: null, done_by: null, late: false, photos: [], remind_at: null, overdue_at: null, ai_status: null, ai_note: null, ai_tries: 0, ai_pushed_at: null }, j.grp);
       if (a === 'due') { const row = document.createElement('div'); row.className = 'row2'; row.innerHTML = `<input type="time" value="${vnHM(j.due_at)}"><button class="btn">Lưu hạn mới</button>`;
         box.appendChild(row); row.querySelector('button').onclick = async () => { const v = row.querySelector('input').value; if (!v) return;

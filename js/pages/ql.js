@@ -61,7 +61,7 @@ export async function render(v) {
       return `<div class="tg"><div class="tg-h"><b>${esc(j0.icon)} ${esc(j0.title)}</b><small>Hạn ${vnHM(j0.due_at)} · ${n}/${m}</small></div>
         <div class="names">${list.map(j => { const st = stateOf(j); return `<button class="nm ${st.c}" data-job="${j.id}" title="${esc(st.t)}">${esc(nameOf(j.staff_id))}</button>`; }).join('')}</div></div>`;
     }).join('')).join('');
-  const manual = sortJobs(jobs.filter(j => !j.template_id && (XEM === 'all' || hien(j))));
+  const manual = sortJobs(jobs.filter(j => !j.template_id && j.status !== 'off' && (XEM === 'all' || hien(j))));
   const rieng = manual.length ? `<div class="jg-h">📌 Giao riêng · bấm tên để xem</div>${riengNV(manual)}` : '';
   const TEN = { over: '⛔ Việc quá hạn', all: '📋 Tất cả việc hôm nay' };
   const bo = XEM ? `<button class="btn ghost wide sm" data-xem="">‹ Về việc đang mở</button>` : '';
