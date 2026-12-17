@@ -42,8 +42,9 @@ export async function render(v) {
     <div class="cb pp-act"><button class="btn ghost" id="padd">+ Thêm dòng</button><button class="btn ghost danger" id="pclr">Xoá hết</button></div></section>
   <section class="card pp-proof"><div class="band g"><span>4 · Bản in thử</span><small>${P.size === 'a6' ? 'A6 ngang 148×105 mm · 4 tờ/A4' : 'A5 ngang 210×148 mm · 2 tờ/A4'}</small></div>
     <div class="pp-pv">${thumbs()}</div>
-    <div class="cb"><button class="btn wide" id="pprint" ${n ? '' : 'disabled'}>🖨️ In ${n} popup · ${Math.ceil(n / per)} tờ A4</button>
-    <p class="mut sm">Khi in: khổ A4 ${P.size === 'a6' ? 'ngang' : 'dọc'}, lề "Không có", bật "Đồ hoạ nền". Cắt theo viền nét đứt.</p></div></section>`;
+    <div class="cb"><div class="pp-out"><button class="btn wide" id="ppdf" ${n ? '' : 'disabled'}>📄 Xuất file PDF in · ${n} popup · ${Math.ceil(n / per)} tờ A4</button>
+      <button class="btn ghost wide" id="pprint" ${n ? '' : 'disabled'}>🖨️ In trực tiếp từ web (máy tính có máy in)</button></div>
+    <p class="mut sm"><b>PDF</b>: nét 300 dpi, đúng khổ A4, gửi Zalo / lưu máy / in ở máy nào cũng được.<br><b>In trực tiếp</b> (laptop shop): khổ A4 ${P.size === 'a6' ? 'ngang' : 'dọc'}, lề "Không có", bật "Đồ hoạ nền". Cắt theo viền nét đứt.</p></div></section>`;
   v.innerHTML = h; fitAll(v); bind(v);
 }
 
@@ -102,7 +103,51 @@ function them(list, src, v) {
   toast(`Đã thêm ${list.length} sản phẩm từ ${src} — kiểm tra lại giá trước khi in`, 'ok');
 }
 
-/* ---- in: 2 (A5) hoặc 4 (A6) popup / tờ A4 dọc ---- */
+/* ---- xuất PDF nét 300 dpi: dựng từng popup thành ảnh rồi xếp lên A4 (A5: 2 tờ dọc · A6: 4 tờ ngang) ---- */
+let H2C, JPDF;
+const lib = (src, get) => new Promise((ok, no) => { const g = get(); if (g) return ok(g); const sc = document.createElement('script'); sc.src = src;
+  sc.onload = () => ok(get()); sc.onerror = () => { sc.remove(); no(new Error('Không tải được bộ tạo PDF, kiểm tra mạng rồi thử lại')); }; document.head.appendChild(sc); });
+const h2c = () => H2C || (H2C = lib('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', () => window.html2canvas).catch(e => { H2C = null; throw e; }));
+const jpdf = () => JPDF || (JPDF = lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', () => window.jspdf?.jsPDF).catch(e => { JPDF = null; throw e; }));
+async function taoPDF(onStep) {
+  const list = P.items.filter(i => i.on).flatMap(i => Array(i.sl).fill(i)), a6 = P.size === 'a6';
+  const [H, PDF] = await Promise.all([h2c(), jpdf()]); if (document.fonts?.ready) await document.fonts.ready;
+  const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:-3000px;top:0;width:900px;pointer-events:none'; document.body.appendChild(box);
+  const img = new Map();
+  try {
+    const uniq = [...new Set(list)];
+    for (let i = 0; i < uniq.length; i++) { onStep && onStep(`Đang dựng ${i + 1}/${uniq.length}…`);
+      box.innerHTML = sheet(uniq[i]); fitAll(box);
+      const cv = await H(box.firstElementChild, { scale: a6 ? 2.2 : 3, backgroundColor: '#ffffff', useCORS: true, logging: false, scrollX: 0, scrollY: 0 });
+      img.set(uniq[i], cv.toDataURL('image/jpeg', 0.93)); }
+  } finally { box.remove(); }
+  onStep && onStep('Đang ghép PDF…');
+  const doc = new PDF({ orientation: a6 ? 'landscape' : 'portrait', unit: 'mm', format: 'a4', compress: true });
+  const W = a6 ? 297 : 210, Hh = a6 ? 210 : 297, per = a6 ? 4 : 2, cw = a6 ? W / 2 : W, ch = a6 ? Hh / 2 : Hh / 2, k = a6 ? 0.67 : 0.95, pw = 210 * k, ph = 148 * k;
+  doc.setLineDashPattern([1.2, 1], 0); doc.setLineWidth(0.3); doc.setDrawColor(60);
+  for (let i = 0; i < list.length; i += per) { if (i) doc.addPage();
+    list.slice(i, i + per).forEach((it, j) => { const cx = a6 ? (j % 2) * cw : 0, cy = a6 ? Math.floor(j / 2) * ch : j * ch, x = cx + (cw - pw) / 2, y = cy + (ch - ph) / 2;
+      doc.addImage(img.get(it), 'JPEG', x, y, pw, ph, undefined, 'FAST'); doc.rect(x, y, pw, ph); }); }
+  const d = new Date(), ten = `Popup ${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')} ${list.length} to ${a6 ? 'A6' : 'A5'}.pdf`;
+  return new File([doc.output('blob')], ten, { type: 'application/pdf' });
+}
+async function xuatPDF(v, btn) {
+  const out = btn.parentElement, goc = btn.textContent; btn.disabled = true;
+  try {
+    const f = await taoPDF(t => btn.textContent = '⏳ ' + t); const url = URL.createObjectURL(f);
+    btn.textContent = goc; btn.disabled = false;
+    out.querySelector('.pp-ok')?.remove(); const ok = document.createElement('div'); ok.className = 'pp-ok';
+    const coShare = navigator.canShare && navigator.canShare({ files: [f] });
+    ok.innerHTML = `<b>✅ ${esc(f.name)}</b> · ${(f.size / 1048576).toFixed(1)} MB
+      <div class="pp-2b">${coShare ? '<button class="btn" data-o="share">📤 Gửi / In / Lưu</button>' : ''}<a class="btn ${coShare ? 'ghost' : ''}" href="${url}" download="${esc(f.name)}">⬇️ Tải PDF</a><a class="btn ghost" href="${url}" target="_blank" rel="noopener">👁️ Mở xem</a></div>
+      ${coShare ? '<p class="mut sm">"Gửi / In / Lưu": chọn Zalo, Lưu vào Tệp hoặc In.</p>' : ''}`;
+    out.appendChild(ok);
+    ok.onclick = e => { if (e.target.closest('[data-o="share"]')) navigator.share({ files: [f], title: f.name }).catch(() => {}); };
+    ok.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  } catch (e) { toast(errMsg(e), 'err'); btn.textContent = goc; btn.disabled = false; }
+}
+
+/* ---- in trực tiếp: 2 (A5) hoặc 4 (A6) popup / tờ A4 ---- */
 function inNgay(v) {
   const list = P.items.filter(i => i.on).flatMap(i => Array(i.sl).fill(i)), per = P.size === 'a6' ? 4 : 2;
   const pa = document.createElement('div'); pa.id = 'ppPrint';
@@ -122,6 +167,7 @@ function bind(v) {
     if (e.target.id === 'padd') { if (P.mau1) { P.items = []; P.mau1 = false; } P.daXem = true; P.items.push(mk({})); save(); return render(v); }
     if (e.target.id === 'pclr') { if (!confirm('Xoá hết danh sách popup?')) return; P.items = []; P.daXem = true; P.mau1 = false; save(); return render(v); }
     if (e.target.id === 'pprint') return inNgay(v);
+    if (e.target.id === 'ppdf') return xuatPDF(v, e.target);
     if (e.target.closest('.pick')) return;
   };
   v.onchange = e => {

@@ -502,3 +502,5 @@ table.tgt tr.tang td{background:#f0faf4}table.tgt tr.giam td{background:#fff5f5}
 .rp-i.bo img{opacity:.45;outline:3px solid var(--low)}.rp-i b{position:absolute;left:4px;right:4px;bottom:4px;background:var(--low);color:#fff;font-size:10.5px;border-radius:6px;text-align:center;padding:1px 2px}
 .rp-t{width:100%;margin:8px 0 4px;font:inherit;font-size:14px;line-height:1.45;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;resize:vertical;box-sizing:border-box}
 .huy{margin-top:10px;display:grid;gap:7px}.huy .btn{margin:0}
+.pp-out{display:grid;gap:8px}.pp-ok{margin-top:10px;background:#eef9f1;border:1.5px solid #b9e3c6;border-radius:12px;padding:10px 12px;font-size:13.5px}
+.pp-2b{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:7px;margin-top:8px}.pp-2b .btn{margin:0;text-align:center;text-decoration:none}
