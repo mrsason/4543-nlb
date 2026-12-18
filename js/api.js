@@ -75,6 +75,7 @@ async function real() {
     async logout() { await sb.auth.signOut(); ME = null; },
     async loginList() { return chk(await sb.rpc('login_list')) || []; },
     async staff() { return chk(await sb.from('staff').select('*').eq('active', true).order('sort')); },
+    async staffAll() { return chk(await sb.from('staff').select('*').neq('role', 'ql').order('sort')); },
     async settings() { const r = chk(await sb.from('settings').select('key,val')); return Object.fromEntries(r.map(x => [x.key, x.val])); },
     async kv() {
       const t = vnDate(), m2 = addDays(t, -62);
@@ -143,6 +144,11 @@ async function real() {
     async saveTemplate(t) { const { id, ...rest } = t; chk(id ? await sb.from('job_templates').update(rest).eq('id', id) : await sb.from('job_templates').insert(rest)); },
     async deleteTemplate(id) { chk(await sb.from('job_templates').delete().eq('id', id)); },
     async routes() { return chk(await sb.from('routes').select('*').eq('active', true).order('km')); },
+    async sinhNhat() { return chk(await sb.rpc('sinh_nhat')) || []; },
+    async snChuc(id) { chk(await sb.from('sn_chuc').upsert({ day: vnDate(), staff_id: id, by: ME.id }, { onConflict: 'day,staff_id,by', ignoreDuplicates: true })); },
+    async snChucList() { return chk(await sb.from('sn_chuc').select('staff_id,by').eq('day', vnDate())); },
+    async hoSo() { return chk(await sb.from('staff_hs').select('*')); },
+    async hoSoSave(r) { chk(await sb.from('staff_hs').upsert({ ...r, updated_at: new Date().toISOString() })); },
     async baiList() { return chk(await sb.from('bai_share').select('*').order('lay_at', { ascending: false }).limit(60)); },
     async baiXet(k, act) { chk(await sb.rpc('bai_xet', { p_k: k, p_act: act })); },
     async baiGhim(u, t) { return chk(await sb.rpc('bai_ghim', { p_u: u, p_t: t || null })); },
@@ -253,6 +259,7 @@ async function demo() {
     J.push({ id: seq++, title: 'Hành động cam kết', icon: '🎯', cat: 'camket', staff_id: c.staff_id, day: d, open_at: ts(d, '08:00'), due_at: ts(d, '17:00'), proof: 'photo', min_photos: 1, max_photos: 5, ai_check: true,
       note: c.td.map(t => '• ' + t.mon + ': ' + t.hd).join('\n'), status: k ? 'done' : 'todo', late: k === 4, xin_mien: k === 4 ? 'Khách đông, nộp trễ 15 phút' : null, ai_status: k === 3 ? 'bad' : k ? 'ok' : null, photos: [] }); }
   const OFF = new Set(); let ME = null;
+  const SNC = [{ staff_id: 'nv4', by: 'nv2' }, { staff_id: 'nv4', by: 'nv3' }]; let HS = [{ staff_id: 'nv1', ngay_sinh: '1999-06-03', sdt: '0900000001', email: 'a@gmail.com' }, { staff_id: 'nv4', ngay_sinh: '2003-12-19', sdt: '0900000004', email: 'd@gmail.com' }];
   const N = [{ id: 1, staff_id: '*', kind: 'new', title: '📌 Việc mới: Kiểm kê kho phụ kiện', body: 'Hạn 16:00 hôm nay', created_at: new Date(Date.now() - 50 * 60000).toISOString(), read_at: null, url: '#home' },
     { id: 2, staff_id: '*', kind: 'remind', title: '⏰ Còn 30 phút: Share bài ca sáng', body: 'Hạn 11:00', created_at: new Date(Date.now() - 4 * 3600e3).toISOString(), read_at: new Date().toISOString(), url: '#home' }];
   const wait = (v, ms = 120) => new Promise(r => setTimeout(() => r(v), ms));
@@ -290,7 +297,7 @@ async function demo() {
     async soLuu(key, val) { KV[key] = val; return wait({ ok: true, key, luc: 'vừa xong' }); },
     async soGs() { return wait({ ok: true, data: 1, kho: 4 }); }, async soAnh(p) { window.__soAnh = p; return wait({ ok: true, nv: (p.nv || []).length, sent: '' }); }, async gsNoiLai() { },
     async loginList() { return S.filter(s => s.role !== 'ql').map(({ id, ngan, role }) => ({ id, ngan, role })); },
-    async staff() { return S; }, async settings() { return { LAST_SYNC: new Date().toISOString(), LINKS: { diemDanh: 'https://is.gd/diemdanh4543', toRoi: 'https://tinyurl.com/toroi4543', baoCao: 'https://is.gd/dmxhkb' } }; },
+    async staff() { return S; }, async staffAll() { return S.filter(s => s.role !== 'ql'); }, async settings() { return { LAST_SYNC: new Date().toISOString(), LINKS: { diemDanh: 'https://is.gd/diemdanh4543', toRoi: 'https://tinyurl.com/toroi4543', baoCao: 'https://is.gd/dmxhkb' } }; },
     async kv() { return wait(KV); }, async generate() { },
     async jobs(from, to = from) { return wait(J.filter(j => j.day >= from && j.day <= to).sort((a, b) => a.due_at.localeCompare(b.due_at))); },
     async seen() { },
@@ -315,6 +322,9 @@ async function demo() {
     async templates() { return T; }, async saveTemplate(t) { if (t.id) Object.assign(T.find(x => x.id === t.id), t); else T.push({ ...t, id: T.length + 1 }); }, async deleteTemplate(id) { T.splice(T.findIndex(t => t.id === id), 1); },
     async routes() { return routes; },
     async baiList() { return BAI; },
+    async sinhNhat() { return [{ id: 'nv4', ten: 'Nhân viên D', ngan: 'Dũng', role: 'nv', dm: '19/12' }]; },
+    async snChuc(id) { SNC.push({ staff_id: id, by: ME.id }); }, async snChucList() { return SNC; },
+    async hoSo() { return HS; }, async hoSoSave(r) { HS = HS.filter(x => x.staff_id !== r.staff_id).concat([r]); },
     async baiXet(k, act) { const b = BAI.find(x => x.k === k); if (b) { b.status = act; b.xet_by = 'ql'; } },
     async baiGhim(u, t) { if (!/^https:\/\/(www\.)?facebook\.com\//.test(u)) throw new Error('Dán link bài Facebook (https://facebook.com/...)'); BAI.unshift({ k: 'pin:' + u, t: t || 'Link anh Kha ghim', u, src: 'ghim', status: 'dang', hien: true, luc: today + ' 10:00' }); },
     async baiLay() { return { n: 0, apify: 'bản thử' }; },

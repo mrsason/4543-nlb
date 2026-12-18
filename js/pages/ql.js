@@ -1,5 +1,6 @@
 /* 🏠 Bàn điều hành (QL) */
 import { api } from '../api.js';
+import { snLoad, snCard, snShow } from '../sinhnhat.js';
 import { S, lk, today as todayDT, workers, nameOf, roundInfo } from '../state.js';
 import { esc, fmt, pct, vnDate, vnHM, dm, DOWL, dowOf, kpi, card, bar, cls, empty, toast } from '../ui.js';
 import { stateOf, openSubmit, jobCard, sortJobs } from '../jobs.js';
@@ -35,7 +36,8 @@ export async function render(v) {
   const seenG = new Set(); const live = jobs.filter(j => j.status !== 'off' && (!j.grp || (!seenG.has(j.grp) && seenG.add(j.grp))));
   const over = live.filter(j => stateOf(j).k === 'over'), done = live.filter(j => j.status === 'done');
   const IT = gom(jobs, can, bai);
-  let h = `<div class="upd">${DOWL[dowOf(t)]}, ${dm(t)}</div>`;
+  const sn = await snLoad();
+  let h = `<div class="upd">${DOWL[dowOf(t)]}, ${dm(t)}</div>` + snCard(sn.L, sn.chuc);
   const c = lk();
   h += `<div class="mini2">${vdMini(c)}${treMini(tre, t)}</div>` + baiCard(bai) + aiBox() + inboxHTML(IT, jobs);
   h += `<div class="hot k2"><button class="h1 ${over.length ? 'low' : 'ok'} ${XEM === 'over' ? 'on' : ''}" data-xem="over"><b>${over.length}</b><span>Việc quá hạn</span></button>
@@ -70,6 +72,7 @@ export async function render(v) {
 
   v.innerHTML = h; aiBind(v, () => render(v));
   v.onclick = e => {
+    if (e.target.closest('[data-sn]')) return snShow(sn.L, sn.chuc, () => render(v));
     const x = e.target.closest('[data-xem]'); if (x) { const n = x.dataset.xem || null; XEM = XEM === n ? null : n; return render(v).then(() => v.querySelector('.hot + .card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
     if (e.target.closest('[data-tre]') && tre) return treSheet(tre, t);

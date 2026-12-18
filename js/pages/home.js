@@ -1,5 +1,6 @@
 /* 🏠 Ca của tôi (NV + PG) */
 import { api, treTu } from '../api.js';
+import { snLoad, snCard, snShow } from '../sinhnhat.js';
 import { S, isPG, lk, myLK, ranking, shiftOf, weekDays, today as todayDT, roundInfo, soldIn } from '../state.js';
 import { esc, fmt, pct, vnDate, dayLabel, DOWL, dowOf, dm, kpi, card, bar, cls, toast, errMsg, avatar, empty, sheet } from '../ui.js';
 import { jobCard, openSubmit, sortJobs, stateOf, isPending } from '../jobs.js';
@@ -19,7 +20,8 @@ export async function render(v) {
   const c = lk(), my = isPG() ? null : myLK(c);
   const rk = my ? ranking(c).find(x => x.ten === my.ten) : null;
 
-  let h = vinhDanh(c) + treBar(tre, t) + `<section class="hero">
+  const sn = await snLoad();
+  let h = snCard(sn.L, sn.chuc) + vinhDanh(c) + treBar(tre, t) + `<section class="hero">
     <div class="hr1">${avatar(me.ngan, me.id)}<div><div class="hi">Chào ${esc(me.ngan)} 👋</div>
     <div class="hs">${DOWL[dowOf(t)]}, ${dm(t)} · ${sh ? (sh.off ? '<b>Hôm nay OFF</b>' : `Ca <b>${esc(sh.label)}</b> ${esc(sh.txt || '')}`) : 'Chưa có lịch ca tuần này'}</div></div></div>
     <div class="hr2"><div><b>${doneN}/${needN}</b><span>Việc xong</span></div>
@@ -49,6 +51,7 @@ export async function render(v) {
 
   v.innerHTML = h;
   v.onclick = async e => {
+    if (e.target.closest('[data-sn]')) return snShow(sn.L, sn.chuc, () => render(v));
     if (await commitClick(e, () => render(v))) return;
     const j = e.target.closest('[data-job]'); if (j) { const job = jobs.find(x => x.id == j.dataset.job); return openSubmit(job, () => render(v)); }
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);

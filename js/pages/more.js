@@ -13,7 +13,7 @@ export async function render(v) {
     ${item('#kd', '📈', 'Kinh doanh', 'Khách hàng theo khu, cơ hội tháng, DT quy đổi')}
     ${isQL() ? item('#lich', '🗓️', 'Lịch làm việc tuần', 'NV + PG') : ''}
     ${isPG() ? item('#dt', '💰', 'Doanh thu siêu thị') : item('#dt/hang/cm', '🎯', 'Cam kết doanh thu')}
-    ${isQL() ? item('#giao/mau', '🔁', 'Việc lặp lại', 'Share bài, vệ sinh…') + item('#giao/toroi', '📄', 'Tờ rơi', 'Tuyến lâu chưa phát, giao tuyến') + item('#nv', '👥', 'Nhân viên', 'Tài khoản, mật khẩu, thông báo') + item('#caidat', '⚙️', 'Cài đặt', 'Đồng bộ kho số, hướng dẫn') : ''}
+    ${isQL() ? item('#giao/mau', '🔁', 'Việc lặp lại', 'Share bài, vệ sinh…') + item('#giao/toroi', '📄', 'Tờ rơi', 'Tuyến lâu chưa phát, giao tuyến') + item('#nv', '👥', 'Hồ sơ nhân viên', 'Thông tin, sinh nhật, tài khoản') + item('#caidat', '⚙️', 'Cài đặt', 'Đồng bộ kho số, hướng dẫn') : ''}
   </div></section>`;
   h += `<section class="card"><div class="band g"><span>Trang cũ (vẫn chạy song song)</span></div><div class="mlist">
     ${L.baoCao ? item(L.baoCao, '📊', 'Dữ Liệu 4543', 'Ảnh LKNV, Realtime, BCCN') : ''}

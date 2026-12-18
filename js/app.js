@@ -16,7 +16,7 @@ const TABS = {
   pg: [['home', 'Ca của tôi', 'home'], ['lich', 'Lịch', 'cal'], ['+', 'Nộp', 'plus'], ['dt', 'Siêu thị', 'money'], ['popup', 'In Popup', 'tag'], ['more', 'Cài đặt', 'gear']],
   ql: [['ql', 'Điều hành', 'home'], ['giao', 'Giao việc', 'list'], ['+', 'Tạo', 'plus'], ['so', 'Số liệu', 'chart'], ['popup', 'In Popup', 'tag'], ['more', 'Cài đặt', 'gear']],
 };
-const TITLES = { home: 'Ca của tôi', dt: 'Doanh thu', td: 'Thi đua', rank: 'Xếp hạng', lich: 'Lịch làm việc', more: 'Cài đặt', kd: 'Kinh doanh', popup: 'In Popup', notif: 'Thông báo', ql: 'Bàn điều hành', giao: 'Giao việc', so: 'Số liệu', nv: 'Nhân viên', caidat: 'Cài đặt', bai: 'Bài share' };
+const TITLES = { home: 'Ca của tôi', dt: 'Doanh thu', td: 'Thi đua', rank: 'Xếp hạng', lich: 'Lịch làm việc', more: 'Cài đặt', kd: 'Kinh doanh', popup: 'In Popup', notif: 'Thông báo', ql: 'Bàn điều hành', giao: 'Giao việc', so: 'Số liệu', nv: 'Hồ sơ nhân viên', caidat: 'Cài đặt', bai: 'Bài share' };
 
 const app = $('#app');
 let LOGIN_LIST = [];
