@@ -61,7 +61,7 @@ export async function render(v) {
       ${moi ? '' : `<label class="hs-tg"><span>Đang làm tại shop</span><input type="checkbox" id="f-on" ${s.active ? 'checked' : ''}></label>`}
       <button class="btn wide" id="f-save">💾 Lưu</button>
       ${moi ? '<p class="mut sm">Thêm xong, nhờ em (Claude) thêm tên vào màn hình đăng nhập.</p>' : `<div class="hs-2"><button class="btn ghost" id="f-thu">🎂 Gửi thử lời chúc cho anh</button><button class="btn ghost" id="f-pw">🔑 Đặt lại MK</button></div>
-      <p class="mut sm">Nghỉ việc → tắt "Đang làm": ẩn khỏi app, giữ lịch sử.</p>`}</div>`, { title: moi ? '➕ Thêm nhân viên' : '✏️ ' + s.ten });
+      <p class="mut sm">Nghỉ việc → tắt "Đang làm": ẩn khỏi app, tự huỷ việc chưa làm & nhắc việc của bạn này, giữ lịch sử.</p>`}</div>`, { title: moi ? '➕ Thêm nhân viên' : '✏️ ' + s.ten });
     const $ = q => sh.el.querySelector(q);
     mask($('#f-ns')); mask($('#f-nv'));
     $('#f-em').addEventListener('blur', () => { const e = mail($('#f-em').value); if (e) $('#f-em').value = e; });
@@ -71,10 +71,12 @@ export async function render(v) {
       const ns = $('#f-ns').value.trim(), nv = $('#f-nv').value.trim();
       if (!id || !ten || !ngan) return toast('Điền họ tên, tên gọi, mã NV', 'err');
       if (ns && !iso(ns)) return toast('Ngày sinh dạng dd/mm/yyyy', 'err'); if (nv && !iso(nv)) return toast('Ngày vào làm dạng dd/mm/yyyy', 'err');
+      const nghi = !moi && s.active && !$('#f-on').checked;
+      if (nghi && !await confirmBox(`${esc(s.ten)} nghỉ việc?<br><small>Huỷ toàn bộ việc chưa làm từ hôm nay và gỡ khỏi các lịch nhắc. Việc đã làm vẫn giữ làm lịch sử; bật lại "Đang làm" sẽ mở lại.</small>`)) return;
       try {
         await api.staffSave({ id, ten, ngan, role, active: moi ? true : $('#f-on').checked });
         await api.hoSoSave({ staff_id: id, ngay_sinh: iso(ns), ngay_vao: iso(nv), sdt: $('#f-sdt').value.trim() || null, email: mail($('#f-em').value) });
-        toast('Đã lưu', 'ok'); sh.close(); await loadAll(true); render(v);
+        toast(nghi ? `Đã cho ${s.ngan} nghỉ · huỷ việc & nhắc việc liên quan` : 'Đã lưu', 'ok'); sh.close(); await loadAll(true); render(v);
       } catch (err) { toast(errMsg(err), 'err'); }
     };
     if (!moi) {
