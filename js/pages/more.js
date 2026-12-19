@@ -10,14 +10,13 @@ export async function render(v) {
   let h = `<section class="card"><div class="cb me-card">${avatar(me.ngan, me.id)}<div><b>${esc(me.ten)}</b><div class="mut">${me.role === 'ql' ? 'Quản lý · 23989' : me.role === 'pg' ? 'PG' : 'Mã NV ' + esc(me.id)}</div></div></div></section>`;
   h += `<section class="card"><div class="mlist">
     ${item('#notif', '🔔', 'Thông báo', 'Xem lại 30 ngày, bật/tắt')}
+    ${item('#popup', '🏷️', 'In Popup', 'In bảng giá, popup khuyến mãi')}
     ${item('#kd', '📈', 'Kinh doanh', 'Khách hàng theo khu, cơ hội tháng, DT quy đổi')}
     ${isQL() ? item('#lich', '🗓️', 'Lịch làm việc tuần', 'NV + PG') : ''}
     ${isPG() ? item('#dt', '💰', 'Doanh thu siêu thị') : item('#dt/hang/cm', '🎯', 'Cam kết doanh thu')}
     ${isQL() ? item('#giao/mau', '🔁', 'Việc lặp lại', 'Share bài, vệ sinh…') + item('#giao/toroi', '📄', 'Tờ rơi', 'Tuyến lâu chưa phát, giao tuyến') + item('#nv', '👥', 'Hồ sơ nhân viên', 'Thông tin, sinh nhật, tài khoản') + item('#caidat', '⚙️', 'Cài đặt', 'Đồng bộ kho số, hướng dẫn') : ''}
   </div></section>`;
-  h += `<section class="card"><div class="band g"><span>Trang cũ (vẫn chạy song song)</span></div><div class="mlist">
-    ${L.baoCao ? item(L.baoCao, '📊', 'Dữ Liệu 4543', 'Ảnh LKNV, Realtime, BCCN') : ''}
-    ${L.diemDanh ? item(L.diemDanh, '✅', 'Điểm danh 4543') : ''}
+  if (L.toRoi || L.pmh) h += `<section class="card"><div class="band g"><span>Trang khác</span></div><div class="mlist">
     ${L.toRoi ? item(L.toRoi, '📄', 'Tờ rơi 4543') : ''}
     ${L.pmh ? item(L.pmh, '🎟️', 'Phiếu mua hàng giờ vàng') : ''}
   </div></section>`;
