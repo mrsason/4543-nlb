@@ -7,7 +7,7 @@ import { stateOf, openSubmit, jobCard, sortJobs } from '../jobs.js';
 import { statusOf } from './commit.js';
 import { go } from '../app.js';
 import { treSheet, VOTAY } from './home.js';
-import { gom, inboxHTML, duyetSheet } from './duyet.js';
+import { gom, inboxHTML, duyetSheet, bulk } from './duyet.js';
 import { aiBox, aiBind } from './troly.js';
 import { dangShare } from './bai.js';
 
@@ -32,11 +32,10 @@ let XEM = null, THEO = 'viec';   // THEO: xem theo việc / theo người · XEM
 export async function render(v) {
   const dv = sessionStorage.getItem('dmx-duyet'); sessionStorage.removeItem('dmx-duyet');
   const t = vnDate(); await api.generate(t);
-  const [jobs, tre, bai, can] = await Promise.all([api.jobs(t), api.treThang().catch(() => null), api.baiList().catch(() => null), api.canDuyet().catch(() => [])]);
+  const [jobs, tre, bai, can, sn] = await Promise.all([api.jobs(t), api.treThang().catch(() => null), api.baiList().catch(() => null), api.canDuyet().catch(() => []), snLoad()]);
   const seenG = new Set(); const live = jobs.filter(j => j.status !== 'off' && (!j.grp || (!seenG.has(j.grp) && seenG.add(j.grp))));
   const over = live.filter(j => stateOf(j).k === 'over'), done = live.filter(j => j.status === 'done');
   const IT = gom(jobs, can, bai);
-  const sn = await snLoad();
   let h = `<div class="upd">${DOWL[dowOf(t)]}, ${dm(t)}</div>`;
   const c = lk();
   // thứ tự: số nóng → cần duyệt → việc đang mở → trợ lý AI → bài share, vinh danh, trễ, sinh nhật
@@ -69,7 +68,7 @@ export async function render(v) {
   const rieng = manual.length ? `<div class="jg-h">📌 Giao riêng · bấm tên để xem</div>${riengNV(manual)}` : '';
   const TEN = { over: '⛔ Việc quá hạn', all: '📋 Tất cả việc hôm nay' };
   const bo = XEM ? `<button class="btn ghost wide sm" data-xem="">‹ Về việc đang mở</button>` : '';
-  h += card(TEN[XEM] || '📋 Việc đang mở', bo + `<div class="seg sm" data-theo><button class="${THEO === 'nguoi' ? '' : 'on'}" data-v="viec">Theo việc</button><button class="${THEO === 'nguoi' ? 'on' : ''}" data-v="nguoi">Theo người</button></div>` + ((THEO === 'nguoi' ? theoNguoi : tplRows + rieng) || empty(XEM === 'over' ? 'Không có việc quá hạn 🎉' : XEM ? 'Chưa có việc hôm nay.' : 'Không có việc nào đang mở hoặc quá hạn.')) + `<div class="legend"><span class="nm ok">Xong</span><span class="nm open">Đang mở</span><span class="nm mid">Trễ / sắp hết hạn</span><span class="nm low">Quá hạn / ảnh cần xem</span><span class="nm">Chưa tới / miễn</span></div>
+  h += card(TEN[XEM] || '📋 Việc đang mở', bo + `<div class="seg sm" data-theo><button class="${THEO === 'nguoi' ? '' : 'on'}" data-v="viec">Theo việc</button><button class="${THEO === 'nguoi' ? 'on' : ''}" data-v="nguoi">Theo người</button></div>` + ((THEO === 'nguoi' ? theoNguoi : tplRows + rieng) || empty(XEM === 'over' ? 'Không có việc quá hạn 🎉' : XEM ? 'Chưa có việc hôm nay.' : 'Không có việc nào đang mở hoặc quá hạn.')) + `<div class="legend"><span class="nm ok">Xong</span><span class="nm open">Đang mở</span><span class="nm mid">Sắp hết hạn</span><span class="nm low">Quá hạn</span></div>
     <button class="btn wide" data-go="giao/new">➕ Giao việc</button>`, 'g');
   h += aiBox() + baiCard(bai) + `<div class="mini2">${vdMini(c)}${treMini(tre, t)}</div>` + snCard(sn.L, sn.chuc);
 
@@ -81,6 +80,7 @@ export async function render(v) {
     if (e.target.closest('[data-cd]')) return v.querySelector('.inbox')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
     if (e.target.closest('[data-tre]') && tre) return treSheet(tre, t);
+    const bk = e.target.closest('[data-bulk]'); if (bk) return bulk(bk.dataset.bulk, IT, jobs, () => render(v));
     const d = e.target.closest('[data-dv]'); if (d) return duyetSheet(IT, +d.dataset.dv, jobs, () => render(v));
     if (e.target.closest('.aib')) return;
     const j = e.target.closest('[data-job]'); if (j) openSubmit(jobs.find(x => x.id == j.dataset.job), () => render(v));
