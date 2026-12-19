@@ -4,6 +4,13 @@ import { S, loadAll } from '../state.js';
 import { esc, card, avatar, toast, errMsg, confirmBox, sheet, vnDate } from '../ui.js';
 import { loiChuc } from '../sinhnhat.js';
 
+/* gõ số → tự chèn "/" thành dd/mm/yyyy */
+const mask = el => el.addEventListener('input', () => { const d = el.value.replace(/\D/g, '').slice(0, 8);
+  el.value = d.length > 4 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d; });
+/* email: viết thường, chưa có @ thì thêm @gmail.com, sửa lỗi gõ gmai / gmial / gmail.con */
+export const mail = s => { let e = String(s || '').trim().toLowerCase().replace(/\s+/g, ''); if (!e) return null;
+  if (!e.includes('@')) e += '@gmail.com';
+  return e.replace(/@(gmai|gmial|gamil|gmali|gmal|gnail)\.com$/, '@gmail.com').replace(/@gmail\.(con|co|cm|om|vn)$/, '@gmail.com').replace(/@gmail$/, '@gmail.com'); };
 const dmy = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '';
 const iso = s => { const m = String(s || '').trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : (/^\d{4}-\d\d-\d\d$/.test(s) ? s : null); };
 const conNgay = (ns, t) => { if (!ns) return 999; const y = +t.slice(0, 4); let d = new Date(`${y}-${ns.slice(5)}T00:00:00+07:00`); const n = new Date(t + 'T00:00:00+07:00');
@@ -46,15 +53,17 @@ export async function render(v) {
       <div class="hs-2"><div><label>Tên gọi</label><input id="f-ngan" value="${esc(s?.ngan || '')}" placeholder="An"></div>
         <div><label>Mã NV (đăng nhập)</label><input id="f-id" value="${esc(s?.id || '')}" ${moi ? '' : 'disabled'} placeholder="300123 hoặc pg-ten"></div></div>
       <label>Vai trò</label><div class="seg sm" id="f-role"><button data-v="nv" class="${role === 'nv' ? 'on' : ''}">Nhân viên</button><button data-v="pg" class="${role === 'pg' ? 'on' : ''}">PG</button></div>
-      <div class="hs-2"><div><label>Ngày sinh</label><input id="f-ns" value="${dmy(h.ngay_sinh)}" placeholder="dd/mm/yyyy" inputmode="numeric"></div>
-        <div><label>Ngày vào làm</label><input id="f-nv" value="${dmy(h.ngay_vao)}" placeholder="dd/mm/yyyy" inputmode="numeric"></div></div>
+      <div class="hs-2"><div><label>Ngày sinh</label><input id="f-ns" value="${dmy(h.ngay_sinh)}" placeholder="vd 31101998" inputmode="numeric" maxlength="10"></div>
+        <div><label>Ngày vào làm</label><input id="f-nv" value="${dmy(h.ngay_vao)}" placeholder="vd 01122025" inputmode="numeric" maxlength="10"></div></div>
       <label>Số điện thoại</label><input id="f-sdt" value="${esc(h.sdt || '')}" inputmode="tel" placeholder="09…">
-      <label>Email</label><input id="f-em" value="${esc(h.email || '')}" inputmode="email" placeholder="…@gmail.com">
+      <label>Email</label><input id="f-em" value="${esc(h.email || '')}" inputmode="email" placeholder="tên (tự thêm @gmail.com)" autocapitalize="off">
       ${moi ? '' : `<label class="hs-tg"><span>Đang làm tại shop</span><input type="checkbox" id="f-on" ${s.active ? 'checked' : ''}></label>`}
       <button class="btn wide" id="f-save">💾 Lưu</button>
       ${moi ? '<p class="mut sm">Thêm xong, nhờ em (Claude) thêm tên vào màn hình đăng nhập.</p>' : `<div class="hs-2"><button class="btn ghost" id="f-thu">🎂 Gửi thử lời chúc cho anh</button><button class="btn ghost" id="f-pw">🔑 Đặt lại MK</button></div>
       <p class="mut sm">Nghỉ việc → tắt "Đang làm": ẩn khỏi app, giữ lịch sử.</p>`}</div>`, { title: moi ? '➕ Thêm nhân viên' : '✏️ ' + s.ten });
     const $ = q => sh.el.querySelector(q);
+    mask($('#f-ns')); mask($('#f-nv'));
+    $('#f-em').addEventListener('blur', () => { const e = mail($('#f-em').value); if (e) $('#f-em').value = e; });
     $('#f-role').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; role = b.dataset.v; sh.el.querySelectorAll('#f-role button').forEach(x => x.classList.toggle('on', x === b)); };
     $('#f-save').onclick = async () => {
       const id = moi ? $('#f-id').value.trim() : s.id, ten = $('#f-ten').value.trim(), ngan = $('#f-ngan').value.trim();
@@ -63,7 +72,7 @@ export async function render(v) {
       if (ns && !iso(ns)) return toast('Ngày sinh dạng dd/mm/yyyy', 'err'); if (nv && !iso(nv)) return toast('Ngày vào làm dạng dd/mm/yyyy', 'err');
       try {
         await api.staffSave({ id, ten, ngan, role, active: moi ? true : $('#f-on').checked });
-        await api.hoSoSave({ staff_id: id, ngay_sinh: iso(ns), ngay_vao: iso(nv), sdt: $('#f-sdt').value.trim() || null, email: $('#f-em').value.trim() || null });
+        await api.hoSoSave({ staff_id: id, ngay_sinh: iso(ns), ngay_vao: iso(nv), sdt: $('#f-sdt').value.trim() || null, email: mail($('#f-em').value) });
         toast('Đã lưu', 'ok'); sh.close(); await loadAll(true); render(v);
       } catch (err) { toast(errMsg(err), 'err'); }
     };
