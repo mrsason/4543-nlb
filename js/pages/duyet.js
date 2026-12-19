@@ -1,7 +1,7 @@
 /* 🔔 Cần anh duyệt: AI báo lỗi · NV xin bỏ trễ · việc quá hạn · bài share khả nghi */
 import { api } from '../api.js';
 import { nameOf, staffById } from '../state.js';
-import { esc, sheet, toast, errMsg, vnHM, dm, zoom } from '../ui.js';
+import { esc, sheet, toast, errMsg, vnHM, dm, zoom, confirmBox } from '../ui.js';
 import { stateOf } from '../jobs.js';
 import { go } from '../app.js';
 
@@ -33,7 +33,9 @@ export function inboxHTML(it, today) {
     if (x.k === 'qh') return [i, '⛔', 'q', `<b>${esc(x.j.title)}</b> · ${esc(qhNames(x, today).join(', '))}`, `Quá hạn ${vnHM(x.j.due_at)} · chưa nộp`];
     return [i, '📣', 'b', '<b>Bài share khả nghi</b>', esc(x.b.ly_do || x.b.t || '')];
   };
-  return `<section class="inbox"><div class="ib-h">🔔 Cần anh duyệt <b>${it.length}</b></div>${it.slice(0, 8).map(x => { const [i, ic, c, t, s] = row(x, it.indexOf(x));
+  const nAI = it.filter(x => x.k === 'ai').length, nQH = it.filter(x => x.k === 'qh').length;
+  const bk = (nQH > 1 ? `<button class="ib-bk" data-bulk="nhac">🔔 Nhắc hết ${nQH} việc quá hạn</button>` : '') + (nAI > 1 ? `<button class="ib-bk" data-bulk="aiok">✅ Cho qua hết ${nAI} mục AI</button>` : '');
+  return `<section class="inbox"><div class="ib-h">🔔 Cần anh duyệt <b>${it.length}</b></div>${bk ? `<div class="ib-bks">${bk}</div>` : ''}${it.slice(0, 8).map(x => { const [i, ic, c, t, s] = row(x, it.indexOf(x));
     return `<button class="ib-r" data-dv="${i}"><span class="ib-ic ${c}">${ic}</span><span class="ib-tx">${t}<small>${s}</small></span><b class="ib-go">›</b></button>`; }).join('')}
     ${it.length > 8 ? `<button class="ib-r more" data-dv="8"><span class="ib-tx c">Xem thêm ${it.length - 8} mục ›</span></button>` : ''}</section>`;
 }
@@ -102,4 +104,19 @@ export function duyetSheet(it, i, today, after) {
     } catch (err) { toast(errMsg(err), 'err'); btn.disabled = false; }
   });
   draw(); return sh;
+}
+
+/* duyệt hàng loạt từ khung Cần anh duyệt: nhắc hết việc quá hạn · cho qua hết mục AI báo lỗi */
+export async function bulk(kind, it, today, after) {
+  try {
+    if (kind === 'nhac') { const L = it.filter(x => x.k === 'qh'); let n = 0;
+      if (!await confirmBox(`Gửi nhắc cho người chưa nộp ở ${L.length} việc quá hạn?`, 'Nhắc hết')) return;
+      for (const x of L) { const dst = x.j.grp ? (today || []).filter(y => y.grp === x.j.grp).map(y => y.staff_id) : x.L.map(j => j.staff_id);
+        await api.nhan(dst, '⏰ Nhắc: ' + x.j.title, `Đã quá hạn ${vnHM(x.j.due_at)} – bấm để nộp ngay`, './#home'); n += dst.length; }
+      return toast(`Đã nhắc ${L.length} việc · ${n} lượt`, 'ok'); }
+    if (kind === 'aiok') { const L = it.filter(x => x.k === 'ai');
+      if (!await confirmBox(`Cho qua cả ${L.length} báo cáo AI đang báo lỗi? (nên mở xem ảnh trước nếu chưa chắc)`, 'Cho qua hết')) return;
+      for (const x of L) await api.updateJob(x.j.id, { ai_status: 'ok_ql' }, x.j.grp);
+      toast(`Đã cho qua ${L.length} mục · AI sẽ học`, 'ok'); after && after(); }
+  } catch (e) { toast(errMsg(e), 'err'); }
 }
