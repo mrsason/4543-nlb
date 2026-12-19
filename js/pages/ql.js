@@ -28,7 +28,7 @@ const vdMini = c => { const nv = (c?.nv || []).filter(n => !n.thieu); if (!nv.le
   return `<button class="mn vd" data-go="dt/hang">${VOTAY}<span><b>👑 Vinh Danh</b><small>${L.map(([k, n]) => `${k} <b>${esc(n)}</b>`).join(' · ')} ›</small></span></button>`; };
 const treMini = (L, t) => { if (!L) return ''; const top = L.filter(x => x.so > 0).slice(0, 3);
   return `<button class="mn tre" data-tre><span><b>⏰ Trễ nhiều nhất</b><small>${top.length ? top.map(x => `${esc(x.ngan)} <b>${x.so}</b>`).join(' · ') + ' ›' : '🎉 Tháng này chưa ai trễ'}</small></span></button>`; };
-let XEM = null;   // null: việc đang diễn ra · 'over': chỉ việc quá hạn · 'all': tất cả việc
+let XEM = null, THEO = 'viec';   // THEO: xem theo việc / theo người · XEM null: việc đang diễn ra · 'over': chỉ việc quá hạn · 'all': tất cả việc
 export async function render(v) {
   const dv = sessionStorage.getItem('dmx-duyet'); sessionStorage.removeItem('dmx-duyet');
   const t = vnDate(); await api.generate(t);
@@ -37,11 +37,12 @@ export async function render(v) {
   const over = live.filter(j => stateOf(j).k === 'over'), done = live.filter(j => j.status === 'done');
   const IT = gom(jobs, can, bai);
   const sn = await snLoad();
-  let h = `<div class="upd">${DOWL[dowOf(t)]}, ${dm(t)}</div>` + snCard(sn.L, sn.chuc);
+  let h = `<div class="upd">${DOWL[dowOf(t)]}, ${dm(t)}</div>`;
   const c = lk();
-  h += `<div class="mini2">${vdMini(c)}${treMini(tre, t)}</div>` + baiCard(bai) + aiBox() + inboxHTML(IT, jobs);
-  h += `<div class="hot k2"><button class="h1 ${over.length ? 'low' : 'ok'} ${XEM === 'over' ? 'on' : ''}" data-xem="over"><b>${over.length}</b><span>Việc quá hạn</span></button>
-    <button class="h2 ${XEM === 'all' ? 'on' : ''}" data-xem="all"><b>${done.length}/${live.length}</b><span>Việc đã xong</span></button></div>`;
+  // thứ tự: số nóng → cần duyệt → việc đang mở → trợ lý AI → bài share, vinh danh, trễ, sinh nhật
+  h += `<div class="hot"><button class="h1 ${over.length ? 'low' : 'ok'} ${XEM === 'over' ? 'on' : ''}" data-xem="over"><b>${over.length}</b><span>Việc quá hạn</span></button>
+    <button class="h2 ${XEM === 'all' ? 'on' : ''}" data-xem="all"><b>${done.length}/${live.length}</b><span>Việc đã xong</span></button>
+    <button class="h3 ${IT.length ? 'mid' : 'ok'}" data-cd><b>${IT.length}</b><span>Cần duyệt</span></button></div>` + inboxHTML(IT, jobs);
 
   // bảng việc lặp lại theo nhóm: việc mỗi người (tên tô màu) · việc chung ca (ai đã nộp)
   const NH = ['Vào ca', 'Đầu ca sáng', 'Hằng ngày', 'Đầu ca chiều', 'Định kỳ tuần', 'Cuối ngày'];
@@ -63,17 +64,21 @@ export async function render(v) {
       return `<div class="tg"><div class="tg-h"><b>${esc(j0.icon)} ${esc(j0.title)}</b><small>Hạn ${vnHM(j0.due_at)} · ${n}/${m}</small></div>
         <div class="names">${list.map(j => { const st = stateOf(j); return `<button class="nm ${st.c}" data-job="${j.id}" title="${esc(st.t)}">${esc(nameOf(j.staff_id))}</button>`; }).join('')}</div></div>`;
     }).join('')).join('');
+  const theoNguoi = THEO === 'nguoi' ? riengNV(jobs.filter(j => j.status !== 'off' && hien(j))) : '';
   const manual = sortJobs(jobs.filter(j => !j.template_id && j.status !== 'off' && (XEM === 'all' || hien(j))));
   const rieng = manual.length ? `<div class="jg-h">📌 Giao riêng · bấm tên để xem</div>${riengNV(manual)}` : '';
   const TEN = { over: '⛔ Việc quá hạn', all: '📋 Tất cả việc hôm nay' };
   const bo = XEM ? `<button class="btn ghost wide sm" data-xem="">‹ Về việc đang mở</button>` : '';
-  h += card(TEN[XEM] || '📋 Việc đang mở', bo + ((tplRows + rieng) || empty(XEM === 'over' ? 'Không có việc quá hạn 🎉' : XEM ? 'Chưa có việc hôm nay.' : 'Không có việc nào đang mở hoặc quá hạn.')) + `<div class="legend"><span class="nm ok">Xong</span><span class="nm open">Đang mở</span><span class="nm mid">Trễ / sắp hết hạn</span><span class="nm low">Quá hạn / ảnh cần xem</span><span class="nm">Chưa tới / miễn</span></div>
+  h += card(TEN[XEM] || '📋 Việc đang mở', bo + `<div class="seg sm" data-theo><button class="${THEO === 'nguoi' ? '' : 'on'}" data-v="viec">Theo việc</button><button class="${THEO === 'nguoi' ? 'on' : ''}" data-v="nguoi">Theo người</button></div>` + ((THEO === 'nguoi' ? theoNguoi : tplRows + rieng) || empty(XEM === 'over' ? 'Không có việc quá hạn 🎉' : XEM ? 'Chưa có việc hôm nay.' : 'Không có việc nào đang mở hoặc quá hạn.')) + `<div class="legend"><span class="nm ok">Xong</span><span class="nm open">Đang mở</span><span class="nm mid">Trễ / sắp hết hạn</span><span class="nm low">Quá hạn / ảnh cần xem</span><span class="nm">Chưa tới / miễn</span></div>
     <button class="btn wide" data-go="giao/new">➕ Giao việc</button>`, 'g');
+  h += aiBox() + baiCard(bai) + `<div class="mini2">${vdMini(c)}${treMini(tre, t)}</div>` + snCard(sn.L, sn.chuc);
 
   v.innerHTML = h; aiBind(v, () => render(v));
   v.onclick = e => {
     if (e.target.closest('[data-sn]')) return snShow(sn.L, sn.chuc, () => render(v));
-    const x = e.target.closest('[data-xem]'); if (x) { const n = x.dataset.xem || null; XEM = XEM === n ? null : n; return render(v).then(() => v.querySelector('.hot + .card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }
+    const x = e.target.closest('[data-xem]'); if (x) { const n = x.dataset.xem || null; XEM = XEM === n ? null : n; return render(v).then(() => v.querySelector('[data-theo]')?.closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }
+    const th = e.target.closest('[data-theo] [data-v]'); if (th) { THEO = th.dataset.v; return render(v); }
+    if (e.target.closest('[data-cd]')) return v.querySelector('.inbox')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
     if (e.target.closest('[data-tre]') && tre) return treSheet(tre, t);
     const d = e.target.closest('[data-dv]'); if (d) return duyetSheet(IT, +d.dataset.dv, jobs, () => render(v));
