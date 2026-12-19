@@ -21,14 +21,12 @@ export async function render(v) {
   const rk = my ? ranking(c).find(x => x.ten === my.ten) : null;
 
   const sn = await snLoad();
-  let h = snCard(sn.L, sn.chuc) + vinhDanh(c) + treBar(tre, t) + `<section class="hero">
+  let h = `<section class="hero">
     <div class="hr1">${avatar(me.ngan, me.id)}<div><div class="hi">Chào ${esc(me.ngan)} 👋</div>
     <div class="hs">${DOWL[dowOf(t)]}, ${dm(t)} · ${sh ? (sh.off ? '<b>Hôm nay OFF</b>' : `Ca <b>${esc(sh.label)}</b> ${esc(sh.txt || '')}`) : 'Chưa có lịch ca tuần này'}</div></div></div>
     <div class="hr2"><div><b>${doneN}/${needN}</b><span>Việc xong</span></div>
       ${my ? `<div><b>${pct(my.p)}</b><span>DT dự kiến</span></div><div><b>${my.somon}/${c.rows.length}</b><span>môn về đích</span></div><div><b>#${rk?.hang ?? '–'}</b><span>hạng tổng</span></div>`
         : `<div><b>${mine.filter(j => stateOf(j).k === 'over').length}</b><span>Quá hạn</span></div>`}</div></section>`;
-
-  h += await pushCard();
 
   if (next) { const st = stateOf(next);
     h += `<section class="next ${st.k}"><div class="nx-l"><span class="nx-tag">Việc tiếp theo</span><b>${esc(next.icon)} ${esc(next.title)}</b><small>${esc(st.t)}</small></div>
@@ -41,9 +39,13 @@ export async function render(v) {
   h += card('Việc hôm nay', (todo.length ? keys.map(k => `<div class="jg"><div class="jg-h">${esc(k)}<small>Còn ${groups[k].length}</small></div><div class="jobs">${groups[k].map(j => jobCard(j)).join('')}</div></div>`).join('') : empty(needN ? 'Đã xong hết việc hôm nay 👍' : 'Hôm nay chưa có việc.'))
     + `<button class="link-btn" id="off">${off ? '↩️ Bỏ "Hôm nay nghỉ"' : '🌙 Hôm nay nghỉ (không tính trễ)'}</button>`, 'g', `Còn ${todo.length} việc`);
 
+  h += await pushCard();
+
   // mọi kỳ đang chạy / sắp chạy mà mình thuộc danh sách (QL có thể mở nhiều kỳ cho từng nhóm NV)
   if (!isPG()) for (const r of rounds.filter(x => !roundInfo(x).ended && (!x.nv || !x.nv.length || x.nv.map(String).includes(String(S.me.id))))) h += await commitCard(r).catch(e => card('🎯 Cam kết số', empty('Lỗi tải cam kết: ' + esc(errMsg(e))), 'p'));
 
+  // sinh nhật · vinh danh · trễ việc: xếp sau việc cần làm
+  h += snCard(sn.L, sn.chuc) + vinhDanh(c) + treBar(tre, t);
   const days = weekDays(t);
   h += card('🗓️ Lịch tuần của tôi', `<div class="wk">${days.map(d => { const s = shiftOf(me, d);
     return `<div class="wd ${d === t ? 'now' : ''} ${s?.off ? 'off' : ''}"><span>${dayLabel(d).split(' ')[0]}</span><b>${d.slice(8)}</b><small>${s ? esc(s.off ? 'OFF' : s.label) : '–'}</small></div>`; }).join('')}</div>
