@@ -9,7 +9,7 @@ const CHIPS = [['📋 Giao việc', 'Giao việc: '], ['🔔 Nhắc cả siêu t
 
 export function aiBox() {
   return `<section class="aib"><div class="aib-t">✨ Trợ lý AI <small>giao việc · nhắc lịch · sửa cài đặt · hỏi số</small></div>
-    <div class="aib-in"><textarea rows="1" class="aib-x" placeholder="Nhắn, dán tin Zalo hoặc gửi ảnh…"></textarea>
+    <div class="aib-in"><textarea rows="1" class="aib-x" placeholder="Nhắn việc cần giao, hỏi số…"></textarea>
     <label class="aib-b ph" title="Gửi ảnh">📷<input type="file" accept="image/*" hidden></label>${SR ? '<button class="aib-b mic" title="Nói">🎤</button>' : ''}<button class="aib-b go" title="Gửi">➤</button></div>
     <div class="aib-c">${CHIPS.map(([t, p]) => `<button data-chip="${esc(p)}">${t}</button>`).join('')}</div></section>`;
 }
@@ -18,7 +18,7 @@ export function aiBox() {
 export function aiBind(root, after) {
   const box = root.querySelector('.aib'); if (!box) return;
   const x = box.querySelector('.aib-x');
-  const grow = () => { x.style.height = 'auto'; x.style.height = Math.min(140, x.scrollHeight) + 'px'; }; x.addEventListener('input', grow);
+  const grow = () => { x.style.height = 'auto'; x.style.height = Math.min(140, x.scrollHeight) + 'px'; }; x.addEventListener('input', grow); x.addEventListener('focus', () => box.classList.add('open'));
   box.addEventListener('click', e => {
     const c = e.target.closest('[data-chip]'); if (c) { x.value = c.dataset.chip; x.focus(); grow(); return; }
     if (e.target.closest('.go')) { const t = x.value.trim(); if (!t) return x.focus(); x.value = ''; grow(); chat(t, null, after); }
