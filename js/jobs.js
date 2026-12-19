@@ -4,6 +4,8 @@ import { api } from './api.js';
 import { S, isQL, nameOf } from './state.js';
 import { esc, sheet, toast, errMsg, when, minsTxt, vnHM, zoom, confirmBox, compress, dm } from './ui.js';
 
+/* thời lượng gọn cho nhãn: 25p · 7h10 · 2 ngày */
+const gon = m => { m = Math.round(m); return m < 60 ? m + 'p' : m < 1440 ? Math.floor(m / 60) + 'h' + (m % 60 ? String(m % 60).padStart(2, '0') : '') : Math.floor(m / 1440) + ' ngày'; };
 export function stateOf(j, now = Date.now()) {
   if (j.status === 'off') return { k: 'off', t: j.off_reason || 'Miễn', c: 'na' };
   if (j.status === 'done') { const by = j.grp && j.done_by && j.done_by !== j.staff_id ? nameOf(j.done_by) + ' ' : '';
@@ -12,7 +14,7 @@ export function stateOf(j, now = Date.now()) {
     return j.late ? { k: 'late', t: by + 'nộp trễ ' + vnHM(j.done_at), c: 'mid' } : { k: 'done', t: (by ? by + 'xong ' : 'Xong ') + vnHM(j.done_at), c: 'ok' }; }
   const o = new Date(j.open_at).getTime(), d = new Date(j.due_at).getTime();
   if (now < o - 5 * 60e3) return { k: 'wait', t: 'Mở lúc ' + vnHM(j.open_at), c: 'na' };
-  if (now > d) return { k: 'over', t: 'Quá hạn ' + minsTxt((now - d) / 60e3), c: 'low' };
+  if (now > d) return { k: 'over', t: 'Quá hạn ' + gon((now - d) / 60e3), c: 'low' };
   if (d - now < 60 * 60e3) return { k: 'soon', t: 'Còn ' + minsTxt((d - now) / 60e3), c: 'mid' };
   return { k: 'open', t: 'Hạn ' + when(j.due_at), c: 'open' };
 }
