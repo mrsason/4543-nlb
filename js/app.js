@@ -12,11 +12,11 @@ const PAGES = {
   so: () => import('./pages/so.js'), nv: () => import('./pages/nv.js'), caidat: () => import('./pages/caidat.js'), bai: () => import('./pages/bai.js'),
 };
 const TABS = {
-  nv: [['home', 'Ca của tôi', 'home'], ['dt', 'Doanh thu', 'money'], ['+', 'Nộp', 'plus'], ['lich', 'Lịch', 'cal'], ['kd', 'Kinh doanh', 'shop'], ['popup', 'In Popup', 'tag'], ['more', 'Cài đặt', 'gear']],
-  pg: [['home', 'Ca của tôi', 'home'], ['lich', 'Lịch', 'cal'], ['+', 'Nộp', 'plus'], ['dt', 'Siêu thị', 'money'], ['popup', 'In Popup', 'tag'], ['more', 'Cài đặt', 'gear']],
-  ql: [['ql', 'Điều hành', 'home'], ['giao', 'Giao việc', 'list'], ['+', 'Tạo', 'plus'], ['so', 'Số liệu', 'chart'], ['popup', 'In Popup', 'tag'], ['more', 'Cài đặt', 'gear']],
+  nv: [['home', 'Ca của tôi', 'home'], ['dt', 'Doanh thu', 'money'], ['+', 'Nộp', 'plus'], ['lich', 'Lịch', 'cal'], ['more', 'Thêm', 'menu']],
+  pg: [['home', 'Ca của tôi', 'home'], ['lich', 'Lịch', 'cal'], ['+', 'Nộp', 'plus'], ['dt', 'Siêu thị', 'money'], ['more', 'Thêm', 'menu']],
+  ql: [['ql', 'Điều hành', 'home'], ['giao', 'Giao việc', 'list'], ['+', 'Tạo', 'plus'], ['so', 'Số liệu', 'chart'], ['more', 'Thêm', 'menu']],
 };
-const TITLES = { home: 'Ca của tôi', dt: 'Doanh thu', td: 'Thi đua', rank: 'Xếp hạng', lich: 'Lịch làm việc', more: 'Cài đặt', kd: 'Kinh doanh', popup: 'In Popup', notif: 'Thông báo', ql: 'Bàn điều hành', giao: 'Giao việc', so: 'Số liệu', nv: 'Hồ sơ nhân viên', caidat: 'Cài đặt', bai: 'Bài share' };
+const TITLES = { home: 'Ca của tôi', dt: 'Doanh thu', td: 'Thi đua', rank: 'Xếp hạng', lich: 'Lịch làm việc', more: 'Thêm', kd: 'Kinh doanh', popup: 'In Popup', notif: 'Thông báo', ql: 'Bàn điều hành', giao: 'Giao việc', so: 'Số liệu', nv: 'Hồ sơ nhân viên', caidat: 'Cài đặt', bai: 'Bài share' };
 
 const app = $('#app');
 let LOGIN_LIST = [];
@@ -67,7 +67,8 @@ async function route() {
   if (!PAGES[k]) k = home();
   if (['ql', 'giao', 'nv', 'caidat', 'bai'].includes(k) && !isQL()) k = 'home';
   CUR = k;
-  document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('on', a.dataset.t === k));
+  const tk = [...document.querySelectorAll('.tabbar a')].some(a => a.dataset.t === k) ? k : 'more';   // trang mở từ mục Thêm (Kinh doanh, In Popup…) thì sáng tab Thêm
+  document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('on', a.dataset.t === tk));
   $('#ttl').textContent = TITLES[k] || '';
   const v = $('#view'); v.innerHTML = '<div class="loading"><i></i><i></i><i></i></div>'; window.scrollTo(0, 0);
   try { const m = await PAGES[k](); await loadAll(); if (CUR !== k) return; await m.render(v, rest); }
