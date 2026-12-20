@@ -74,8 +74,12 @@ async function real() {
     async changePw(pw) { const { error } = await sb.auth.updateUser({ password: 'dmx4543#' + fold(pw) }); if (error) throw new Error(error.message); },
     async logout() { await sb.auth.signOut(); ME = null; },
     async loginList() { return chk(await sb.rpc('login_list')) || []; },
-    async staff() { return chk(await sb.from('staff').select('*').eq('active', true).order('sort')); },
-    async staffAll() { return chk(await sb.from('staff').select('*').neq('role', 'ql').order('sort')); },
+    async staff() { return chk(await sb.from('staff').select('*').eq('active', true).neq('role', 'tt').order('sort')); },
+    async staffAll() { return chk(await sb.from('staff').select('*').in('role', ['nv', 'pg']).order('sort')); },
+    // 🎓 Nhân viên thực tập: danh sách nghiệp vụ (_ds) + tiến độ từng bạn (nv|<tên>) · AI trả lời từ tài liệu
+    async ttAll() { return chk(await sb.from('tt_hoc').select('key,val')); },
+    async ttSet(key, val) { chk(await sb.from('tt_hoc').upsert({ key, val, updated_at: new Date().toISOString() })); },
+    async ttHoi(q, doc) { return api.fn('tt_hoi', { q, doc }); },
     async settings() { const r = chk(await sb.from('settings').select('key,val')); return Object.fromEntries(r.map(x => [x.key, x.val])); },
     async kv() {
       const t = vnDate(), m2 = addDays(t, -62);
@@ -228,7 +232,7 @@ async function demo() {
   const today = vnDate();
   const S = [
     ['nv1', 'Nhân viên A', 'An', 'nv'], ['nv2', 'Nhân viên B', 'Bình', 'nv'], ['nv3', 'Nhân viên C', 'Chi', 'nv'],
-    ['nv4', 'Nhân viên D', 'Dũng', 'nv'], ['pg-a', 'PG E', 'Em', 'pg'], ['ql', 'Quản lý', 'QL', 'ql'],
+    ['nv4', 'Nhân viên D', 'Dũng', 'nv'], ['pg-a', 'PG E', 'Em', 'pg'], ['ql', 'Quản lý', 'QL', 'ql'], ['thuctap', 'Nhân viên thực tập', 'Thực tập', 'tt'],
   ].map(([id, ten, ngan, role], i) => ({ id, ten, ngan, role, active: true, sort: i }));
   const T = [
     { id: 1, title: 'Share bài ca sáng', icon: '📣', cat: 'share', who: 'all', dows: [1, 2, 3, 4, 5, 6, 7], open_hm: '09:00', due_hm: '11:00', proof: 'photo', min_photos: 1, max_photos: 3, note: 'Share 5 bài mới nhất + bài ghim, mỗi bài 10 lần. Up ảnh chụp màn hình đã share.', link: 'https://www.facebook.com/profile.php?id=61583970256246', sort: 1, active: true },
@@ -294,7 +298,7 @@ async function demo() {
   for (const c of C.filter(c => c.round_id === 2)) for (const d of ['2026-12-02', '2026-12-03', '2026-12-04']) { const k = (c.staff_id.charCodeAt(2) + d.charCodeAt(9)) % 5;
     J.push({ id: seq++, title: 'Hành động cam kết', icon: '🎯', cat: 'camket', staff_id: c.staff_id, day: d, open_at: ts(d, '08:00'), due_at: ts(d, '17:00'), proof: 'photo', min_photos: 1, max_photos: 5, ai_check: true,
       note: c.td.map(t => '• ' + t.mon + ': ' + t.hd).join('\n'), status: k ? 'done' : 'todo', late: k === 4, xin_mien: k === 4 ? 'Khách đông, nộp trễ 15 phút' : null, ai_status: k === 3 ? 'bad' : k ? 'ok' : null, photos: [] }); }
-  const OFF = new Set(); let ME = null;
+  const OFF = new Set(); let ME = null; const TT = {};
   const BBL = [], NHO = [{ id: 1, noi_dung: 'Việc vệ sinh giao cho ca sáng, hạn 9h', active: true }], AYC = [];
   const SNC = [{ staff_id: 'nv4', by: 'nv2' }, { staff_id: 'nv4', by: 'nv3' }]; let HS = [{ staff_id: 'nv1', ngay_sinh: '1999-06-03', sdt: '0900000001', email: 'a@gmail.com' }, { staff_id: 'nv4', ngay_sinh: '2003-12-19', sdt: '0900000004', email: 'd@gmail.com' }];
   const N = [{ id: 1, staff_id: '*', kind: 'new', title: '📌 Việc mới: Kiểm kê kho phụ kiện', body: 'Hạn 16:00 hôm nay', created_at: new Date(Date.now() - 50 * 60000).toISOString(), read_at: null, url: '#home' },
@@ -334,7 +338,9 @@ async function demo() {
     async soLuu(key, val) { KV[key] = val; return wait({ ok: true, key, luc: 'vừa xong' }); },
     async soGs() { return wait({ ok: true, data: 1, kho: 4 }); }, async soAnh(p) { window.__soAnh = p; return wait({ ok: true, nv: (p.nv || []).length, sent: '' }); }, async gsNoiLai() { },
     async loginList() { return S.filter(s => s.role !== 'ql').map(({ id, ngan, role }) => ({ id, ngan, role })); },
-    async staff() { return S; }, async staffAll() { return S.filter(s => s.role !== 'ql'); }, async settings() { return { LAST_SYNC: new Date().toISOString(), LINKS: { diemDanh: 'https://is.gd/diemdanh4543', toRoi: 'https://tinyurl.com/toroi4543', baoCao: 'https://is.gd/dmxhkb' } }; },
+    async staff() { return S.filter(s => s.role !== 'tt'); }, async staffAll() { return S.filter(s => s.role === 'nv' || s.role === 'pg'); },
+    async ttAll() { return Object.entries(TT).map(([key, val]) => ({ key, val: JSON.parse(JSON.stringify(val)) })); }, async ttSet(key, val) { TT[key] = JSON.parse(JSON.stringify(val)); await wait(0, 60); },
+    async ttHoi(q) { await wait(0, 500); if (/loi/.test(q)) throw new Error('503 quá tải'); return { tra_loi: 'Bản xem thử: AI trả lời câu “' + q + '” dựa trên tài liệu.', nguon: ['Bản xem thử'] }; }, async settings() { return { LAST_SYNC: new Date().toISOString(), LINKS: { diemDanh: 'https://is.gd/diemdanh4543', toRoi: 'https://tinyurl.com/toroi4543', baoCao: 'https://is.gd/dmxhkb' } }; },
     async kv() { return wait(KV); }, async generate() { },
     async jobs(from, to = from) { return wait(J.filter(j => j.day >= from && j.day <= to).sort((a, b) => a.due_at.localeCompare(b.due_at))); },
     async seen() { },

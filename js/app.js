@@ -1,6 +1,6 @@
 /* Khung app: đăng nhập, thanh dưới, điều hướng */
 import { api, isDemo } from './api.js';
-import { S, loadAll, isQL, isPG } from './state.js';
+import { S, loadAll, isQL, isPG, isTT } from './state.js';
 import { $, esc, toast, errMsg, avatar, fold } from './ui.js';
 import { QL_LOGIN, SHOP, APP_VER, APP_NAME } from './config.js';
 import { ICON } from './icons.js';
@@ -9,14 +9,17 @@ const PAGES = {
   home: () => import('./pages/home.js'), dt: () => import('./pages/dt.js'), td: () => import('./pages/td.js'),
   rank: () => import('./pages/rank.js'), lich: () => import('./pages/lich.js'), more: () => import('./pages/more.js'), kd: () => import('./pages/kd.js'), popup: () => import('./pages/popup.js'),
   notif: () => import('./pages/notif.js'), ql: () => import('./pages/ql.js'), giao: () => import('./pages/giao.js'),
-  so: () => import('./pages/so.js'), nv: () => import('./pages/nv.js'), caidat: () => import('./pages/caidat.js'), bai: () => import('./pages/bai.js'),
+  so: () => import('./pages/so.js'),
+  ttkh: () => tt('kh'), tthoc: () => tt('hoc'), tthoi: () => tt('hoi'), nv: () => import('./pages/nv.js'), caidat: () => import('./pages/caidat.js'), bai: () => import('./pages/bai.js'),
 };
+const tt = k => import('./pages/tt.js').then(m => ({ render: v => m.render(v, k) }));   // 🎓 tài khoản Nhân viên thực tập
 const TABS = {
   nv: [['home', 'Ca của tôi', 'home'], ['dt', 'Doanh thu', 'money'], ['+', 'Nộp', 'plus'], ['lich', 'Lịch', 'cal'], ['more', 'Thêm', 'menu']],
   pg: [['home', 'Ca của tôi', 'home'], ['lich', 'Lịch', 'cal'], ['+', 'Nộp', 'plus'], ['dt', 'Siêu thị', 'money'], ['more', 'Thêm', 'menu']],
+  tt: [['ttkh', 'Trải nghiệm KH', 'star'], ['tthoc', 'Học nghiệp vụ', 'book'], ['tthoi', 'Hỏi nghiệp vụ', 'chat'], ['more', 'Thêm', 'menu']],
   ql: [['ql', 'Điều hành', 'home'], ['giao', 'Giao việc', 'list'], ['+', 'Tạo', 'plus'], ['so', 'Số liệu', 'chart'], ['more', 'Thêm', 'menu']],
 };
-const TITLES = { home: 'Ca của tôi', dt: 'Doanh thu', td: 'Thi đua', rank: 'Xếp hạng', lich: 'Lịch làm việc', more: 'Thêm', kd: 'Kinh doanh', popup: 'In Popup', notif: 'Thông báo', ql: 'Bàn điều hành', giao: 'Giao việc', so: 'Số liệu', nv: 'Hồ sơ nhân viên', caidat: 'Cài đặt', bai: 'Bài share' };
+const TITLES = { home: 'Ca của tôi', dt: 'Doanh thu', td: 'Thi đua', rank: 'Xếp hạng', lich: 'Lịch làm việc', more: 'Thêm', kd: 'Kinh doanh', popup: 'In Popup', notif: 'Thông báo', ql: 'Bàn điều hành', giao: 'Giao việc', so: 'Số liệu', nv: 'Hồ sơ nhân viên', caidat: 'Cài đặt', bai: 'Bài share', ttkh: 'Trải nghiệm khách hàng', tthoc: 'Học nghiệp vụ', tthoi: 'Hỏi nghiệp vụ' };
 
 const app = $('#app');
 let LOGIN_LIST = [];
@@ -31,6 +34,7 @@ function loginView(pick) {
       <div class="lg-grid">${LOGIN_LIST.filter(x => x.role === 'nv').map(x => `<button data-p="${x.id}">${avatar(x.ngan, x.id)}<span>${esc(x.ngan)}</span></button>`).join('')}</div>
       <div class="lg-t sm">PG</div>
       <div class="lg-grid">${LOGIN_LIST.filter(x => x.role === 'pg').map(x => `<button data-p="${x.id}">${avatar(x.ngan, x.id)}<span>${esc(x.ngan)}</span></button>`).join('')}</div>
+      ${LOGIN_LIST.some(x => x.role === 'tt') ? `<div class="lg-t sm">Nhân viên mới</div><div class="lg-grid">${LOGIN_LIST.filter(x => x.role === 'tt').map(x => `<button data-p="${x.id}">${avatar(x.ngan, x.id)}<span>${esc(x.ngan)}</span></button>`).join('')}</div>` : ''}
       <button class="lg-ql" data-p="ql">🔑 Quản lý</button></div>`
     : `<div class="lg-card"><button class="lg-back">‹ Chọn lại</button>
       <div class="lg-who">${avatar(who.ngan, who.id)}<b>${esc(who.ngan)}</b></div>
@@ -65,7 +69,8 @@ async function route() {
   if (k === 'duyet') { sessionStorage.setItem('dmx-duyet', rest[0] || ''); history.replaceState(null, '', '#ql'); k = 'ql'; rest = []; }   // bấm thông báo AI / quá hạn / xin bỏ trễ → mở thẳng màn duyệt
   if (k === 'td' || k === 'rank') { rest = [k === 'td' ? 'td' : 'hang', ...rest]; k = 'dt'; }   // thi đua + hạng nay nằm trong tab Doanh thu
   if (!PAGES[k]) k = home();
-  if (['ql', 'giao', 'nv', 'caidat', 'bai'].includes(k) && !isQL()) k = 'home';
+  if (['ql', 'giao', 'nv', 'caidat', 'bai'].includes(k) && !isQL()) k = home();
+  if (isTT() ? !['ttkh', 'tthoc', 'tthoi', 'more', 'notif'].includes(k) : k.startsWith('tt') && !isQL()) k = home();
   CUR = k;
   const tk = [...document.querySelectorAll('.tabbar a')].some(a => a.dataset.t === k) ? k : 'more';   // trang mở từ mục Thêm (Kinh doanh, In Popup…) thì sáng tab Thêm
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('on', a.dataset.t === tk));
@@ -76,7 +81,7 @@ async function route() {
   bell();
 }
 export const refresh = () => route();
-const home = () => isQL() ? 'ql' : 'home';
+const home = () => isQL() ? 'ql' : isTT() ? 'ttkh' : 'home';
 async function bell() { try { const n = (await api.notifs()).filter(x => !x.read_at).length; const b = $('#bn'); if (b) { b.hidden = !n; b.textContent = n > 9 ? '9+' : n; } } catch (e) { } }
 
 async function start() {

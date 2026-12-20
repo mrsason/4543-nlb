@@ -15,6 +15,7 @@ export async function loadAll(force) {
 }
 export const isQL = () => S.me?.role === 'ql';
 export const isPG = () => S.me?.role === 'pg';
+export const isTT = () => S.me?.role === 'tt';   // 🎓 Nhân viên thực tập: chỉ học, không nhận việc
 export const staffById = id => S.staff.find(s => s.id === id);
 export const nameOf = id => staffById(id)?.ngan || id;
 export const workers = () => S.staff.filter(s => s.role !== 'ql');
