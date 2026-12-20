@@ -161,6 +161,7 @@ export async function bienBan(r0, rounds, cs) {
     const ids = ky.map(r => r.id);
     const jobs = (await api.jobsBy({ from: k0.from, cat: 'camket' })).filter(j => j.day <= k0.to && (j.cm_round == null || ids.includes(j.cm_round)));
     const csSau = sau.length ? await api.commitments(sau.map(r => r.id)) : [];
+    let luu = await api.bbList(k0.from).catch(() => []);
     const ds = workers().filter(s => cs.some(c => ids.includes(c.round_id) && c.staff_id === s.id)).map(s => duLieu(s, ky, cs, jobs, sau, csSau)).filter(d => d.items.length);
     if (!ds.length) { sh.el.innerHTML = empty('Kỳ này chưa có nhân viên nhập cam kết.'); return; }
     const ky2 = s1 ? `${dmy(s1.from_d)} – ${dmy(s1.to_d)}` : '';
@@ -170,7 +171,17 @@ export async function bienBan(r0, rounds, cs) {
         <small class="mut">${d.items.map(x => `${esc(x.mon)} ${Math.round(x.p)}%`).join(' · ')}</small>
         <textarea rows="2" data-dg placeholder="III. Đánh giá của quản lý (không bắt buộc)">${esc(nho('dg|' + kk))}</textarea>
         <input data-ht placeholder="Hình thức áp dụng nếu không đạt (không bắt buộc)" value="${esc(nho('ht|' + kk))}">
-        <div class="row2"><button class="btn ghost" data-x="w">⬇️ File Word</button><button class="btn" data-x="p">🖨️ PDF để in</button></div><div class="bb-out"></div></div>`; }).join('');
+        <div class="row2"><button class="btn ghost" data-x="w">⬇️ File Word</button><button class="btn" data-x="p">🖨️ PDF để in</button></div><div class="bb-out"></div>
+        <label class="btn ghost wide bb-up">📸 Up biên bản đã ký (ảnh / PDF)<input type="file" accept="image/*,application/pdf" multiple hidden data-up></label><div class="bb-luu">${daLuu(d.s.id)}</div></div>`; }).join('');
+    function daLuu(id) { const L = luu.filter(x => x.staff_id === id); if (!L.length) return '';
+      const dir = L.find(x => x.dir && x.dir !== 'demo')?.dir;
+      return `<div class="bb-ok">✅ Đã lưu ${L.length} file biên bản ký${dir ? ` · <a href="https://drive.google.com/drive/folders/${esc(dir)}" target="_blank" rel="noopener">📁 Mở thư mục Drive của bạn này</a>` : ''}
+        <div class="bb-th">${L.map((x, i) => x.mt === 'pdf' ? `<a href="https://drive.google.com/file/d/${esc(x.f)}/view" target="_blank" rel="noopener" class="bb-pdf">📄 PDF ${i + 1}</a>` : `<a href="${esc(x.f && !String(x.f).startsWith('demo') ? 'https://drive.google.com/file/d/' + x.f + '/view' : x.u)}" target="_blank" rel="noopener"><img src="${esc(x.u)}" alt="ảnh ${i + 1}"></a>`).join('')}</div></div>`; }
+    sh.el.addEventListener('change', async e => { if (!e.target.matches('[data-up]')) return; const b = e.target.closest('.bb-nv'), d = ds[+b.dataset.i], files = [...e.target.files]; e.target.value = '';
+      if (!files.length) return; const lb = b.querySelector('.bb-up'), goc = lb.firstChild.textContent; lb.classList.add('dis');
+      try { const out = await api.bbLuu(d.s.id, k0.from, k0.to, files, (n, t) => lb.firstChild.textContent = `⏳ Đang lưu ${n}/${t}…`);
+        luu = luu.concat(out); b.querySelector('.bb-luu').innerHTML = daLuu(d.s.id); toast(`Đã lưu ${out.length} file vào Drive · thư mục ${d.s.ten}`, 'ok');
+      } catch (err) { toast(errMsg(err), 'err'); } finally { lb.firstChild.textContent = goc; lb.classList.remove('dis'); } });
     sh.el.addEventListener('input', e => { const b = e.target.closest('.bb-nv'); if (!b) return; const kk = `${k0.from}|${ds[+b.dataset.i].s.id}`;
       if (e.target.matches('[data-dg]')) nho('dg|' + kk, e.target.value); if (e.target.matches('[data-ht]')) nho('ht|' + kk, e.target.value); });
     sh.el.addEventListener('click', async e => { const x = e.target.closest('[data-x]'); if (!x) return; const b = x.closest('.bb-nv'), d = ds[+b.dataset.i];

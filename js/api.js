@@ -116,6 +116,20 @@ async function real() {
       photos.push(...res);
       return chk(await sb.rpc('job_submit', { p_id: job.id, p_photos: photos, p_note: note || null }));
     },
+    /* 📸 biên bản cam kết đã ký → Drive (07_DU_LIEU / Biên bản cam kết 4543 / <mã> - <họ tên>) */
+    async bbLuu(staff, from, to, files, onStep) {
+      const tk = chk(await sb.rpc('bb_ticket', { p_staff: staff, p_from: from, p_to: to })); if (!tk?.url) throw new Error('Chưa cài thư mục Drive');
+      const out = []; let i = 0;
+      for (const f of files) { const pdf = f.type === 'application/pdf'; if (pdf && f.size > 7.5e6) throw new Error('File PDF quá 7,5 MB');
+        const blob = pdf ? f : await compress(f, 2400, 0.85);
+        const b = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+        const res = await (await fetch(tk.url, { method: 'POST', body: JSON.stringify({ m: tk.m, h: tk.h, i, b, mt: pdf ? 'application/pdf' : 'image/jpeg' }) })).json();
+        if (!res.ok) throw new Error('Lưu Drive lỗi: ' + res.error);
+        const row = { staff_id: staff, from_d: from, to_d: to, u: res.u, f: res.id, dir: res.dir, mt: pdf ? 'pdf' : 'jpg' };
+        chk(await sb.from('bb_luu').insert(row)); out.push(row); i++; onStep && onStep(i, files.length); }
+      return out;
+    },
+    async bbList(from) { return chk(await sb.from('bb_luu').select('*').eq('from_d', from).order('at')); },
     async dayOff(on, day) { chk(await sb.rpc('day_off', { p_day: day || null, p_on: on })); },
     async isOff(day) { return !!chk(await sb.from('day_offs').select('day').eq('staff_id', ME.id).eq('day', day)).length; },
     async assign(p) { const r = chk(await sb.rpc('job_assign', { p })); api.notify(r.batch).catch(() => {}); return r; },
@@ -259,6 +273,7 @@ async function demo() {
     J.push({ id: seq++, title: 'Hành động cam kết', icon: '🎯', cat: 'camket', staff_id: c.staff_id, day: d, open_at: ts(d, '08:00'), due_at: ts(d, '17:00'), proof: 'photo', min_photos: 1, max_photos: 5, ai_check: true,
       note: c.td.map(t => '• ' + t.mon + ': ' + t.hd).join('\n'), status: k ? 'done' : 'todo', late: k === 4, xin_mien: k === 4 ? 'Khách đông, nộp trễ 15 phút' : null, ai_status: k === 3 ? 'bad' : k ? 'ok' : null, photos: [] }); }
   const OFF = new Set(); let ME = null;
+  const BBL = [];
   const SNC = [{ staff_id: 'nv4', by: 'nv2' }, { staff_id: 'nv4', by: 'nv3' }]; let HS = [{ staff_id: 'nv1', ngay_sinh: '1999-06-03', sdt: '0900000001', email: 'a@gmail.com' }, { staff_id: 'nv4', ngay_sinh: '2003-12-19', sdt: '0900000004', email: 'd@gmail.com' }];
   const N = [{ id: 1, staff_id: '*', kind: 'new', title: '📌 Việc mới: Kiểm kê kho phụ kiện', body: 'Hạn 16:00 hôm nay', created_at: new Date(Date.now() - 50 * 60000).toISOString(), read_at: null, url: '#home' },
     { id: 2, staff_id: '*', kind: 'remind', title: '⏰ Còn 30 phút: Share bài ca sáng', body: 'Hạn 11:00', created_at: new Date(Date.now() - 4 * 3600e3).toISOString(), read_at: new Date().toISOString(), url: '#home' }];
@@ -319,6 +334,8 @@ async function demo() {
       return S.filter(s => s.role === 'nv').map(s => { const js = J.filter(j => j.staff_id === s.id && j.day >= m && j.day <= today), tre = js.filter(j => j.status === 'done' && j.late).length, qh = js.filter(j => j.status === 'todo' && new Date(j.due_at) < now).length;
         return { id: s.id, ngan: s.ngan, ten: s.ten, so: tre + qh, tre, qh }; }).sort((a, b) => b.so - a.so); },
     async jobsBy(f) { return J.filter(j => j.day >= f.from && (!f.cat || j.cat === f.cat)); },
+    async bbLuu(staff, from, to, files, onStep) { const out = [...files].map((f, i) => ({ staff_id: staff, from_d: from, to_d: to, u: URL.createObjectURL(f), f: 'demo' + i, dir: 'demo', mt: f.type === 'application/pdf' ? 'pdf' : 'jpg' })); BBL.push(...out); onStep && onStep(files.length, files.length); return out; },
+    async bbList(from) { return BBL.filter(x => x.from_d === from); },
     async templates() { return T; }, async saveTemplate(t) { if (t.id) Object.assign(T.find(x => x.id === t.id), t); else T.push({ ...t, id: T.length + 1 }); }, async deleteTemplate(id) { T.splice(T.findIndex(t => t.id === id), 1); },
     async routes() { return routes; },
     async baiList() { return BAI; },
