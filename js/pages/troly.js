@@ -8,7 +8,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const CHIPS = [['📋 Giao việc', 'Giao việc: '], ['🔔 Nhắc cả siêu thị', 'Nhắc cả siêu thị lúc '], ['⚙️ Sửa việc cố định', 'Sửa việc cố định: '], ['📊 Hỏi số', 'Hôm nay ']];
 
 export function aiBox() {
-  return `<section class="aib"><div class="aib-t">✨ Trợ lý AI <small>giao việc · nhắc lịch · sửa cài đặt · hỏi số</small></div>
+  return `<section class="aib"><div class="aib-t">✨ Trợ lý AI <small>giao việc · nhắc lịch · sửa cài đặt · hỏi số</small><button class="aib-hoc" data-hoc>🧠 Đã học</button></div>
     <div class="aib-in"><textarea rows="1" class="aib-x" placeholder="Nhắn việc cần giao, hỏi số…"></textarea>
     <label class="aib-b ph" title="Gửi ảnh">📷<input type="file" accept="image/*" hidden></label>${SR ? '<button class="aib-b mic" title="Nói">🎤</button>' : ''}<button class="aib-b go" title="Gửi">➤</button></div>
     <div class="aib-c">${CHIPS.map(([t, p]) => `<button data-chip="${esc(p)}">${t}</button>`).join('')}</div></section>`;
@@ -20,6 +20,7 @@ export function aiBind(root, after) {
   const x = box.querySelector('.aib-x');
   const grow = () => { x.style.height = 'auto'; x.style.height = Math.min(140, x.scrollHeight) + 'px'; }; x.addEventListener('input', grow); x.addEventListener('focus', () => box.classList.add('open'));
   box.addEventListener('click', e => {
+    if (e.target.closest('[data-hoc]')) return hocSheet();
     const c = e.target.closest('[data-chip]'); if (c) { x.value = c.dataset.chip; x.focus(); grow(); return; }
     if (e.target.closest('.go')) { const t = x.value.trim(); if (!t) return x.focus(); x.value = ''; grow(); chat(t, null, after); }
     if (e.target.closest('.mic')) mic(x, grow, e.target.closest('.mic'));
@@ -47,17 +48,18 @@ const who = a => a === 'all' || !Array.isArray(a) || !a.length ? 'Cả siêu th�
 const ngay = d => { const [y, m, dd] = String(d).split('-'); const w = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][new Date(d + 'T12:00:00+07:00').getDay()]; return `${w} ${dd}/${m}`; };
 const luc = s => { const [d, t] = String(s).split('T'); return `${(t || '').slice(0, 5)} ${ngay(d)}`; };
 
-let SH = null;
+let SH = null, LAST_HOI = '';
 async function chat(text, file, after) {
   if (!SH || !document.body.contains(SH.el)) {
     SH = sheet(`<div class="aic"></div><div class="aic-f"><textarea rows="1" placeholder="Nhắn thêm để sửa…"></textarea><label class="aib-b ph">📷<input type="file" accept="image/*" hidden></label><button class="aib-b go">➤</button></div>
-      <div class="mut sm c">AI chỉ làm khi anh bấm ✅ · có ghi nhật ký</div>`, { title: '✨ Trợ lý AI' });
+      <div class="mut sm c">AI chỉ làm khi anh bấm ✅ · có ghi nhật ký · <a href="#" data-hoc>🧠 Đã học & 📮 chờ nâng cấp</a></div>`, { title: '✨ Trợ lý AI' });
+    SH.el.addEventListener('click', e => { if (e.target.closest('[data-hoc]')) { e.preventDefault(); hocSheet(); } });
     const f = SH.el.querySelector('.aic-f'), x = f.querySelector('textarea');
     f.querySelector('.go').onclick = () => { const t = x.value.trim(); if (t) { x.value = ''; chat(t, null, after); } };
     f.querySelector('input').onchange = ev => { const g = ev.target.files[0]; ev.target.value = ''; if (g) { const t = x.value.trim(); x.value = ''; chat(t, g, after); } };
     HIST.forEach(h => add(h.r, h.html));
   }
-  const img = file ? URL.createObjectURL(file) : '';
+  LAST_HOI = text; const img = file ? URL.createObjectURL(file) : '';
   add('me', `${img ? `<img src="${img}" class="aic-img" alt="">` : ''}${esc(text).replace(/\n/g, '<br>')}`, text);
   const wait = add('bot', '<span class="dots"><i></i><i></i><i></i></span>');
   try {
@@ -72,7 +74,7 @@ function add(r, html, t) {
 }
 
 function show(r, after) {
-  const A = [...(r.viec || []).map(v => ({ k: 'viec', v })), ...(r.nhac || []).map(v => ({ k: 'nhac', v })), ...(r.sua_mau || []).map(v => ({ k: 'sua', v })), ...(r.mau_moi || []).map(v => ({ k: 'moi', v })), ...(r.ho_so || []).map(v => ({ k: 'hs', v })), ...(r.huy_viec || []).map(v => ({ k: 'huy', v }))];
+  const A = [...(r.viec || []).map(v => ({ k: 'viec', v })), ...(r.nhac || []).map(v => ({ k: 'nhac', v })), ...(r.sua_mau || []).map(v => ({ k: 'sua', v })), ...(r.mau_moi || []).map(v => ({ k: 'moi', v })), ...(r.ho_so || []).map(v => ({ k: 'hs', v })), ...(r.huy_viec || []).map(v => ({ k: 'huy', v })), ...(r.gia_han || []).map(v => ({ k: 'gh', v })), ...(r.ghi_nho || []).map(v => ({ k: 'nho', v })), ...(r.nang_cap?.mo_ta ? [{ k: 'yc', v: r.nang_cap }] : [])];
   const tx = (r.tra_loi || '') + (r.hoi_lai ? (r.tra_loi ? '\n' : '') + '❓ ' + r.hoi_lai : '');
   HIST.push({ r: 'bot', t: tx + (A.length ? ' [đề xuất: ' + JSON.stringify(A.map(a => a.v)).slice(0, 1200) + ']' : ''), html: '' });
   const item = (a, i) => { const v = a.v;
@@ -83,6 +85,9 @@ function show(r, after) {
       <small>${[v.title && 'tên → ' + esc(v.title), v.open_hm && 'mở ' + esc(v.open_hm), v.due_hm && 'hạn ' + esc(v.due_hm), v.active === false && 'TẮT', v.active === true && 'BẬT'].filter(Boolean).join(' · ')}${v.ly_do ? ' · ' + esc(v.ly_do) : ''}</small></span></label>`; }
     if (a.k === 'hs') return `<label class="pv"><input type="checkbox" checked data-i="${i}"><span><b>👤 Hồ sơ: ${esc(nameOf(v.staff_id) || v.staff_id)}</b>
       <small>${[v.ngay_sinh && '🎂 ' + esc(String(v.ngay_sinh).split('-').reverse().join('/')), v.sdt && '📞 ' + esc(v.sdt), v.email && '✉️ ' + esc(v.email)].filter(Boolean).join(' · ')}</small></span></label>`;
+    if (a.k === 'gh') return `<label class="pv"><input type="checkbox" checked data-i="${i}"><span><b>⏩ Gia hạn việc có chữ "${esc(v.tim)}"</b><small>${esc(who(v.ai))} · ${ngay(v.ngay)} · hạn mới ${esc(v.due_hm)}</small></span></label>`;
+    if (a.k === 'nho') return `<label class="pv nh"><input type="checkbox" checked data-i="${i}"><span><b>🧠 Ghi nhớ cho lần sau</b><small>${esc(v.noi_dung)}</small></span></label>`;
+    if (a.k === 'yc') return `<label class="pv nh"><input type="checkbox" checked data-i="${i}"><span><b>📮 Gửi yêu cầu nâng cấp cho Claude</b><small>${esc(v.mo_ta)}</small></span></label>`;
     if (a.k === 'huy') return `<label class="pv"><input type="checkbox" checked data-i="${i}"><span><b>🚫 Huỷ việc có chữ "${esc(v.tim)}"</b>
       <small>${esc(who(v.ai))} · ${ngay(v.tu)}${v.den && v.den !== v.tu ? ' → ' + ngay(v.den) : ''} · chỉ việc chưa làm${v.ly_do ? ' · ' + esc(v.ly_do) : ''}</small></span></label>`;
     return `<label class="pv"><input type="checkbox" checked data-i="${i}"><span><b>🔁 Việc cố định mới: ${esc(v.icon || '')} ${esc(v.title)}</b>
@@ -105,6 +110,9 @@ function show(r, after) {
           else { await api.nhacAdd([{ at: at.toISOString(), staff_ids: to === 'all' ? null : to, title: v.title, body: v.body || null }]); kq.push('⏰ Hẹn nhắc ' + luc(v.at) + ': ' + v.title); } }
         if (a.k === 'hs') { const p = { staff_id: v.staff_id }; if (v.ngay_sinh) p.ngay_sinh = v.ngay_sinh; if (v.sdt) p.sdt = String(v.sdt).replace(/\s/g, ''); if (v.email) p.email = String(v.email).toLowerCase().trim();
           await api.hoSoSave(p); kq.push('👤 Đã cập nhật hồ sơ ' + (nameOf(v.staff_id) || v.staff_id)); }
+        if (a.k === 'gh') { const n = await api.giaHan(v); kq.push(`⏩ Đã gia hạn ${n} việc "${v.tim}" đến ${v.due_hm}`); }
+        if (a.k === 'nho') { await api.nhoAdd(v.noi_dung); kq.push('🧠 Đã ghi nhớ: ' + v.noi_dung); }
+        if (a.k === 'yc') { await api.ycAdd(LAST_HOI, v.mo_ta); kq.push('📮 Đã gửi yêu cầu nâng cấp – Claude sẽ làm thêm'); }
         if (a.k === 'huy') { const n = await api.huyViec(v); kq.push(`🚫 Đã huỷ ${n} việc "${v.tim}"`); }
         if (a.k === 'sua') { const p = { id: v.id }; ['title', 'open_hm', 'due_hm'].forEach(k => v[k] && (p[k] = v[k])); if (typeof v.active === 'boolean') p.active = v.active;
           await api.saveTemplate(p); kq.push('⚙️ Đã sửa việc cố định #' + v.id); }
@@ -117,4 +125,27 @@ function show(r, after) {
     d.querySelectorAll('input[data-i]').forEach(c => c.disabled = true);
     toast('Đã làm ' + kq.filter(k => !k.startsWith('⚠️')).length + '/' + chon.length + ' mục', 'ok'); after && after();
   });
+}
+
+/* 🧠 điều trợ lý đã học + 📮 yêu cầu chờ Claude nâng cấp */
+async function hocSheet() {
+  const sh = sheet('<div class="loading"><i></i><i></i><i></i></div>', { title: '🧠 Trợ lý AI đã học' });
+  const draw = async () => {
+    const [N, Y] = await Promise.all([api.nhoList().catch(() => []), api.ycList().catch(() => [])]);
+    const on = N.filter(x => x.active), moi = Y.filter(x => x.status === 'moi');
+    sh.el.innerHTML = `<p class="mut sm">Anh dạy trợ lý bằng cách nhắn kiểu "từ nay…", "lần sau…", "nhớ là…", rồi bấm ✅. Trợ lý luôn áp dụng các điều dưới đây.</p>
+      <div class="hoc-l">${on.map(x => `<div class="hoc-i"><span>🧠 ${esc(x.noi_dung)}</span><button class="btn ghost sm" data-bo="${x.id}">Bỏ</button></div>`).join('') || '<p class="mut">Chưa học điều nào.</p>'}</div>
+      <div class="hoc-add"><input id="hocx" placeholder="Dạy thêm 1 điều (vd: giao vệ sinh thì hạn 9h)"><button class="btn sm" id="hocok">Thêm</button></div>
+      <h3 class="hoc-h">📮 Chờ Claude nâng cấp · ${moi.length}</h3>
+      <p class="mut sm">Việc trợ lý chưa làm được tự gửi vào đây. Lần sau anh mở chat với Claude, em đọc danh sách này và làm thêm chức năng.</p>
+      <div class="hoc-l">${Y.filter(x => x.status !== 'bo').map(x => `<div class="hoc-i ${x.status}"><span>${x.status === 'xong' ? '✅' : '⏳'} ${esc(x.mo_ta)}${x.ghi_chu ? `<small>${esc(x.ghi_chu)}</small>` : ''}</span>${x.status === 'moi' ? `<button class="btn ghost sm" data-yb="${x.id}">Bỏ</button>` : ''}</div>`).join('') || '<p class="mut">Chưa có yêu cầu nào.</p>'}</div>`;
+  };
+  sh.el.addEventListener('click', async e => {
+    try {
+      const b = e.target.closest('[data-bo]'); if (b) { await api.nhoSet(+b.dataset.bo, { active: false }); toast('Đã bỏ', 'ok'); return draw(); }
+      const y = e.target.closest('[data-yb]'); if (y) { await api.ycSet(+y.dataset.yb, { status: 'bo' }); return draw(); }
+      if (e.target.id === 'hocok') { const t = sh.el.querySelector('#hocx').value.trim(); if (!t) return; await api.nhoAdd(t); toast('Đã dạy thêm', 'ok'); return draw(); }
+    } catch (err) { toast(errMsg(err), 'err'); }
+  });
+  draw().catch(err => sh.el.innerHTML = '<p class="mut">' + esc(errMsg(err)) + '</p>');
 }
