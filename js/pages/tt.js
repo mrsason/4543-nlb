@@ -2,13 +2,16 @@
    - Mỗi bạn đăng nhập xong nhập tên → tiến độ, các bước đã ghi lưu riêng theo tên (bảng tt_hoc, khoá nv|<tên>)
    - Danh sách nghiệp vụ dùng chung (khoá _ds): ai cũng thêm / bỏ được
    - Hỏi nghiệp vụ: AI (Gemini, khoá trên máy chủ) chỉ trả lời từ tài liệu trong trang + các bước bạn đã ghi */
-import { api } from '../api.js';
+import { api, MASTER_KEY } from '../api.js';
+import { isQL } from '../state.js';
 import { esc, toast, errMsg, sheet, confirmBox, fold, vnDate } from '../ui.js';
 
 const LS = 'dmx4543-tt-ten';
 export const ttTen = () => { try { return localStorage.getItem(LS) || ''; } catch (e) { return ''; } };
 const setTen = t => { try { t ? localStorage.setItem(LS, t) : localStorage.removeItem(LS); } catch (e) { } };
 const keyOf = t => 'nv|' + fold(t);
+/* quyền quản lý: tài khoản Quản lý, hoặc vào tài khoản Thực tập bằng mật khẩu chung của quản lý */
+export const ttAdmin = () => { if (isQL()) return true; try { return localStorage.getItem(MASTER_KEY) === '1'; } catch (e) { return false; } };
 const dmy = ymd => ymd ? ymd.slice(8, 10) + '/' + ymd.slice(5, 7) + '/' + ymd.slice(0, 4) : '';
 
 /* ---------------- nội dung chính sách (tóm tắt tài liệu K.TNKH pid 574 + thông báo Đo lường phục vụ 11/2026) ---------------- */
@@ -247,6 +250,13 @@ details.tt-ch>summary::-webkit-details-marker{display:none}
 .tt-ask input{border:0;background:transparent;padding:10px}.tt-ask input:focus{background:transparent}
 .tt-ask button{flex:none;border:0;background:var(--g);color:#fff;border-radius:12px;padding:0 16px;font-weight:700;min-height:44px}
 .tt-pad{height:64px}
+body:has(.tt-ask) .toast{bottom:calc(var(--tab) + 84px + env(safe-area-inset-bottom))}
+.tt-ql{font-style:normal;font-weight:700;font-size:12px;background:var(--y);color:#3b2d00;border-radius:99px;padding:3px 9px;white-space:nowrap}
+.tt-who span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tt-who button{flex:none}
+.tt-ad{flex:none;display:flex;flex-direction:column;gap:2px}.tt-ad .tt-x{font-size:17px;color:#7d8a99}
+.tt-ng{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:10px 0;font:inherit}
+.tt-ng:first-child{border:0;padding-top:0}.tt-ng b{font-size:15px}.tt-ng small{grid-row:1/3;grid-column:2;color:var(--mut);font-weight:700;text-align:right}
+.tt-ngb{height:6px;border-radius:99px;background:#e9eef4;overflow:hidden}.tt-ngb i{display:block;height:100%;background:var(--g)}
 .tt-name{padding:16px}.tt-name h2{margin:0 0 4px;font-size:20px}.tt-name .ls{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .tt-name .ls button{border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:9px 14px;font-weight:600}
 .tt-f textarea,.tt-f input{margin-bottom:8px}.tt-err{color:var(--low);font-size:13px;min-height:1.2em}
@@ -273,21 +283,24 @@ export async function render(v, view) {
   css();
   v.innerHTML = '<div class="loading"><i></i><i></i><i></i></div>';
   try { await load(); } catch (e) { v.innerHTML = `<div class="empty">Không tải được dữ liệu học: ${esc(errMsg(e))}</div>`; return; }
-  if (!ME) return askName(v, view);
-  v.innerHTML = `<div class="tt-who">🎓 Đang học: <b>${esc(ME.ten)}</b><button data-doiten>Đổi người học</button></div><div id="tt-body"></div>
+  const AD = ttAdmin();
+  if (!ME && !AD) return askName(v, view);
+  v.innerHTML = `<div class="tt-who">${ME ? `🎓 <span>Đang học: <b>${esc(ME.ten)}</b></span>` : `<span>${AD ? '🔑 Quản lý · chưa chọn người học' : 'Chưa chọn người học'}</span>`}<button data-doiten>${ME ? 'Đổi người học' : 'Chọn người học'}</button></div><div id="tt-body"></div>
     <div class="tt-pad"></div><div class="tt-ask"><form id="tt-askf"><input id="tt-askq" placeholder="Hỏi nghiệp vụ…" autocomplete="off" enterkeyhint="send"><button>Hỏi</button></form></div>`;
   const b = v.querySelector('#tt-body');
   if (view === 'hoc') hoc(b); else if (view === 'hoi') hoi(b); else kh(b);
   v.querySelector('#tt-askf').onsubmit = e => { e.preventDefault(); const q = v.querySelector('#tt-askq').value.trim(); if (!q) return;
     v.querySelector('#tt-askq').value = ''; v.querySelector('#tt-askq').blur(); if (view === 'hoi') ask(b, q); else { sessionStorage.setItem('tt-q', q); location.hash = 'tthoi'; } };
-  v.querySelector('[data-doiten]').onclick = () => { setTen(''); render(v, view); };
+  v.querySelector('[data-doiten]').onclick = () => { setTen(''); ME = null; askName(v, view); };
 }
 
 function askName(v, view) {
   const ls = learners();
   v.innerHTML = `<section class="card tt-name"><h2>Chào bạn mới 👋</h2><p class="mut">Nhập họ tên của bạn để app ghi nhớ tiến độ học riêng cho bạn.</p>
-    ${ls.length ? `<div class="mut sm">Đã từng học trên máy này / tài khoản này:</div><div class="ls">${ls.map(t => `<button data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}
-    <form id="tt-nf"><input id="tt-n" placeholder="Họ và tên" autocomplete="name" maxlength="60"><div class="tt-err" id="tt-ne"></div><button class="btn wide">Bắt đầu học</button></form></section>`;
+    ${ls.length ? `<div class="mut sm">Bạn đã học trước đây? Bấm tên để học tiếp:</div><div class="ls">${ls.map(t => `<button data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}
+    <form id="tt-nf"><input id="tt-n" placeholder="Họ và tên" autocomplete="name" maxlength="60"><div class="tt-err" id="tt-ne"></div><button class="btn wide">Bắt đầu học</button></form>
+    ${ttAdmin() ? '<button class="btn ghost wide" id="tt-nq" style="margin-top:8px">🔑 Vào phần quản lý (không chọn người học)</button>' : ''}</section>`;
+  const nq = v.querySelector('#tt-nq'); if (nq) nq.onclick = () => render(v, view);
   const go = async t => { t = t.replace(/\s+/g, ' ').trim(); if (t.length < 2) { v.querySelector('#tt-ne').textContent = 'Nhập họ tên của bạn'; return; }
     const old = ls.find(x => fold(x) === fold(t)); setTen(old || t);
     if (!old) try { await api.ttSet(keyOf(t), { ten: t, ok: {}, buoc: {}, tu: vnDate(), at: new Date().toISOString() }); } catch (e) { toast(errMsg(e), 'err'); }
@@ -304,15 +317,15 @@ function kh(v) {
 
 /* ---------------- tab 2: Học nghiệp vụ ---------------- */
 function hoc(v) {
-  const { tot, done } = stat();
-  v.innerHTML = `<div class="tt-pg"><div class="t"><span>Tiến độ học nghiệp vụ</span><b>${done}/${tot}</b></div><div class="bar2"><i style="width:${tot ? Math.round(done / tot * 100) : 0}%"></i></div></div>
-    <p class="tt-intro">Nắm xong nghiệp vụ nào thì tick, rồi ghi lại các bước thao tác — sau này hỏi lại ở thanh “Hỏi nghiệp vụ”.</p>` +
-    DS.g.map(g => { const c = g.i.filter(x => ME.ok[x.id]).length;
-      return `<div class="tt-gh"><b>${esc(g.t)}</b><span>${c}/${g.i.length}</span></div><section class="card">` +
-        (g.i.map(x => { const ok = ME.ok[x.id], bc = ME.buoc[x.id];
-          return `<div class="tt-nv${ok ? ' done' : ''}"><button class="tt-ck${ok ? ' on' : ''}" data-ck="${esc(x.id)}" aria-label="Đã nắm ${esc(x.ten)}">${ok ? '✓' : ''}</button>
+  const { tot, done } = stat(), AD = ttAdmin();
+  v.innerHTML = (AD ? qlPanel() : '') + (ME ? `<div class="tt-pg"><div class="t"><span>Tiến độ học nghiệp vụ</span><b>${done}/${tot}</b></div><div class="bar2"><i style="width:${tot ? Math.round(done / tot * 100) : 0}%"></i></div></div>
+    <p class="tt-intro">Nắm xong nghiệp vụ nào thì tick, rồi ghi lại các bước thao tác — sau này hỏi lại ở thanh “Hỏi nghiệp vụ”.</p>` : `<p class="tt-intro">Danh sách nghiệp vụ dùng chung · bấm ✎ để sửa, × để xoá.</p>`) +
+    DS.g.map(g => { const c = ME ? g.i.filter(x => ME.ok[x.id]).length : null;
+      return `<div class="tt-gh"><b>${esc(g.t)}</b><span>${c == null ? g.i.length + ' nghiệp vụ' : c + '/' + g.i.length}</span></div><section class="card">` +
+        (g.i.map(x => { const ok = ME?.ok[x.id], bc = ME?.buoc[x.id];
+          return `<div class="tt-nv${ok ? ' done' : ''}">${ME ? `<button class="tt-ck${ok ? ' on' : ''}" data-ck="${esc(x.id)}" aria-label="Đã nắm ${esc(x.ten)}">${ok ? '✓' : ''}</button>` : ''}
           <div class="tx"><b>${esc(x.ten)}</b>${x.mt ? `<div class="d">${esc(x.mt)}</div>` : ''}${ok ? `<div class="tt-steps"><div class="h"><span>Đã nắm ${esc(dmy(ok))} · Các bước thao tác</span><button class="tt-lk" data-ed="${esc(x.id)}">Sửa</button></div>${bc ? esc(bc) : '<span class="mut">Chưa ghi các bước</span>'}</div>` : ''}</div>
-          <button class="tt-x" data-del="${esc(x.id)}" aria-label="Bỏ nghiệp vụ">×</button></div>`; }).join('') || '<div class="empty">Chưa có nghiệp vụ</div>') +
+          ${AD ? `<span class="tt-ad"><button class="tt-x" data-sua="${esc(x.id)}" aria-label="Sửa nghiệp vụ">✎</button><button class="tt-x" data-del="${esc(x.id)}" aria-label="Xoá nghiệp vụ">×</button></span>` : ''}</div>`; }).join('') || '<div class="empty">Chưa có nghiệp vụ</div>') +
         `</section><button class="tt-add" data-add="${esc(g.id)}">+ Thêm nghiệp vụ</button>`; }).join('');
   v.onclick = async e => { const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.ck) { const [, x] = find(b.dataset.ck); if (!x) return;
@@ -320,9 +333,48 @@ function hoc(v) {
       else buoc(v, x); }
     else if (b.dataset.ed) { const [, x] = find(b.dataset.ed); if (x) buoc(v, x); }
     else if (b.dataset.add) them(v, b.dataset.add);
-    else if (b.dataset.del) { const [g, x] = find(b.dataset.del); if (!x) return;
-      if (!await confirmBox(`Bỏ nghiệp vụ “${esc(x.ten)}” khỏi danh sách học của cả siêu thị?`, 'Bỏ nghiệp vụ')) return;
+    else if (b.dataset.sua && ttAdmin()) { const [, x] = find(b.dataset.sua); if (x) sua(v, x); }
+    else if (b.dataset.lx) xemNg(v, b.dataset.lx);
+    else if (b.dataset.del && ttAdmin()) { const [g, x] = find(b.dataset.del); if (!x) return;
+      if (!await confirmBox(`Xoá nghiệp vụ “${esc(x.ten)}” khỏi danh sách học của cả siêu thị?`, 'Xoá nghiệp vụ')) return;
       g.i = g.i.filter(y => y !== x); await luu(saveDS); hoc(v); } };
+}
+/* ---------------- 🔑 quản lý (mật khẩu QL) ---------------- */
+const tienDo = n => { let d = 0, t = 0; for (const g of DS.g) for (const x of g.i) { t++; if (n.ok?.[x.id]) d++; } return [d, t]; };
+const ngList = () => Object.entries(ALL).filter(([k, x]) => k.startsWith('nv|') && x?.ten).map(([k, x]) => ({ k, ...x })).sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+function qlPanel() {
+  const L = ngList();
+  return `<section class="card tt-qlp"><div class="band g"><span>🔑 Quyền quản lý · Người học ${L.length}</span></div><div class="cb">${L.length ? L.map(n => { const [d, t] = tienDo(n);
+    return `<button class="tt-ng" data-lx="${esc(n.k)}"><b>${esc(n.ten)}</b><span class="tt-ngb"><i style="width:${t ? Math.round(d / t * 100) : 0}%"></i></span><small>${d}/${t}${n.at ? ' · ' + esc(dmy(String(n.at).slice(0, 10))) : ''}</small></button>`; }).join('')
+    : '<p class="mut sm" style="margin:0">Chưa có ai học.</p>'}<p class="mut sm" style="margin:8px 0 0">Bấm tên để xem chi tiết, đổi tên, xoá hoặc vào học thay.</p></div></section>`;
+}
+function xemNg(v, k) {
+  const n = ALL[k]; if (!n) return; const [d, t] = tienDo(n);
+  const rows = DS.g.map(g => { const a = g.i.filter(x => n.ok?.[x.id]); return a.length ? `<div class="tt-gh" style="margin:10px 0 6px"><b>${esc(g.t)}</b><span>${a.length}/${g.i.length}</span></div>` +
+    a.map(x => `<div class="tt-steps"><div class="h"><span>✓ ${esc(x.ten)} · ${esc(dmy(n.ok[x.id]))}</span></div>${n.buoc?.[x.id] ? esc(n.buoc[x.id]) : '<span class="mut">Chưa ghi các bước</span>'}</div>`).join('') : ''; }).join('');
+  const s = sheet(`<p class="mut" style="margin:0 0 6px">Đã nắm <b>${d}/${t}</b> nghiệp vụ${n.tu ? ' · bắt đầu ' + esc(dmy(n.tu)) : ''}</p>${rows || '<p class="mut">Chưa tick nghiệp vụ nào.</p>'}
+    <div class="tt-f" style="margin-top:14px"><label class="mut sm">Đổi tên</label><input id="tt-rn" value="${esc(n.ten)}" maxlength="60"></div>
+    <div class="row2"><button class="btn ghost" data-a="ten">💾 Lưu tên</button><button class="btn" data-a="vao">🎓 Vào học thay</button></div>
+    <button class="btn ghost wide danger" data-a="xoa" style="margin-top:8px">🗑 Xoá người học này</button>`, { title: '👤 ' + esc(n.ten) });
+  s.el.onclick = async e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
+    try {
+      if (a === 'vao') { setTen(n.ten); s.close(); (await import('../app.js')).go('tthoc'); return; }
+      if (a === 'ten') { const t2 = s.el.querySelector('#tt-rn').value.replace(/\s+/g, ' ').trim(); if (t2.length < 2) return toast('Nhập tên', 'err');
+        const k2 = keyOf(t2); if (k2 !== k && ALL[k2]) return toast('Đã có người học tên này', 'err');
+        await api.ttSet(k2, { ...n, ten: t2 }); if (k2 !== k) await api.ttDel(k);
+        if (fold(ttTen()) === fold(n.ten)) setTen(t2); toast('Đã đổi tên', 'ok'); }
+      if (a === 'xoa') { if (!await confirmBox(`Xoá <b>${esc(n.ten)}</b> và toàn bộ tiến độ, các bước đã ghi? Không khôi phục được.`, 'Xoá')) return;
+        await api.ttDel(k); if (fold(ttTen()) === fold(n.ten)) setTen(''); toast('Đã xoá người học', 'ok'); }
+      s.close(); await load(); hoc(v);
+    } catch (err) { toast(errMsg(err), 'err'); } };
+}
+function sua(v, x) {
+  const s = sheet(`<div class="tt-f"><input id="tt-t" value="${esc(x.ten)}" maxlength="120" placeholder="Tên nghiệp vụ"><textarea id="tt-m" rows="3" placeholder="Mô tả ngắn">${esc(x.mt || '')}</textarea><div class="tt-err" id="tt-te"></div>
+    <div class="row2"><button class="btn ghost" data-v="0">Huỷ</button><button class="btn" data-v="1">💾 Lưu</button></div></div>`, { title: '✎ Sửa nghiệp vụ' });
+  s.el.onclick = async e => { const b = e.target.closest('[data-v]'); if (!b) return; if (b.dataset.v === '0') return s.close();
+    const t = s.el.querySelector('#tt-t').value.trim(); if (!t) { s.el.querySelector('#tt-te').textContent = 'Nhập tên nghiệp vụ'; return; }
+    const old = { ...x }; x.ten = t; x.mt = s.el.querySelector('#tt-m').value.trim(); b.disabled = true;
+    try { await saveDS(); toast('Đã sửa', 'ok'); s.close(); hoc(v); } catch (err) { Object.assign(x, old); b.disabled = false; toast(errMsg(err), 'err'); } };
 }
 async function luu(fn) { try { await fn(); } catch (e) { toast('Chưa lưu được: ' + errMsg(e), 'err'); } }
 function buoc(v, x) {
@@ -356,7 +408,7 @@ function hoi(v) {
     <div class="tt-sug" id="tt-sug"><button>Hư gì đổi nấy tháng 2 phí bao nhiêu?</button><button>Điểm trễ hẹn tính sao?</button><button>Không xuất hóa đơn bị xử lý gì?</button><button>Tích điểm Quà tặng VIP thế nào?</button></div>
     <div class="tt-chat" id="tt-chat"></div>`;
   const draw = () => { const a = chatGet();
-    v.querySelector('#tt-chat').innerHTML = `<div class="tt-msg ai">Chào ${esc(ME.ten)} 👋 Bạn cần ôn lại nghiệp vụ nào?</div>` + a.map(m => m.me
+    v.querySelector('#tt-chat').innerHTML = `<div class="tt-msg ai">Chào ${esc(ME?.ten || 'bạn')} 👋 Bạn cần ôn lại nghiệp vụ nào?</div>` + a.map(m => m.me
       ? `<div class="tt-msg me">${esc(m.t)}</div>` : `<div class="tt-msg ai${m.w ? ' wait' : ''}">${esc(m.t)}${m.n ? `<small>Nguồn: ${esc(m.n)}</small>` : ''}</div>`).join(''); };
   v._draw = draw; draw();
   v.querySelector('#tt-sug').onclick = e => { if (e.target.tagName === 'BUTTON') ask(v, e.target.textContent); };
@@ -384,7 +436,7 @@ function chunks() {
   CH.forEach((c, i) => { const d = document.createElement('div'); d.innerHTML = c.h;
     d.querySelectorAll('.tt-blk').forEach(bk => { const h = bk.querySelector('h3'); const src = (i + 1) + '. ' + c.t + (h ? ' › ' + txt(h) : '');
       bk.querySelectorAll(PARTS).forEach(p => { if (p.parentElement.closest('.tt-it,.tt-rows>div,li,.tt-note,.tt-case,.tt-2')) return; out.push({ src, txt: txt(p) }); }); }); });
-  DS.g.forEach(g => g.i.forEach(x => out.push({ src: 'Học nghiệp vụ › ' + g.t, txt: x.ten + (x.mt ? ': ' + x.mt : '') + (ME.buoc[x.id] ? '\nCác bước ' + ME.ten + ' đã ghi:\n' + ME.buoc[x.id] : '') })));
+  DS.g.forEach(g => g.i.forEach(x => out.push({ src: 'Học nghiệp vụ › ' + g.t, txt: x.ten + (x.mt ? ': ' + x.mt : '') + (ME?.buoc[x.id] ? '\nCác bước ' + ME.ten + ' đã ghi:\n' + ME.buoc[x.id] : '') })));
   return out;
 }
 function docText() {

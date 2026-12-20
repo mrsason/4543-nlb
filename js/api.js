@@ -9,6 +9,9 @@ export const isDemo = DEMO;
 const emailOf = id => id === QL_LOGIN.id ? 'ql23989@dmx4543.app' : 'nv' + fold(id) + '@dmx4543.app';
 const pwOf = (id, input) => 'dmx4543#' + fold(input);
 const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(new Error('Không đọc được ảnh')); r.readAsDataURL(blob); });
+/* đăng nhập bằng mật khẩu chung của quản lý → bật quyền quản lý trong tài khoản Thực tập (lưu trên máy này) */
+export const MASTER_KEY = 'dmx4543-qlpw';
+const masterFlag = on => { try { on ? localStorage.setItem(MASTER_KEY, '1') : localStorage.removeItem(MASTER_KEY); } catch (e) { } };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
 /* =====================================================================
@@ -28,6 +31,7 @@ async function real() {
       return ME;
     },
     async login(id, input) {
+      masterFlag(false);
       const { error } = await sb.auth.signInWithPassword({ email: emailOf(id), password: pwOf(id, input) });
       if (error) {
         if (!/Invalid login/i.test(error.message)) throw new Error(error.message);
@@ -37,6 +41,7 @@ async function real() {
         if (!j.token_hash) throw new Error(r.status === 429 ? j.error : 'Sai mật khẩu');
         const v = await sb.auth.verifyOtp({ token_hash: j.token_hash, type: 'magiclink' });
         if (v.error) throw new Error(v.error.message);
+        masterFlag(true);   // vào bằng mật khẩu chung của quản lý (dùng cho quyền QL trong tài khoản Thực tập)
       }
       const me = await api.session(); if (!me) { await sb.auth.signOut(); throw new Error('Tài khoản chưa được kích hoạt'); }
       return me;
@@ -72,13 +77,14 @@ async function real() {
       chk(await sb.rpc('img_set', { p_kind: kind, p_url: sb.storage.from('proof').getPublicUrl(path).data.publicUrl, p_name: file.name || null }));
     },
     async changePw(pw) { const { error } = await sb.auth.updateUser({ password: 'dmx4543#' + fold(pw) }); if (error) throw new Error(error.message); },
-    async logout() { await sb.auth.signOut(); ME = null; },
+    async logout() { masterFlag(false); await sb.auth.signOut(); ME = null; },
     async loginList() { return chk(await sb.rpc('login_list')) || []; },
     async staff() { return chk(await sb.from('staff').select('*').eq('active', true).neq('role', 'tt').order('sort')); },
     async staffAll() { return chk(await sb.from('staff').select('*').in('role', ['nv', 'pg']).order('sort')); },
     // 🎓 Nhân viên thực tập: danh sách nghiệp vụ (_ds) + tiến độ từng bạn (nv|<tên>) · AI trả lời từ tài liệu
     async ttAll() { return chk(await sb.from('tt_hoc').select('key,val')); },
     async ttSet(key, val) { chk(await sb.from('tt_hoc').upsert({ key, val, updated_at: new Date().toISOString() })); },
+    async ttDel(key) { chk(await sb.from('tt_hoc').delete().eq('key', key)); },
     async ttHoi(q, doc) { return api.fn('tt_hoi', { q, doc }); },
     async settings() { const r = chk(await sb.from('settings').select('key,val')); return Object.fromEntries(r.map(x => [x.key, x.val])); },
     async kv() {
@@ -309,10 +315,10 @@ async function demo() {
     async session() { const id = sessionStorage.getItem('demo-me'); ME = S.find(s => s.id === id) || null; return ME; },
     async login(id, input) {
       const s = S.find(x => x.id === id); if (!s) throw new Error('Không có tài khoản');
-      if (!input) throw new Error('Nhập mật khẩu');
+      if (!input) throw new Error('Nhập mật khẩu'); masterFlag(input === 'ql');
       sessionStorage.setItem('demo-me', id); ME = s; return wait(s);
     },
-    async logout() { sessionStorage.removeItem('demo-me'); ME = null; },
+    async logout() { masterFlag(false); sessionStorage.removeItem('demo-me'); ME = null; },
     async changePw() { },
     async imgUpload() { },
     async lichPG() { return wait({ ok: true, da_co: true, tuan: '30/11 – 06/12', tiep: 'Lịch PG tuần 07/12 – 13/12 tự lấy lúc 8h thứ 2 07/12' }); },
@@ -339,7 +345,7 @@ async function demo() {
     async soGs() { return wait({ ok: true, data: 1, kho: 4 }); }, async soAnh(p) { window.__soAnh = p; return wait({ ok: true, nv: (p.nv || []).length, sent: '' }); }, async gsNoiLai() { },
     async loginList() { return S.filter(s => s.role !== 'ql').map(({ id, ngan, role }) => ({ id, ngan, role })); },
     async staff() { return S.filter(s => s.role !== 'tt'); }, async staffAll() { return S.filter(s => s.role === 'nv' || s.role === 'pg'); },
-    async ttAll() { return Object.entries(TT).map(([key, val]) => ({ key, val: JSON.parse(JSON.stringify(val)) })); }, async ttSet(key, val) { TT[key] = JSON.parse(JSON.stringify(val)); await wait(0, 60); },
+    async ttAll() { return Object.entries(TT).map(([key, val]) => ({ key, val: JSON.parse(JSON.stringify(val)) })); }, async ttSet(key, val) { TT[key] = JSON.parse(JSON.stringify(val)); await wait(0, 60); }, async ttDel(key) { delete TT[key]; },
     async ttHoi(q) { await wait(0, 500); if (/loi/.test(q)) throw new Error('503 quá tải'); return { tra_loi: 'Bản xem thử: AI trả lời câu “' + q + '” dựa trên tài liệu.', nguon: ['Bản xem thử'] }; }, async settings() { return { LAST_SYNC: new Date().toISOString(), LINKS: { diemDanh: 'https://is.gd/diemdanh4543', toRoi: 'https://tinyurl.com/toroi4543', baoCao: 'https://is.gd/dmxhkb' } }; },
     async kv() { return wait(KV); }, async generate() { },
     async jobs(from, to = from) { return wait(J.filter(j => j.day >= from && j.day <= to).sort((a, b) => a.due_at.localeCompare(b.due_at))); },
