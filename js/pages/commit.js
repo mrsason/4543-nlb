@@ -137,6 +137,7 @@ export async function board(v) {
         <span class="chip ${st.c}">${c && dt && c.target ? st.t + ' ' + pct(st.p) : c ? 'Đã cam kết' : st.t}</span></div>`).join('')}</div>
       <div class="cm-what mt">${dt ? '<span>💰 Doanh thu</span>' : ''}${(r.mon || []).map(m => `<span>🏆 ${esc(E.short(m))}</span>`).join('')}${r.tdt ? '<span>🏆 Thi đua tổng</span>' : ''}<span>👥 ${r.nv?.length ? r.nv.length + ' NV' : 'Tất cả NV'}</span></div>
       ${ql ? `<button class="btn wide ${info.ended ? '' : 'ghost'}" data-sum="${r.id}">🖼️ Ảnh tổng kết kỳ${info.ended ? '' : ' (tạm tính)'}</button>` : ''}
+      ${ql ? `<button class="btn wide ghost" data-bb="${r.id}">📄 Biên bản đánh giá từng nhân viên (Word / PDF in)${info.ended ? '' : ' · tạm tính'}</button>` : ''}
       ${ql ? `<div class="row2"><button class="btn ghost" data-er="${r.id}">✏️ Sửa kỳ</button><button class="btn ghost danger" data-dr="${r.id}">🗑️ Xoá kỳ</button></div>` : ''}`;
     h += card(`${info.running ? '🟢' : info.upcoming ? '⏳' : '🏁'} ${label(r)}`, tbl, 'p', info.running ? `còn ${info.left} ngày` : info.upcoming ? 'sắp bắt đầu' : 'đã kết thúc');
   }
@@ -145,6 +146,7 @@ export async function board(v) {
   v.onclick = async e => {
     if (e.target.closest('#newr')) return roundForm(null, () => board(v));
     const sm = e.target.closest('[data-sum]'); if (sm) { const r = rounds.find(x => x.id == sm.dataset.sum); return tongKet(r, cs.filter(c => c.round_id === r.id), all.filter(s => inRound(r, s.id))); }
+    const bb = e.target.closest('[data-bb]'); if (bb) { const r = rounds.find(x => x.id == bb.dataset.bb); return import('../bienban.js').then(m => m.bienBan(r, rounds, cs)); }
     const er = e.target.closest('[data-er]'); if (er) return roundForm(rounds.find(r => r.id == er.dataset.er), () => board(v));
     const dr = e.target.closest('[data-dr]'); if (dr) { if (!await confirmBox('Xoá kỳ cam kết này và mọi cam kết trong kỳ?', 'Xoá')) return;
       try { await api.roundDelete(+dr.dataset.dr); toast('Đã xoá', 'ok'); board(v); } catch (err) { toast(errMsg(err), 'err'); } }

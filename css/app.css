@@ -543,3 +543,5 @@ table.tgt tr.tang td{background:#f0faf4}table.tgt tr.giam td{background:#fff5f5}
 .ib-bk{border:1.5px solid var(--line);background:#fff;border-radius:16px;padding:6px 11px;font-weight:700;font-size:12.5px;color:var(--ink);min-height:36px}
 .ib-bk:active{background:var(--g3);border-color:var(--g)}
 .aib .aib-c{display:none}.aib.open .aib-c{display:flex}
+.bb-nv{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;background:#fbfcfe}.bb-nv-h{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.bb-nv small{display:block;margin:4px 0 6px}.bb-nv textarea,.bb-nv input{width:100%;box-sizing:border-box;margin-bottom:6px}.bb-nv .row2 .btn{margin:0}
