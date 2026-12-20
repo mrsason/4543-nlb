@@ -170,7 +170,22 @@ async function real() {
     async repostList() { return chk(await sb.from('repost').select('id,page,src_url,src_time,bai,imgs,status,ly_do,fb_url,lay_at,xet_by').not('status', 'in', '(cu,moi)').order('lay_at', { ascending: false }).limit(30)); },
     async repostDang(id, bai) { return api.fn('repost_dang', { id, bai }); },
     async repostBo(id) { return api.fn('repost_bo', { id }); },
-    async aiLenh(p) { return api.fn('ai_lenh', p); },
+    /* Trợ lý AI chạy nền trên máy chủ: lấy số phiếu rồi hỏi lại kết quả → mất sóng, tắt màn hình, chuyển app vẫn không mất câu trả lời */
+    async aiLenh(p, onWait) {
+      const t0 = new Date(Date.now() - 5000).toISOString(); let id = null;
+      try { id = (await api.fn('ai_lenh', { ...p, bg: true })).id; }
+      catch (e) { if (/Chỉ quản lý|Nhập nội dung|khoá/.test(e.message || '')) throw e; }   // lỗi mạng: máy chủ có thể vẫn đã nhận → tìm phiếu theo nội dung
+      for (let i = 0; i < 90; i++) {
+        await new Promise(r => setTimeout(r, i < 5 ? 1500 : 2500)); onWait && onWait(i);
+        let q = sb.from('ai_log').select('id,tra');
+        q = id ? q.eq('id', id) : q.eq('by', ME.id).gte('luc', t0).like('hoi', String(p.text || '').slice(0, 2000).replace(/[%_]/g, '') + '%').order('id', { ascending: false }).limit(1);
+        const { data } = await q; const r = data?.[0]; if (r) id = r.id;
+        if (r?.tra) { if (r.tra.loi) throw new Error(r.tra.loi); return r.tra; }
+      }
+      throw new Error('Trợ lý AI trả lời quá lâu, anh thử lại giúp em');
+    },
+    async huyViec(v) { let q = sb.from('jobs').update({ status: 'off', off_reason: 'QL huỷ (Trợ lý AI): ' + (v.ly_do || '') }).eq('status', 'todo').ilike('title', '%' + String(v.tim || '').replace(/[%_]/g, '') + '%').gte('day', v.tu).lte('day', v.den || v.tu);
+      if (Array.isArray(v.ai) && v.ai.length) q = q.in('staff_id', v.ai); return chk(await q.select('id')).length; },
     async nhan(to, title, body, url) { return api.fn('nhan', { to, title, body, url }); },
     async nhacAdd(rows) { chk(await sb.from('nhac').insert(rows)); },
     async canDuyet() { return chk(await sb.from('jobs').select('*').gte('day', addDays(vnDate(), -7)).or('and(ai_status.eq.bad,status.eq.done),and(xin_mien.not.is.null,xin_kq.is.null)').order('day', { ascending: false }).limit(60)); },
@@ -348,6 +363,7 @@ async function demo() {
     async repostList() { return RP; },
     async repostDang(id) { const x = RP.find(r => r.id === id); if (x) x.status = 'dang'; return { url: '#' }; },
     async repostBo(id) { const x = RP.find(r => r.id === id); if (x) x.status = 'xoa'; },
+    async huyViec(v) { const L = J.filter(j => j.status === 'todo' && j.title.toLowerCase().includes(String(v.tim || '').toLowerCase()) && j.day >= v.tu && j.day <= (v.den || v.tu)); L.forEach(j => { j.status = 'off'; }); return L.length; },
     async aiLenh(p) { await wait(0, 900); const t = vnDate(), d = addDays(t, 4), d0 = addDays(t, 3);
       if (!/kiểm kê/i.test(p.text || '')) return { tra_loi: 'Bản thử (demo): Trợ lý AI chỉ chạy thật trên app.', hoi_lai: null, viec: [], nhac: [], sua_mau: [], mau_moi: [] };
       return { tra_loi: 'Em tách được 3 việc và 3 mốc nhắc:', hoi_lai: null,

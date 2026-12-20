@@ -62,7 +62,7 @@ async function chat(text, file, after) {
   const wait = add('bot', '<span class="dots"><i></i><i></i><i></i></span>');
   try {
     let im = null; if (file) im = { m: 'image/jpeg', b: await b64(await compress(file, 1600, 0.85)) };
-    const r = await api.aiLenh({ text, img: im, hist: HIST.map(h => ({ r: h.r, t: h.t })).slice(-6), ctx: ctxSo() });
+    const r = await api.aiLenh({ text, img: im, hist: HIST.map(h => ({ r: h.r, t: h.t })).slice(-6), ctx: ctxSo() }, i => { if (i === 8) wait.innerHTML = '<span class="dots"><i></i><i></i><i></i></span> <small class="mut">AI đang soạn, anh chờ chút nhé…</small>'; });
     wait.remove(); show(r, after);
   } catch (e) { wait.remove(); add('bot', '⚠️ ' + esc(errMsg(e))); }
 }
@@ -72,7 +72,7 @@ function add(r, html, t) {
 }
 
 function show(r, after) {
-  const A = [...(r.viec || []).map(v => ({ k: 'viec', v })), ...(r.nhac || []).map(v => ({ k: 'nhac', v })), ...(r.sua_mau || []).map(v => ({ k: 'sua', v })), ...(r.mau_moi || []).map(v => ({ k: 'moi', v }))];
+  const A = [...(r.viec || []).map(v => ({ k: 'viec', v })), ...(r.nhac || []).map(v => ({ k: 'nhac', v })), ...(r.sua_mau || []).map(v => ({ k: 'sua', v })), ...(r.mau_moi || []).map(v => ({ k: 'moi', v })), ...(r.ho_so || []).map(v => ({ k: 'hs', v })), ...(r.huy_viec || []).map(v => ({ k: 'huy', v }))];
   const tx = (r.tra_loi || '') + (r.hoi_lai ? (r.tra_loi ? '\n' : '') + '❓ ' + r.hoi_lai : '');
   HIST.push({ r: 'bot', t: tx + (A.length ? ' [đề xuất: ' + JSON.stringify(A.map(a => a.v)).slice(0, 1200) + ']' : ''), html: '' });
   const item = (a, i) => { const v = a.v;
@@ -81,6 +81,10 @@ function show(r, after) {
     if (a.k === 'nhac') return `<label class="pv nh"><input type="checkbox" checked data-i="${i}"><span><b>🔔 ${esc(luc(v.at))}</b><small>${esc(who(v.ai))}: ${esc(v.title)}${v.body ? ' – ' + esc(v.body) : ''}</small></span></label>`;
     if (a.k === 'sua') { const t = (S.tpls || []).find(x => x.id === v.id); return `<label class="pv"><input type="checkbox" checked data-i="${i}"><span><b>⚙️ Sửa việc cố định #${v.id}${t ? ' · ' + esc(t.title) : ''}</b>
       <small>${[v.title && 'tên → ' + esc(v.title), v.open_hm && 'mở ' + esc(v.open_hm), v.due_hm && 'hạn ' + esc(v.due_hm), v.active === false && 'TẮT', v.active === true && 'BẬT'].filter(Boolean).join(' · ')}${v.ly_do ? ' · ' + esc(v.ly_do) : ''}</small></span></label>`; }
+    if (a.k === 'hs') return `<label class="pv"><input type="checkbox" checked data-i="${i}"><span><b>👤 Hồ sơ: ${esc(nameOf(v.staff_id) || v.staff_id)}</b>
+      <small>${[v.ngay_sinh && '🎂 ' + esc(String(v.ngay_sinh).split('-').reverse().join('/')), v.sdt && '📞 ' + esc(v.sdt), v.email && '✉️ ' + esc(v.email)].filter(Boolean).join(' · ')}</small></span></label>`;
+    if (a.k === 'huy') return `<label class="pv"><input type="checkbox" checked data-i="${i}"><span><b>🚫 Huỷ việc có chữ "${esc(v.tim)}"</b>
+      <small>${esc(who(v.ai))} · ${ngay(v.tu)}${v.den && v.den !== v.tu ? ' → ' + ngay(v.den) : ''} · chỉ việc chưa làm${v.ly_do ? ' · ' + esc(v.ly_do) : ''}</small></span></label>`;
     return `<label class="pv"><input type="checkbox" checked data-i="${i}"><span><b>🔁 Việc cố định mới: ${esc(v.icon || '')} ${esc(v.title)}</b>
       <small>${(v.dows || []).map(d => d === 7 ? 'CN' : 'T' + (d + 1)).join(', ')} · ${esc(v.open_hm || '')}–${esc(v.due_hm || '')} · ${v.who === 'all' ? 'NV + PG' : 'NV'}</small></span></label>`; };
   const d = add('bot', `${tx ? `<div>${esc(tx).replace(/\n/g, '<br>')}</div>` : ''}${A.length ? `<div class="pvs">${A.map(item).join('')}</div>
@@ -96,7 +100,12 @@ function show(r, after) {
         if (a.k === 'viec') { const ids = v.ai === 'all' || !Array.isArray(v.ai) || !v.ai.length ? allIds() : v.ai; const ph = v.proof !== 'tick';
           await api.assign({ title: v.title, icon: v.icon || '📌', cat: 'khac', staff: ids, days: [v.day], open_hm: v.open_hm || '00:00', due_hm: v.due_hm || '21:30', proof: ph ? 'photo' : 'tick', min_photos: ph ? 1 : 0, max_photos: ph ? 5 : 0, note: v.note || null });
           kq.push('✅ Giao: ' + v.title); }
-        if (a.k === 'nhac') { await api.nhacAdd([{ at: new Date(String(v.at).slice(0, 16) + ':00+07:00').toISOString(), staff_ids: v.ai === 'all' || !Array.isArray(v.ai) ? null : v.ai, title: v.title, body: v.body || null }]); kq.push('🔔 Nhắc ' + luc(v.at)); }
+        if (a.k === 'nhac') { const at = new Date(String(v.at).slice(0, 16) + ':00+07:00'), to = v.ai === 'all' || !Array.isArray(v.ai) || !v.ai.length ? 'all' : v.ai;
+          if (isNaN(at) || at.getTime() < Date.now() + 3 * 60e3) { const r = await api.nhan(to, '🔔 ' + v.title, v.body || '', './#home'); kq.push(`🔔 Đã gửi ngay tới ${r?.people ?? ''} người: ${v.title}`); }
+          else { await api.nhacAdd([{ at: at.toISOString(), staff_ids: to === 'all' ? null : to, title: v.title, body: v.body || null }]); kq.push('⏰ Hẹn nhắc ' + luc(v.at) + ': ' + v.title); } }
+        if (a.k === 'hs') { const p = { staff_id: v.staff_id }; if (v.ngay_sinh) p.ngay_sinh = v.ngay_sinh; if (v.sdt) p.sdt = String(v.sdt).replace(/\s/g, ''); if (v.email) p.email = String(v.email).toLowerCase().trim();
+          await api.hoSoSave(p); kq.push('👤 Đã cập nhật hồ sơ ' + (nameOf(v.staff_id) || v.staff_id)); }
+        if (a.k === 'huy') { const n = await api.huyViec(v); kq.push(`🚫 Đã huỷ ${n} việc "${v.tim}"`); }
         if (a.k === 'sua') { const p = { id: v.id }; ['title', 'open_hm', 'due_hm'].forEach(k => v[k] && (p[k] = v[k])); if (typeof v.active === 'boolean') p.active = v.active;
           await api.saveTemplate(p); kq.push('⚙️ Đã sửa việc cố định #' + v.id); }
         if (a.k === 'moi') { const ph = v.proof !== 'tick';
