@@ -8,7 +8,7 @@ import { ttTen, ttAdmin } from './tt.js';
 export async function render(v) {
   const me = S.me, L = { ...(S.settings.LINKS || {}), ...(S.kv.lienKet || {}) };
   const item = (href, ic, t, s = '') => `<a class="mi" href="${href}"${href.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}><span>${ic}</span><b>${t}</b>${s ? `<small>${s}</small>` : ''}<i>›</i></a>`;
-  let h = `<section class="card"><div class="cb me-card">${avatar(me.ngan, me.id)}<div><b>${esc(me.ten)}</b><div class="mut">${me.role === 'ql' ? 'Quản lý · 23989' : me.role === 'pg' ? 'PG' : me.role === 'tt' ? '🎓 Đang học: ' + esc(ttTen() || '—') : 'Mã NV ' + esc(me.id)}</div></div></div></section>`;
+  let h = `<a class="gt-link" href="#giatri"><span>⭐</span><div><small>Quan trọng · Đọc kỹ</small><b>Giá Trị – Nguyên Tắc Vận Hành Vùng Trung Bộ</b><em>Quyền lợi · Nghĩa vụ · Ghi nhận · Điều chỉnh · Văn hóa</em></div><i>›</i></a>` + `<section class="card"><div class="cb me-card">${avatar(me.ngan, me.id)}<div><b>${esc(me.ten)}</b><div class="mut">${me.role === 'ql' ? 'Quản lý · 23989' : me.role === 'pg' ? 'PG' : me.role === 'tt' ? '🎓 Đang học: ' + esc(ttTen() || '—') : 'Mã NV ' + esc(me.id)}</div></div></div></section>`;
   if (me.role === 'tt') h += `<section class="card"><div class="mlist">
     ${item('#ttkh', '⭐', 'Trải nghiệm KH', 'Chính sách')}
     ${item('#tthoc', '📘', 'Học nghiệp vụ', 'Tiến độ')}

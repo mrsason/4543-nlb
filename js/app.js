@@ -10,7 +10,7 @@ const PAGES = {
   rank: () => import('./pages/rank.js'), lich: () => import('./pages/lich.js'), more: () => import('./pages/more.js'), kd: () => import('./pages/kd.js'), popup: () => import('./pages/popup.js'),
   notif: () => import('./pages/notif.js'), ql: () => import('./pages/ql.js'), giao: () => import('./pages/giao.js'),
   so: () => import('./pages/so.js'),
-  ttkh: () => tt('kh'), tthoc: () => tt('hoc'), tthoi: () => tt('hoi'), nv: () => import('./pages/nv.js'), caidat: () => import('./pages/caidat.js'), bai: () => import('./pages/bai.js'),
+  ttkh: () => tt('kh'), tthoc: () => tt('hoc'), tthoi: () => tt('hoi'), nv: () => import('./pages/nv.js'), caidat: () => import('./pages/caidat.js'), giatri: () => import('./pages/giatri.js'), bai: () => import('./pages/bai.js'),
 };
 const tt = k => import('./pages/tt.js').then(m => ({ render: v => m.render(v, k) }));   // 🎓 tài khoản Nhân viên thực tập
 const TABS = {
@@ -19,7 +19,7 @@ const TABS = {
   tt: [['ttkh', 'Trải nghiệm KH', 'star'], ['tthoc', 'Học nghiệp vụ', 'book'], ['tthoi', 'Hỏi nghiệp vụ', 'chat'], ['more', 'Thêm', 'menu']],
   ql: [['ql', 'Điều hành', 'home'], ['giao', 'Giao việc', 'list'], ['+', 'Tạo', 'plus'], ['so', 'Số liệu', 'chart'], ['more', 'Thêm', 'menu']],
 };
-const TITLES = { home: 'Ca của tôi', dt: 'Doanh thu', td: 'Thi đua', rank: 'Xếp hạng', lich: 'Lịch làm việc', more: 'Thêm', kd: 'Kinh doanh', popup: 'In Popup', notif: 'Thông báo', ql: 'Bàn điều hành', giao: 'Giao việc', so: 'Số liệu', nv: 'Hồ sơ nhân viên', caidat: 'Cài đặt', bai: 'Bài share', ttkh: 'Trải nghiệm khách hàng', tthoc: 'Học nghiệp vụ', tthoi: 'Hỏi nghiệp vụ' };
+const TITLES = { home: 'Ca của tôi', dt: 'Doanh thu', td: 'Thi đua', rank: 'Xếp hạng', lich: 'Lịch làm việc', more: 'Thêm', kd: 'Kinh doanh', popup: 'In Popup', notif: 'Thông báo', ql: 'Bàn điều hành', giao: 'Giao việc', so: 'Số liệu', nv: 'Hồ sơ nhân viên', caidat: 'Cài đặt', bai: 'Bài share', ttkh: 'Trải nghiệm khách hàng', giatri: 'Giá trị Vùng Trung Bộ', tthoc: 'Học nghiệp vụ', tthoi: 'Hỏi nghiệp vụ' };
 
 const app = $('#app');
 let LOGIN_LIST = [];
@@ -71,7 +71,7 @@ async function route() {
   if (k === 'td' || k === 'rank') { rest = [k === 'td' ? 'td' : 'hang', ...rest]; k = 'dt'; }   // thi đua + hạng nay nằm trong tab Doanh thu
   if (!PAGES[k]) k = home();
   if (['ql', 'giao', 'nv', 'caidat', 'bai'].includes(k) && !isQL()) k = home();
-  if (isTT() ? !['ttkh', 'tthoc', 'tthoi', 'more', 'notif'].includes(k) : k.startsWith('tt') && !isQL()) k = home();
+  if (isTT() ? !['ttkh', 'tthoc', 'tthoi', 'more', 'notif', 'giatri'].includes(k) : k.startsWith('tt') && !isQL()) k = home();
   CUR = k;
   const tk = [...document.querySelectorAll('.tabbar a')].some(a => a.dataset.t === k) ? k : 'more';   // trang mở từ mục Thêm (Kinh doanh, In Popup…) thì sáng tab Thêm
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('on', a.dataset.t === tk));
