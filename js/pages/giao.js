@@ -166,7 +166,7 @@ async function mau(w) {
   w.innerHTML = `<p class="mut sm">Tool tự giao các việc này đúng ngày. <b>👥 Cả ca</b> = giao cho người làm ca đó (theo lịch tuần), 1 người nộp ảnh là xong. <b>👤 Mỗi người</b> = ai đi làm cũng phải nộp (OFF tự miễn). Nhắc trước hạn 60 phút.</p>` +
     Object.keys(by).sort((a, b) => ((NHOM.indexOf(a) + 1 || 9) - (NHOM.indexOf(b) + 1 || 9))).map(k => `<div class="jg-h" style="margin-top:14px">${esc(k)}</div>` + by[k].map(t => `<button class="tpl ${t.active ? '' : 'dim'}" data-t="${t.id}"><span class="ji">${esc(t.icon)}</span><span><b>${esc(t.title)}</b>
       <small>${t.open_hm}–${t.due_hm} · ${t.dows.length === 7 ? 'Hằng ngày' : t.dows.map(d => DOW[d]).join(' ')}${t.active ? '' : ' · Đang tắt'}</small>
-      <span class="tchips"><span>${t.scope === 'shift' ? '👥 Cả ca' + (t.slots ? ' ' + t.slots.join(', ') : '') : '👤 Mỗi người'}</span><span>${t.who === 'all' ? 'NV + PG' : t.who === 'nv' ? 'NV' : 'PG'}</span>${t.ai_check ? '<span>🤖 AI xem ảnh</span>' : ''}</span></span><i>›</i></button>`).join('')).join('') +
+      <span class="tchips"><span>${t.scope === 'shift' ? '👥 Cả ca' + (t.slots ? ' ' + t.slots.join(', ') : '') : '👤 Mỗi người'}</span><span>${t.who === 'all' ? 'NV + PG' : t.who === 'nv' ? 'NV' : t.who === 'ql' ? 'Quản lý' : 'PG'}</span>${t.ai_check ? '<span>🤖 AI xem ảnh</span>' : ''}</span></span><i>›</i></button>`).join('')).join('') +
     `<button class="btn wide" data-t="new">➕ Thêm việc lặp lại</button>`;
   w.onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; tplForm(b.dataset.t === 'new' ? null : T.find(x => x.id == b.dataset.t), () => mau(w)); };
 }
@@ -176,7 +176,7 @@ function tplForm(t, after) {
   const sh = sheet(`<label class="fl">Tên việc</label><input id="a1" value="${esc(t.title)}">
     <div class="icons">${ICONS.concat(['⛔', '🌙', '🚚', '🔧', '📋']).map(i => `<button class="${i === t.icon ? 'on' : ''}" data-ic="${i}">${i}</button>`).join('')}</div>
     <label class="fl">Nhóm</label><select id="a0">${NHOM.map(n => `<option ${n === (t.nhom || 'Hằng ngày') ? 'selected' : ''}>${n}</option>`).join('')}</select>
-    <label class="fl">Ai làm</label>${segB('a2', [['nv', 'Chỉ NV'], ['all', 'NV + PG'], ['pg', 'Chỉ PG']], t.who)}
+    <label class="fl">Ai làm</label>${segB('a2', [['nv', 'Chỉ NV'], ['all', 'NV + PG'], ['pg', 'Chỉ PG'], ['ql', 'Quản lý']], t.who)}
     <label class="fl">Cách hoàn tất</label>${segB('ascope', [['shift', '👥 1 người trong ca'], ['each', '👤 Mỗi người']], t.scope || 'each')}
     <div id="aslots" ${t.scope === 'shift' ? '' : 'hidden'}><label class="fl">Giao cho người làm ca (HRM)</label><div class="dows">${[1, 2, 3, 4, 5, 6].map(d => `<label><input type="checkbox" value="${d}" ${(t.slots || []).includes(d) ? 'checked' : ''}><span>Ca ${d}</span></label>`).join('')}</div>
       <p class="mut sm">Ca 1 7:30–9 · 2 9–12 · 3 12–15 · 4 15–18 · 5 18–21 · 6 21–22. Không ai khớp ca → giao mọi người đi làm hôm đó.</p></div>
