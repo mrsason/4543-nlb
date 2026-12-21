@@ -31,6 +31,7 @@ const treMini = (L, t) => { if (!L) return ''; const top = L.filter(x => x.so > 
 let XEM = null, THEO = 'viec';   // THEO: xem theo việc / theo người · XEM null: việc đang diễn ra · 'over': chỉ việc quá hạn · 'all': tất cả việc
 export async function render(v) {
   const dv = sessionStorage.getItem('dmx-duyet'); sessionStorage.removeItem('dmx-duyet');
+  if (sessionStorage.getItem('dmx-hoc')) { sessionStorage.removeItem('dmx-hoc'); import('./troly.js').then(m => m.hocSheet()); }
   const t = vnDate(); await api.generate(t);
   const [jobs, tre, bai, can, sn] = await Promise.all([api.jobs(t), api.treThang().catch(() => null), api.baiList().catch(() => null), api.canDuyet().catch(() => []), snLoad()]);
   const seenG = new Set(); const live = jobs.filter(j => j.status !== 'off' && (!j.grp || (!seenG.has(j.grp) && seenG.add(j.grp))));

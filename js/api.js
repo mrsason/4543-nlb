@@ -190,7 +190,7 @@ async function real() {
         let q = sb.from('ai_log').select('id,tra');
         q = id ? q.eq('id', id) : q.eq('by', ME.id).gte('luc', t0).like('hoi', String(p.text || '').slice(0, 2000).replace(/[%_]/g, '') + '%').order('id', { ascending: false }).limit(1);
         const { data } = await q; const r = data?.[0]; if (r) id = r.id;
-        if (r?.tra) { if (r.tra.loi) throw new Error(r.tra.loi); return r.tra; }
+        if (r?.tra) { if (r.tra.loi) throw new Error(r.tra.loi); return { ...r.tra, _id: r.id }; }
       }
       throw new Error('Trợ lý AI trả lời quá lâu, anh thử lại giúp em');
     },
@@ -198,7 +198,15 @@ async function real() {
         if (Array.isArray(v.ai) && v.ai.length) q = q.in('staff_id', v.ai); return q; })());
       if (L.length) chk(await sb.from('jobs').update({ due_at: new Date(v.ngay + 'T' + v.due_hm + ':00+07:00').toISOString(), remind_at: null, overdue_at: null }).in('id', L.map(j => j.id))); return L.length; },
     async nhoList() { return chk(await sb.from('ai_nho').select('*').order('id')); },
-    async nhoAdd(t) { chk(await sb.from('ai_nho').insert({ noi_dung: t })); }, async nhoSet(id, p) { chk(await sb.from('ai_nho').update(p).eq('id', id)); },
+    async nhoAdd(t, loai) { chk(await sb.from('ai_nho').insert({ noi_dung: t, loai: loai === 'kiem_anh' ? 'kiem_anh' : 'tro_ly' })); }, async nhoSet(id, p) { chk(await sb.from('ai_nho').update(p).eq('id', id)); },
+    async aiLam(id, lam) { if (id) await sb.from('ai_log').update({ lam }).eq('id', id); },
+    /* QL bảo AI: ảnh AI báo lỗi là đúng (cho qua, AI kiểm ảnh tự học) hoặc bắt nộp lại */
+    async duyetAnh(v) { let q = sb.from('jobs').select('id,grp').eq('status', 'done').eq('ai_status', 'bad').ilike('title', '%' + String(v.tim || '').replace(/[%_]/g, '') + '%');
+      if (v.ngay) q = q.eq('day', v.ngay); else q = q.gte('day', addDays(vnDate(), -7));
+      if (Array.isArray(v.ai) && v.ai.length) q = q.in('staff_id', v.ai);
+      const L = chk(await q), seen = new Set(), ds = L.filter(j => !j.grp || (!seen.has(j.grp) && seen.add(j.grp)));
+      for (const j of ds) { if (v.kq === 'lam_lai') await api.yeuCau(j.id, v.ly_do || 'Quản lý yêu cầu nộp lại', true); else await api.updateJob(j.id, { ai_status: 'ok_ql' }, j.grp); }
+      return ds.length; },
     async ycList() { return chk(await sb.from('ai_yc').select('*').order('id', { ascending: false }).limit(50)); },
     async ycAdd(hoi, mo_ta) { chk(await sb.from('ai_yc').insert({ hoi, mo_ta })); }, async ycSet(id, p) { chk(await sb.from('ai_yc').update(p).eq('id', id)); },
     async huyViec(v) { let q = sb.from('jobs').update({ status: 'off', off_reason: 'QL huỷ (Trợ lý AI): ' + (v.ly_do || '') }).eq('status', 'todo').ilike('title', '%' + String(v.tim || '').replace(/[%_]/g, '') + '%').gte('day', v.tu).lte('day', v.den || v.tu);
@@ -305,7 +313,7 @@ async function demo() {
     J.push({ id: seq++, title: 'Hành động cam kết', icon: '🎯', cat: 'camket', staff_id: c.staff_id, day: d, open_at: ts(d, '08:00'), due_at: ts(d, '17:00'), proof: 'photo', min_photos: 1, max_photos: 5, ai_check: true,
       note: c.td.map(t => '• ' + t.mon + ': ' + t.hd).join('\n'), status: k ? 'done' : 'todo', late: k === 4, xin_mien: k === 4 ? 'Khách đông, nộp trễ 15 phút' : null, ai_status: k === 3 ? 'bad' : k ? 'ok' : null, photos: [] }); }
   const OFF = new Set(); let ME = null; const TT = {};
-  const BBL = [], NHO = [{ id: 1, noi_dung: 'Việc vệ sinh giao cho ca sáng, hạn 9h', active: true }], AYC = [];
+  const BBL = [], NHO = [{ id: 1, noi_dung: 'Việc vệ sinh giao cho ca sáng, hạn 9h', active: true, loai: 'tro_ly', nguon: 'anh' }, { id: 2, noi_dung: 'Báo cáo tồn kho: luôn kèm ảnh phiếu', active: true, loai: 'kiem_anh', nguon: 'tu_hoc' }], AYC = [];
   const SNC = [{ staff_id: 'nv4', by: 'nv2' }, { staff_id: 'nv4', by: 'nv3' }]; let HS = [{ staff_id: 'nv1', ngay_sinh: '1999-06-03', sdt: '0900000001', email: 'a@gmail.com' }, { staff_id: 'nv4', ngay_sinh: '2003-12-19', sdt: '0900000004', email: 'd@gmail.com' }];
   const N = [{ id: 1, staff_id: '*', kind: 'new', title: '📌 Việc mới: Kiểm kê kho phụ kiện', body: 'Hạn 16:00 hôm nay', created_at: new Date(Date.now() - 50 * 60000).toISOString(), read_at: null, url: '#home' },
     { id: 2, staff_id: '*', kind: 'remind', title: '⏰ Còn 30 phút: Share bài ca sáng', body: 'Hạn 11:00', created_at: new Date(Date.now() - 4 * 3600e3).toISOString(), read_at: new Date().toISOString(), url: '#home' }];
@@ -382,10 +390,13 @@ async function demo() {
     async repostList() { return RP; },
     async repostDang(id) { const x = RP.find(r => r.id === id); if (x) x.status = 'dang'; return { url: '#' }; },
     async repostBo(id) { const x = RP.find(r => r.id === id); if (x) x.status = 'xoa'; },
-    async giaHan() { return 1; }, async nhoList() { return NHO; }, async nhoAdd(t) { NHO.push({ id: NHO.length + 1, noi_dung: t, active: true }); }, async nhoSet(id, p) { Object.assign(NHO.find(x => x.id === id) || {}, p); },
+    async giaHan() { return 1; }, async nhoList() { return NHO; }, async nhoAdd(t, loai) { NHO.push({ id: NHO.length + 1, noi_dung: t, active: true, loai: loai || 'tro_ly', nguon: 'anh' }); }, async aiLam() { }, async duyetAnh() { return 1; }, async nhoSet(id, p) { Object.assign(NHO.find(x => x.id === id) || {}, p); },
     async ycList() { return AYC; }, async ycAdd(hoi, mo_ta) { AYC.unshift({ id: AYC.length + 1, hoi, mo_ta, status: 'moi', at: new Date().toISOString() }); }, async ycSet(id, p) { Object.assign(AYC.find(x => x.id === id) || {}, p); },
     async huyViec(v) { const L = J.filter(j => j.status === 'todo' && j.title.toLowerCase().includes(String(v.tim || '').toLowerCase()) && j.day >= v.tu && j.day <= (v.den || v.tu)); L.forEach(j => { j.status = 'off'; }); return L.length; },
     async aiLenh(p) { await wait(0, 900); const t = vnDate(), d = addDays(t, 4), d0 = addDays(t, 3);
+      if (/từ nay|râu/i.test(p.text || '')) { const nd = /râu/i.test(p.text) ? 'Ảnh tác phong: chỉ báo lỗi râu khi thấy rõ râu mọc dài' : 'Giao việc vệ sinh thì hạn 9h'; NHO.push({ id: NHO.length + 1, noi_dung: nd, active: true, loai: /râu/i.test(p.text) ? 'kiem_anh' : 'tro_ly', nguon: 'anh' });
+        return { tra_loi: 'Dạ em nhớ rồi ạ.', hoi_lai: null, viec: [], nhac: [], sua_mau: [], mau_moi: [], duyet_anh: /râu/i.test(p.text) ? [{ tim: 'tác phong', ai: ['nv1'], ngay: t, kq: 'dung', ly_do: 'Không có râu' }] : [], da_nho: [{ id: NHO.length, noi_dung: nd, loai: /râu/i.test(p.text) ? 'kiem_anh' : 'tro_ly' }], da_yc: null, _id: 1 }; }
+      if (/giao diện/i.test(p.text || '')) { AYC.unshift({ id: AYC.length + 1, hoi: p.text, mo_ta: 'Thu gọn giao diện giao việc riêng', status: 'moi' }); return { tra_loi: 'Việc này app chưa làm được – em đã gửi vào hộp yêu cầu nâng cấp, Claude sẽ làm thêm', viec: [], nhac: [], da_nho: [], da_yc: { id: AYC.length, mo_ta: 'Thu gọn giao diện giao việc riêng' } }; }
       if (!/kiểm kê/i.test(p.text || '')) return { tra_loi: 'Bản thử (demo): Trợ lý AI chỉ chạy thật trên app.', hoi_lai: null, viec: [], nhac: [], sua_mau: [], mau_moi: [] };
       return { tra_loi: 'Em tách được 3 việc và 3 mốc nhắc:', hoi_lai: null,
         viec: [{ title: 'Sắp xếp trưng bày, niêm phong kho', icon: '📦', ai: 'all', day: d0, open_hm: '08:00', due_hm: '17:00', proof: 'photo', note: 'Chuẩn bị kiểm kê' },
