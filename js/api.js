@@ -222,7 +222,13 @@ async function real() {
     async commitments(ids) { return ids.length ? chk(await sb.from('commitments').select('*').in('round_id', ids)) : []; },
     async commitSave(round, target, plan, td = []) { chk(await sb.rpc('commit_save', { p_round: round, p_target: target, p_plan: plan, p_td: td })); },
     async roundSave(r) { const { id, ...rest } = r; return chk(id ? await sb.from('commit_rounds').update(rest).eq('id', id).select().single() : await sb.from('commit_rounds').insert({ ...rest, created_by: ME.id }).select().single()); },
-    async roundDelete(id) { chk(await sb.from('commit_rounds').delete().eq('id', id)); },
+    async roundDelete(id) { chk(await sb.from('jobs').update({ status: 'off', off_reason: 'QL xoá kỳ cam kết' }).eq('cm_round', id).eq('status', 'todo')); chk(await sb.from('commit_rounds').delete().eq('id', id)); },
+    /* dọn việc báo cáo cam kết của kỳ đã xoá (còn sót) → huỷ, không tính trễ */
+    async cmDon() { const L = chk(await sb.from('jobs').select('id,cm_round').eq('cat', 'camket').eq('status', 'todo').not('cm_round', 'is', null).gte('day', addDays(vnDate(), -3)));
+      const ids = [...new Set(L.map(j => j.cm_round))]; if (!ids.length) return 0;
+      const co = new Set(chk(await sb.from('commit_rounds').select('id').in('id', ids)).map(r => r.id)), mo = ids.filter(i => !co.has(i)); if (!mo.length) return 0;
+      const n = L.filter(j => mo.includes(j.cm_round)).length;
+      chk(await sb.from('jobs').update({ status: 'off', off_reason: 'QL xoá kỳ cam kết' }).in('cm_round', mo).eq('status', 'todo')); return n; },
     async pushKey() { const s = await api.settings(); return s.VAPID_PUBLIC || null; },
     async pushSave(sub) { const j = sub.toJSON(); chk(await sb.rpc('push_subscribe', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_ua: navigator.userAgent.slice(0, 120) })); },
     async pushTest() { return sb.functions.invoke('push', { body: { mode: 'test' } }); },
@@ -419,7 +425,7 @@ async function demo() {
         J.push({ id: seq++, title: 'Cam kết · ' + x.mon, icon: '🎯', cat: 'camket', staff_id: ME.id, day: d, open_at: ts(d, '08:00'), due_at: ts(d, '17:00'), proof: 'photo', min_photos: 1, max_photos: 5, ai_check: true,
           note: 'Up ảnh đã làm hành động hôm nay: ' + x.hd, status: 'todo', photos: [] }); },
     async roundSave(r) { if (r.id) { Object.assign(rounds.find(x => x.id === r.id), r); return r; } const n = { ...r, id: rounds.length + 1 }; rounds.unshift(n); return n; },
-    async roundDelete(id) { rounds.splice(rounds.findIndex(r => r.id === id), 1); },
+    async roundDelete(id) { rounds.splice(rounds.findIndex(r => r.id === id), 1); }, async cmDon() { return 0; },
     async pushKey() { return null; }, async pushSave() { }, async pushTest() { },
     async notifs() { return N; }, async notifRead() { N.forEach(n => n.read_at = n.read_at || new Date().toISOString()); },
     async pushStatus() { return S.map((s, i) => ({ staff_id: s.id, n: i % 4 === 0 ? 0 : 1 })); },

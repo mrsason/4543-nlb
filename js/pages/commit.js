@@ -121,8 +121,8 @@ export async function commitClick(e, rerender) {
 
 /* ---------- bảng cam kết (tab Hạng → Cam kết; QL mở / xoá kỳ) ---------- */
 export async function board(v) {
-  const rounds = await api.rounds(); const cs = await api.commitments(rounds.map(r => r.id));
-  const ql = isQL(); const all = workers().filter(s => s.role === 'nv');
+  const ql = isQL(); if (ql) api.cmDon().then(n => n && toast(`Đã huỷ ${n} việc báo cáo cam kết của kỳ đã xoá`, 'ok')).catch(() => {});
+  const rounds = await api.rounds(); const cs = await api.commitments(rounds.map(r => r.id)); const all = workers().filter(s => s.role === 'nv');
   let h = ql ? `<button class="btn wide" id="newr">➕ Mở kỳ cam kết mới</button>` : '';
   if (!rounds.length) h += empty(ql ? 'Chưa có kỳ cam kết. Bấm "Mở kỳ cam kết mới".' : 'Quản lý chưa mở kỳ cam kết.');
   for (const r of rounds) {

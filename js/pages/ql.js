@@ -33,6 +33,7 @@ export async function render(v) {
   const dv = sessionStorage.getItem('dmx-duyet'); sessionStorage.removeItem('dmx-duyet');
   if (sessionStorage.getItem('dmx-hoc')) { sessionStorage.removeItem('dmx-hoc'); import('./troly.js').then(m => m.hocSheet()); }
   const t = vnDate(); await api.generate(t);
+  const cmN = await api.cmDon().catch(() => 0); if (cmN) toast(`Đã huỷ ${cmN} việc báo cáo cam kết của kỳ đã xoá`, 'ok');
   const [jobs, tre, bai, can, sn] = await Promise.all([api.jobs(t), api.treThang().catch(() => null), api.baiList().catch(() => null), api.canDuyet().catch(() => []), snLoad()]);
   const seenG = new Set(); const live = jobs.filter(j => j.status !== 'off' && (!j.grp || (!seenG.has(j.grp) && seenG.add(j.grp))));
   const over = live.filter(j => stateOf(j).k === 'over'), done = live.filter(j => j.status === 'done');
