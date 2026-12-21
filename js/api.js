@@ -198,7 +198,7 @@ async function real() {
         if (Array.isArray(v.ai) && v.ai.length) q = q.in('staff_id', v.ai); return q; })());
       if (L.length) chk(await sb.from('jobs').update({ due_at: new Date(v.ngay + 'T' + v.due_hm + ':00+07:00').toISOString(), remind_at: null, overdue_at: null }).in('id', L.map(j => j.id))); return L.length; },
     async nhoList() { return chk(await sb.from('ai_nho').select('*').order('id')); },
-    async nhoAdd(t, loai) { chk(await sb.from('ai_nho').insert({ noi_dung: t, loai: loai === 'kiem_anh' ? 'kiem_anh' : 'tro_ly' })); }, async nhoSet(id, p) { chk(await sb.from('ai_nho').update(p).eq('id', id)); },
+    async nhoAdd(t, loai) { chk(await sb.from('ai_nho').insert({ noi_dung: t, loai: ['kiem_anh', 'dang_bai', 'ten_cam'].includes(loai) ? loai : 'tro_ly' })); }, async nhoSet(id, p) { chk(await sb.from('ai_nho').update(p).eq('id', id)); },
     async aiLam(id, lam) { if (id) await sb.from('ai_log').update({ lam }).eq('id', id); },
     /* QL bảo AI: ảnh AI báo lỗi là đúng (cho qua, AI kiểm ảnh tự học) hoặc bắt nộp lại */
     async duyetAnh(v) { let q = sb.from('jobs').select('id,grp').eq('status', 'done').eq('ai_status', 'bad').ilike('title', '%' + String(v.tim || '').replace(/[%_]/g, '') + '%');
