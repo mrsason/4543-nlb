@@ -8,7 +8,7 @@ const H = { 1: 1.5, 2: 3, 3: 3, 4: 3, 5: 3, 6: 1 };
 const hrs = a => (a || []).reduce((s, i) => s + (H[i] || 0), 0);
 const lab = a => { if (!a || !a.length) return ['OFF', 'o']; const k = [...a].sort().join(''); if (k === '123') return ['Sáng', 's']; if (k === '456' || k === '45') return ['Chiều', 'c']; if (a.length >= 5) return ['Cả ngày', 'g']; return ['Ca ' + a.join(','), 'g']; };
 const PGC = { 'Sáng': 's', 'Chiều': 'c', 'Gãy': 'g', 'Off': 'o' };
-const NGUON = { office: 'phân ca HRM', sheet: 'sheet lịch PG', anh: 'ảnh (AI đọc, quản lý duyệt)' };
+const NGUON = { office: 'phân ca HRM', cvql: 'phân ca HRM (tự động)', sheet: 'sheet lịch PG', anh: 'ảnh (AI đọc, quản lý duyệt)' };
 const OFFICE = 'https://office.thegioididong.com/quan-ly-phan-ca';
 const num = x => String(x).replace('.', ',');
 let WK = 'nay';
@@ -35,7 +35,7 @@ export async function render(v) {
   let h = seg('wk', [['nay', `Tuần này ${dm(mon)}`], ['sau', `Tuần sau ${dm(addDays(mon, 7))}`]], WK);
   if (isQL()) h += card('Cập nhật lịch', `
     <button class="btn wide" id="lnv">🔄 Lấy lịch nhân viên tuần sau (phân ca HRM)</button>
-    <p class="mut sm">Mở trang phân ca công ty, tiện ích tự đọc lịch ${dm(addDays(mon, 7))} – ${dm(addDays(mon, 13))} rồi gửi về app. Lần đầu cần <a href="#" id="cai">cài tiện ích</a>.</p>
+    <p class="mut sm"><b>Tự động:</b> script CVQL trên máy quản lý gửi lịch tuần này + tuần sau mỗi lần lấy phân ca (08:00, 15:30), có thay đổi mới gửi. Nút này để lấy ngay tuần ${dm(addDays(mon, 7))} – ${dm(addDays(mon, 13))} (lần đầu cần <a href="#" id="cai">cài tiện ích</a>).</p>
     <button class="btn wide ghost" id="lpg">🔄 Lấy lịch PG từ sheet</button>
     <p class="mut sm">Máy chủ tự lấy lúc 8h sáng thứ 2 cho tuần mới. Bấm khi PG sửa lịch giữa tuần.</p>
     <button class="btn wide ghost" id="lxl">📄 Nhập lịch từ file Excel</button>
