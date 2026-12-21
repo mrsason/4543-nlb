@@ -46,9 +46,23 @@ export async function render(v) {
   if (N) h += `<div class="mut sm lt-note">Ca 1 ${SLOTS[1].join('–')} · 2 ${SLOTS[2].join('–')} · 3 ${SLOTS[3].join('–')} · 4 ${SLOTS[4].join('–')} · 5 ${SLOTS[5].join('–')} · 6 ${SLOTS[6].join('–')}</div>${src(N)}`;
   if (L) h += `<details class="lt-pg"><summary>Giờ ca PG</summary><table class="tb sm"><thead><tr><th class="l">PG</th><th>Sáng</th><th>Chiều</th><th>Gãy</th></tr></thead><tbody>${L.pg.map(([tn, , a, b, g]) => `<tr><td class="l">${esc(tn)}</td><td>${esc(a || '–')}</td><td>${esc(b || '–')}</td><td>${esc(g || '–')}</td></tr>`).join('')}</tbody></table>${src(L)}</details>`;
   else h += `<div class="mut sm lt-note">${WK === 'sau' ? `Lịch PG tuần ${dm(m)} – ${dm(addDays(m, 6))} tự lấy lúc 8h sáng thứ 2 ${dm(m)}.` : `Chưa có lịch PG tuần ${dm(m)} – ${dm(addDays(m, 6))}.`}</div>`;
+  if (me.role === 'pg') h += `<button class="btn wide" id="lpg">🔄 Cập nhật lịch PG từ sheet</button><p class="mut sm c">Điền sheet xong bấm nút này để lịch PG trong app cập nhật ngay.</p>`;
   if (S.kv.lienKet?.lichPG && me.role !== 'nv') h += `<a class="btn ghost wide" href="${esc(S.kv.lienKet.lichPG)}" target="_blank" rel="noopener">✎ PG điền lịch tuần sau ↗</a>`;
   v.innerHTML = h;
   v.querySelector('[data-seg="wk"]').onclick = e => { const b = e.target.closest('button'); if (b) { WK = b.dataset.v; render(v); } };
+  const lpg = async e => {
+    const b = e.currentTarget, goc = b.textContent; b.disabled = true; b.textContent = 'Đang lấy lịch PG…';
+    try {
+      let r = await api.lichPG(!isQL());   // PG: luôn lấy lại từ sheet
+      if (r.da_co) {
+        if (!await confirmBox(`Lịch PG tuần ${esc(r.tuan)} đã có. Lấy lại từ sheet để cập nhật chỗ PG vừa sửa?<br><small>${esc(r.tiep || '')}</small>`, 'Lấy lại')) return;
+        r = await api.lichPG(true);
+      }
+      await loadAll(true); WK = 'nay'; render(v);
+      toast(`Đã lấy lịch PG tuần ${r.tuan}: ${r.giu} PG${r.bo?.length ? ' · bỏ ' + r.bo.join(', ') : ''}`, 'ok');
+    } catch (err) { toast(errMsg(err), 'err'); } finally { b.disabled = false; b.textContent = goc; }
+  };
+  if (me.role === 'pg') { v.querySelector('#lpg').onclick = lpg; return; }
   if (!isQL()) return;
   v.querySelector('#cai').onclick = e => { e.preventDefault(); caiTienIch(); };
   v.querySelector('#lnv').onclick = async e => {
@@ -66,18 +80,7 @@ export async function render(v) {
       setTimeout(poll, 10000);
     } catch (err) { if (w) w.close(); toast(errMsg(err), 'err'); } finally { b.disabled = false; }
   };
-  v.querySelector('#lpg').onclick = async e => {
-    const b = e.currentTarget; b.disabled = true; b.textContent = 'Đang lấy lịch PG…';
-    try {
-      let r = await api.lichPG();
-      if (r.da_co) {
-        if (!await confirmBox(`Lịch PG tuần ${esc(r.tuan)} đã có. Lấy lại từ sheet để cập nhật chỗ PG vừa sửa?<br><small>${esc(r.tiep || '')}</small>`, 'Lấy lại')) return;
-        r = await api.lichPG(true);
-      }
-      await loadAll(true); WK = 'nay'; render(v);
-      toast(`Đã lấy lịch PG tuần ${r.tuan}: ${r.giu} PG${r.bo?.length ? ' · bỏ ' + r.bo.join(', ') : ''}`, 'ok');
-    } catch (err) { toast(errMsg(err), 'err'); } finally { b.disabled = false; b.textContent = '🔄 Lấy lịch PG từ sheet'; }
-  };
+  v.querySelector('#lpg').onclick = lpg;
   v.querySelector('#lanh').onclick = () => nhapAnh(v, addDays(mon, 7), mon);
   v.querySelector('#lxl').onclick = () => nhapAnh(v, addDays(mon, 7), mon, 'xl');
 }
