@@ -17,7 +17,7 @@ export async function render(v, [sub, ...rest]) {
   if (!c) { v.innerHTML = h + empty('Chưa có số lũy kế. Số sẽ hiện sau khi quản lý cập nhật LKNV.'); return; }
   h += TAB === 'me' ? mine(c) : store(c);
   // 5: một dòng công thức chung cuối trang
-  h += `<p class="mut sm c">Target tháng mỗi NV = ${fmt(E.cfg().mtNV, 1)} tr × 120% = ${fmt(c.nvT, 0)} tr · Siêu thị = ${fmt(c.st.tg, 0)} tr · % dự kiến = lũy kế × ${c.N}/${c.dq} ÷ target · vạch đứng trên thanh = tiến độ chuẩn hôm nay (${pct(c.dq / c.N * 100)})</p>`;
+  h += `<p class="mut sm c">Target tháng mỗi NV = ${fmt(E.cfg().mtNV, 1)} tr × ${E.pc(E.heSo().dt)} = ${fmt(c.nvT, 0)} tr · Siêu thị = ${fmt(c.st.tg, 0)} tr · % dự kiến = lũy kế × ${c.N}/${c.dq} ÷ target · vạch đứng trên thanh = tiến độ chuẩn hôm nay (${pct(c.dq / c.N * 100)})</p>`;
   v.innerHTML = h;
   const xa = v.querySelector('#xanh');
   if (xa) xa.onclick = () => { const sh = sheet(reportImgs().replace(/<label[\s\S]*?<\/label>/g, ''), { title: 'Ảnh báo cáo mới nhất' });

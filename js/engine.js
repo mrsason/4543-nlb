@@ -13,7 +13,13 @@ const E = (() => {
   let KV={}, CFG={}, BASE={};
   function load(kv){ KV=kv||{}; BASE=KV.cfg||{}; CFG=BASE; }
   // target + môn thi đua riêng từng tháng: bản ghi tg|YYYY-MM (nút 🎯 Target tháng)
-  function useM(ym){ const t=ym&&KV['tg|'+String(ym).slice(0,7)]; CFG=t?Object.assign({},BASE,t):BASE; return CFG; }
+  // hệ số nâng target (⚙️ QL chỉnh, lưu theo tháng trong tg|YYYY-MM): tháng chưa đặt thì lấy tháng gần nhất trước đó, rồi đến cấu hình gốc
+  function heSoOf(k){ const ks=Object.keys(KV).filter(x=>x.startsWith('tg|')&&x.slice(3)<=k).sort().reverse(); const o={};
+    for(const x of ks){ const r=KV[x]||{}; if(o.nangDT==null&&r.nangDT!=null) o.nangDT=+r.nangDT; if(o.nangTD==null&&r.nangTD!=null) o.nangTD=+r.nangTD; }
+    return o; }
+  function useM(ym){ const k=ym&&String(ym).slice(0,7), t=k&&KV['tg|'+k]; CFG=t?Object.assign({},BASE,t):BASE; if(k) CFG=Object.assign({},CFG,heSoOf(k)); return CFG; }
+  const heSo = () => ({ dt: CFG.nangDT||1.2, td: CFG.nangTD||1.1 });
+  const pc = x => Math.round(x*1000)/10 + '%';
   const cfg = () => CFG;
   // ---- tên môn / nhân viên ----
   // tên môn QL đã xác nhận khi AI đọc sai chữ (vd "Máy giết" → Máy giặt), lưu trên máy
@@ -151,7 +157,7 @@ const E = (() => {
     out.datList=x.dat.map(o=>short(o.n));
     return out;
   }
-  return {nrm,fmt,pct,dmy,dm,daysIn,addDay,ymd,load,useM,cfg,matchMon,goiY,addAlias,matchNV,isHidden,mons,unit,short,keys,lkList,lastLK,lkBefore,lkMonth,lastOf,bccnOf,calcLK,check,calcDay,nhanXet,get KV(){return KV}};
+  return {nrm,fmt,pct,dmy,dm,daysIn,addDay,ymd,load,useM,cfg,heSo,pc,matchMon,goiY,addAlias,matchNV,isHidden,mons,unit,short,keys,lkList,lastLK,lkBefore,lkMonth,lastOf,bccnOf,calcLK,check,calcDay,nhanXet,get KV(){return KV}};
 })();
 
 /* ===== RENDER: ảnh báo cáo "mẫu 3" ===== */
@@ -228,7 +234,7 @@ const R = (() => {
     const m4=c.order.map(r=>{ const L=c.nv.map(n=>{const x=(n.rows||[]).find(o=>o.n===r.n); return [n.ten.split(' ').pop(), x&&x.has?x.pdk:null];}).sort((a,b)=>(a[1]??-1)-(b[1]??-1));
       return `<div class="mc"><h4>${r.uu?'<span class="star">★</span> ':''}${short(r.n)}</h4><div class="rg ${c4(r.has?r.dk:null)}">${ring(r.has?r.dk:null)}<div><b>${r.has?pct(r.dk):'–'}</b><small>siêu thị</small></div></div><div class="ls">${L.map(([t,p])=>`<div class="it ${c4(p)}"><i></i><span>${t}</span><em>${pv(p)}</em></div>`).join('')}</div></div>`; }).join('');
     return `<div class="pp" style="width:1080px">${head('LŨY KẾ THI ĐUA NHÂN VIÊN · SIÊU THỊ '+(cf.sieuThi||''),`Số liệu đến hết ngày ${dm(s.den)} · Đã qua ${c.dq}/${c.N} ngày · Còn ${c.N-c.dq} ngày · Ngày báo cáo ${dmy(E.addDay(s.den,1))}`)}
-    ${card('b','b','1. DOANH THU LŨY KẾ SIÊU THỊ & DỰ KIẾN HOÀN THÀNH',`Target ST = MT ${fmt(cf.mtNV,cf.mtNV%1?1:0)} tr × ${(cf.nv||[]).length} NV, nâng ${Math.round((cf.nangDT||1.2)*100)}%`,
+    ${card('b','b','1. DOANH THU LŨY KẾ SIÊU THỊ & DỰ KIẾN HOÀN THÀNH',`Target ST = MT ${fmt(cf.mtNV,cf.mtNV%1?1:0)} tr × ${(cf.nv||[]).length} NV, nâng ${E.pc(cf.nangDT||1.2)}`,
       `<div class="kps" style="grid-template-columns:repeat(6,1fr)">${kpi('DT lũy kế',fmt(st.dt,0)+'<small> tr</small>')}${kpi('Target tháng',fmt(st.tg,0)+'<small> tr</small>')}${kpi('Dự kiến cuối tháng',fmt(st.dk,0)+'<small> tr</small>')}${kpi('% DK hoàn thành',pct(st.p),cl70(st.p))}${kpi('Cần mỗi ngày còn lại',fmt(st.can,0)+'<small> tr</small>')}${kpi('Môn DK về đích',st.monDK+'<small> / '+c.rows.length+'</small>','low')}</div>
       <div class="bar"><i style="width:${Math.min(100,st.p)}%"></i></div><div class="kps" style="grid-template-columns:repeat(3,1fr)">${kpi('✔ Đã hoàn thành',st.done+'<small> môn</small>','ok','Lũy kế trên 100% target')}${kpi('◆ Sắp hoàn thành',st.sap+'<small> môn</small>','mid','% dự kiến 80–100%')}${kpi('✖ Dưới 80%',st.duoi+'<small> môn</small>','low','% dự kiến dưới 80%')}</div>
       ${s.ghiChu?`<div class="na" style="padding:0 20px 14px">📝 ${s.ghiChu}</div>`:''}`)}
@@ -248,14 +254,14 @@ const R = (() => {
     // 1 bảng duy nhất: tất cả môn có số, % dự kiến cao → thấp; môn ưu tiên đánh ★ (không lặp lại khối riêng)
     const UT=new Set(E.cfg().uuTien||[]), rcl=p=>p>=100-1e-9?'g':p>=70?'y':'r';
     const all=x.rows.filter(r=>r.has).sort((a,b)=>b.pdk-a.pdk);
-    const tb=()=>!all.length?'':`<div class="blk"><table><thead><tr><th>#</th><th class="l">Môn thi đua <span class="u">(★ ưu tiên)</span></th><th>Đã bán</th><th>Target (110%)</th><th>% Dự kiến</th><th>Cần/ngày</th></tr></thead><tbody>${all.map((r,i)=>`<tr class="${rcl(r.pdk)}"><td class="dim">${i+1}</td><td class="l"><b>${UT.has(r.n)?'<span class="star">★</span> ':''}${short(r.n)}</b> <span class="u">(${r.u})</span></td><td>${n1(r.th,r.u)}</td><td>${n1(r.t,r.u)}</td><td>${pill(r.pdk,cl70)}</td><td>${r.can?n1(r.can,r.u):'–'}</td></tr>`).join('')}</tbody></table></div>`;
+    const tb=()=>!all.length?'':`<div class="blk"><table><thead><tr><th>#</th><th class="l">Môn thi đua <span class="u">(★ ưu tiên)</span></th><th>Đã bán</th><th>Target (${E.pc(E.cfg().nangTD||1.1)})</th><th>% Dự kiến</th><th>Cần/ngày</th></tr></thead><tbody>${all.map((r,i)=>`<tr class="${rcl(r.pdk)}"><td class="dim">${i+1}</td><td class="l"><b>${UT.has(r.n)?'<span class="star">★</span> ':''}${short(r.n)}</b> <span class="u">(${r.u})</span></td><td>${n1(r.th,r.u)}</td><td>${n1(r.t,r.u)}</td><td>${pill(r.pdk,cl70)}</td><td>${r.can?n1(r.can,r.u):'–'}</td></tr>`).join('')}</tbody></table></div>`;
     const rk=(r,l)=>`<div><span class="dot ${r>=5?'bad':''}">${r}</span><span>${l}</span></div>`;
     return `<div class="pp" style="width:900px"><div class="cd"><div class="top"><div><h2>${x.ten}</h2><div class="s">Mã ${x.ma} · Siêu thị ${E.cfg().sieuThi} · Lũy kế hết ${dm(c.s.den)} (${c.dq}/${c.N} ngày)</div></div><div class="rkb">${rk(x.hDT,'Hạng DT')}${rk(x.hTD,'Hạng thi đua')}${rk(x.hMLN,'Hạng MLN')}</div></div></div>
     ${card('b','b','DOANH THU','',`<div class="kps" style="grid-template-columns:repeat(4,1fr)">${kpi('DT lũy kế',fmt(x.dt,1)+'<small> tr</small>')}${kpi('DT dự kiến tháng',fmt(x.dk,0)+`<small> / ${fmt(c.nvT,0)} tr</small>`)}${kpi('% Dự kiến hoàn thành',pct(x.p),cl70(x.p))}${kpi('Cần mỗi ngày còn lại',fmt(x.tday,1)+'<small> tr</small>')}</div>`)}
     ${card('p','p',`THI ĐUA · ${x.rows.length} MÔN`,'',`<div class="kps" style="grid-template-columns:repeat(4,1fr)">${kpi('Dự kiến về đích',g_ok.length+'<small> môn</small>','ok')}${kpi('Gần đạt 70–100%',g_mid.length+'<small> môn</small>','mid')}${kpi('Chưa đạt &lt;70%',g_low.length+'<small> môn</small>','low')}${kpi('Chưa có số liệu',g_na.length+'<small> môn</small>','na')}</div>
       ${tb()}
       ${g_na.length?`<div class="blk"><div class="bh n">Chưa có số liệu · ${g_na.length} môn</div><div class="na">${g_na.map(r=>short(r.n)).join(' · ')}</div></div>`:''}`)}
-    <div class="foot">Target mỗi NV = target siêu thị × 110% ÷ ${(E.cfg().nv||[]).length} · Dự kiến = lũy kế × ${c.N}/${c.dq} · Cần/ngày = phần còn thiếu ÷ ${c.con} ngày còn lại</div></div>`;
+    <div class="foot">Target mỗi NV = target siêu thị × ${E.pc(E.cfg().nangTD||1.1)} ÷ ${(E.cfg().nv||[]).length} · Dự kiến = lũy kế × ${c.N}/${c.dq} · Cần/ngày = phần còn thiếu ÷ ${c.con} ngày còn lại</div></div>`;
   }
   /* ---------- Thi đua ngày (dùng chung realtime + BCCN) ---------- */
   function tdBlock(t,list,c2,start){

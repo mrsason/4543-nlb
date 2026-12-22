@@ -11,7 +11,7 @@ export async function render(v, [sub]) {
   if (!c) { v.innerHTML = h + empty('Chưa có số lũy kế.'); return; }
   h += `<div class="upd">🕒 Lũy kế đến hết ${dm(c.s.den)} · ${c.dq}/${c.N} ngày · Môn sắp theo % dự kiến cao → thấp</div>`;
   h += TAB === 'me' ? mine(c) : store(c);
-  h += `<p class="mut sm c">Target thi đua siêu thị nâng 110% · mỗi NV = target siêu thị × 110% ÷ ${(E.cfg().nv || []).length} · % dự kiến = lũy kế × ${c.N}/${c.dq} ÷ target</p>`;
+  h += `<p class="mut sm c">Target thi đua siêu thị nâng ${E.pc(E.heSo().td)} · mỗi NV = target siêu thị × ${E.pc(E.heSo().td)} ÷ ${(E.cfg().nv || []).length} · % dự kiến = lũy kế × ${c.N}/${c.dq} ÷ target</p>`;
   v.innerHTML = h;
   v.onclick = e => { const b = e.target.closest('[data-seg="td"] button'); if (b) { TAB = b.dataset.v; render(v, []); } };
 }

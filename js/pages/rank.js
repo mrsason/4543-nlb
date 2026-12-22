@@ -2,6 +2,7 @@
 import { S, lk, ranking, staffById } from '../state.js';
 import { esc, fmt, pct, dm, card, seg, empty, cls, sheet, avatar, fold } from '../ui.js';
 import { board } from './commit.js';
+import { E } from '../engine.js';
 
 let TAB = 'tong';
 export async function render(v, [sub]) {
@@ -28,7 +29,7 @@ export async function render(v, [sub]) {
   h += `<div class="podium">${[1, 0, 2].map(i => top[i] ? `<div class="pd p${i + 1}" data-ten="${esc(top[i].ten)}">${avatar(short(top[i].ten), top[i].ma)}<b>${esc(short(top[i].ten))}</b><span>${val(top[i])}</span><i>${top[i][hk]}</i></div>` : '').join('')}</div>`;
   h += card('', `<div class="rlist">${list.map(x => `<button class="ri ${x.ten === meTen ? 'me' : ''}" data-ten="${esc(x.ten)}"><span class="rk ${x[hk] >= 5 ? 'bad' : ''}">${x[hk]}</span>${avatar(short(x.ten), x.ma)}
     <span class="rn"><b>${esc(x.ten)}</b><small>${sub2(x)}</small></span><span class="rv">${val(x)}</span></button>`).join('')}</div>`);
-  h += `<p class="mut sm c">${TAB === 'tong' ? 'Điểm tổng = điểm thi đua (số môn dự kiến về đích ÷ ' + c.rows.length + ' môn × 100) + điểm doanh thu (% dự kiến hoàn thành target 120%).' : TAB === 'dt' ? 'Hạng doanh thu theo % dự kiến hoàn thành target tháng (120%).' : TAB === 'mln' ? 'Hạng máy lọc nước theo % dự kiến hoàn thành môn Máy lọc nước (target mỗi NV = target siêu thị × 110% ÷ ' + c.nv.length + ').' : 'Hạng thi đua theo số môn dự kiến về đích (target 110%).'} Hạng 5–7 tô đỏ.</p>`;
+  h += `<p class="mut sm c">${TAB === 'tong' ? 'Điểm tổng = điểm thi đua (số môn dự kiến về đích ÷ ' + c.rows.length + ' môn × 100) + điểm doanh thu (% dự kiến hoàn thành target ' + E.pc(E.heSo().dt) + ').' : TAB === 'dt' ? 'Hạng doanh thu theo % dự kiến hoàn thành target tháng (' + E.pc(E.heSo().dt) + ').' : TAB === 'mln' ? 'Hạng máy lọc nước theo % dự kiến hoàn thành môn Máy lọc nước (target mỗi NV = target siêu thị × ' + E.pc(E.heSo().td) + ' ÷ ' + c.nv.length + ').' : 'Hạng thi đua theo số môn dự kiến về đích (target ' + E.pc(E.heSo().td) + ').'} Hạng 5–7 tô đỏ.</p>`;
   v.innerHTML = h; bindSeg(v);
   v.onclick = e => {
     const b = e.target.closest('[data-seg="rk"] button'); if (b) { TAB = b.dataset.v; return render(v, []); }

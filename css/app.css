@@ -627,3 +627,14 @@ table.tgt tr.tang td{background:#f0faf4}table.tgt tr.giam td{background:#fff5f5}
 .bg .card{scroll-margin-top:calc(70px + env(safe-area-inset-top))}.bg-g textarea{font-weight:500}
 body:has(.bg-bar) .toast{bottom:calc(var(--tab) + 98px + env(safe-area-inset-bottom))}
 .bg-cf summary{padding:14px 15px;font-weight:800;cursor:pointer;min-height:48px}.bg-cf .cb{padding-top:0}
+/* ⚙️ Hệ số nâng target */
+.hs-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid #dfe6ef;background:#f6f9fc;border-radius:12px;padding:10px 12px;margin:8px 0;font:inherit;color:var(--ink);cursor:pointer}
+.hs-row>span{font-size:22px}.hs-row div{flex:1}.hs-row b{display:block;font-size:14px}.hs-row small{display:block;color:var(--mut);font-size:12px;margin-top:2px}.hs-row i{font-style:normal;color:var(--navy);font-weight:700;font-size:13px}
+.hs-two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.hs-in{background:#f6f9fc;border-radius:12px;padding:10px;text-align:center}.hs-in b{display:block;margin-bottom:6px}.hs-in small{color:var(--mut);font-size:12px}
+.hs-st{display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:4px}
+.hs-st button{width:36px;height:36px;border-radius:10px;border:0;background:var(--navy);color:#fff;font-size:20px;font-weight:700}
+.hs-st input{width:72px!important;text-align:center;font-size:20px;font-weight:800;padding:4px!important;margin:0!important}
+.hs-tb{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:8px}.hs-tb th,.hs-tb td{padding:6px 4px;border-bottom:1px solid #edf1f6;text-align:right}.hs-tb th:first-child,.hs-tb td:first-child{text-align:left}
+.hs-tb th{font-size:12px;color:var(--mut)}.hs-tb .hs-new{color:var(--plum);font-weight:800}
+.hs-tb .hs-sub td{background:#f3f6fa;color:var(--mut);font-size:12px;font-weight:700;text-align:left}.hs-tb td{white-space:nowrap}

@@ -6,7 +6,7 @@
 import { api, QT } from '../api.js';
 import { S, isQL, loadAll, staffById } from '../state.js';
 import { E, R } from '../engine.js';
-import { esc, seg, card, empty, toast, errMsg, vnDate, dm } from '../ui.js';
+import { esc, seg, card, empty, toast, errMsg, vnDate, dm, sheet } from '../ui.js';
 import { prompt, parseJ, toB64, kiemAnh, doanLoai, buildDraft } from '../so-nhap.js';
 import { board as cmBoard } from './commit.js';
 
@@ -178,7 +178,6 @@ function rtView() {
 function upCard() {
   const st = f => f.err ? `<span class="t-err">✖ ${esc(f.st)}</span>` : f.items ? `<span class="t-ok">${esc(f.st)}</span>` : `<span class="mut">${esc(f.st)}</span>`;
   let b = `<p class="mut sm"><b>Sáng (lũy kế):</b> 7 thẻ sức khỏe nhân viên + bảng thi đua siêu thị (đủ các môn) + tab doanh thu ngành hàng (dòng Tổng).<br><b>Trong ngày (realtime):</b> bảng thi đua trong ngày + ngành hàng + nhân viên / ngành hàng. Chọn được nhiều ảnh cùng lúc.</p>
-    <button class="btn wide ghost" data-act="tgt">🎯 Cập nhật target tháng</button>
     <label class="pick">📷 Chọn ảnh dữ liệu <small>${U.files.length ? `Đã chọn ${U.files.length} ảnh · chọn thêm được` : 'Tối đa 12 ảnh'}</small><input id="upf" type="file" accept="image/*" multiple hidden></label>`;
   if (U.files.length) b += `<ol class="upl">${U.files.map((f, i) => `<li><span>${esc(f.name.slice(-28))}</span>${st(f)}${U.busy ? '' : `<button class="link-btn" data-act="bo" data-i="${i}" aria-label="Bỏ ảnh">✕</button>`}</li>`).join('')}</ol>
     <div class="row2"><button class="btn ghost" data-act="xoa" ${U.busy ? 'disabled' : ''}>Xoá hết</button><button class="btn" data-act="doc" ${U.busy || !U.files.some(f => !f.items) ? 'disabled' : ''}>${U.busy ? '🤖 AI đang đọc…' : '🤖 AI đọc số'}</button></div>`;
@@ -194,6 +193,9 @@ function upCard() {
     b += `<button class="btn wide" data-act="luu" ${loi.length && !U.force ? 'disabled' : ''}>💾 Lưu số vào app${U.auto ? ` · tự lưu sau ${U.auto}s` : ''}</button>`;
     if (U.auto) b += `<button class="btn wide ghost" data-act="huytu">Huỷ tự lưu, em xem lại đã</button>`;
   }
+  const ym = vnDate().slice(0, 7); E.useM(ym); const hs = E.heSo();
+  b += `<div class="sep"></div><button class="hs-row" data-act="heso"><span>⚙️</span><div><b>Hệ số nâng target · tháng ${ym.slice(5)}</b><small>Doanh thu × ${E.fmt(hs.dt, 2)} (${E.pc(hs.dt)}) · Thi đua × ${E.fmt(hs.td, 2)} (${E.pc(hs.td)}) · chung mọi môn</small></div><i>Chỉnh ›</i></button>
+    <button class="btn wide ghost" data-act="tgt">🎯 Cập nhật target tháng <small class="mut">· ít dùng</small></button>`;
   return card('📥 Up hình dữ liệu cho AI đọc', b, 'g', 'Quản lý');
 }
 
@@ -241,6 +243,7 @@ function ghep() {
 }
 
 async function act(a, btn, v) {
+  if (a === 'heso') return heSoSheet(v);
   if (a === 'bo') { U.files.splice(+btn.dataset.i, 1); U.draft = U.items = null; return render(v, []); }
   if (a === 'xoa') { U.files = []; U.draft = U.items = null; U.boQua = null; return render(v, []); }
   if (a === 'gy' || a === 'gyall') { const D = U.draft; if (!D || !D.goiY) return;
@@ -302,4 +305,41 @@ async function act(a, btn, v) {
     try { const g = await guiBot(key); toast(botMsg(g), g && g.ok ? 'ok' : 'err'); } catch (e) { toast(errMsg(e), 'err'); }
     btn.disabled = false; btn.textContent = t0;
   }
+}
+
+/* ⚙️ Hệ số nâng target (chung mọi môn) – lưu theo tháng trong tg|YYYY-MM, tháng sau giữ nguyên tới khi đổi */
+function heSoSheet(v) {
+  const ym = vnDate().slice(0, 7), key = 'tg|' + ym, cu = S.kv[key] || {};
+  E.useM(ym); const h0 = E.heSo(); let dt = h0.dt, td = h0.td;
+  // xem trước theo lũy kế mới nhất (đầu tháng chưa có lũy kế tháng này thì dùng lũy kế gần nhất)
+  const tinh = (nDT, nTD) => { const last = E.lastLK(); if (!last) return null; const k2 = 'tg|' + String(last.den).slice(0, 7);
+    E.load({ ...S.kv, [k2]: { ...(S.kv[k2] || {}), nangDT: nDT, nangTD: nTD } }); const c = E.calcLK(last); E.load(S.kv); return c; };
+  const sh = sheet('', { title: '⚙️ Hệ số nâng target' });
+  const o = (l, a, b, u = '') => `<tr><td>${l}</td><td>${a}${u}</td><td class="${a !== b ? 'hs-new' : ''}">${b}${u}</td></tr>`;
+  const draw = () => {
+    const c0 = tinh(h0.dt, h0.td), c1 = tinh(dt, td), f = (x, d = 0) => E.fmt(x, d);
+    const st = (n, val, step) => `<div class="hs-in"><b>${n}</b><div class="hs-st"><button data-hs="${n}" data-d="-${step}">−</button><input id="hs_${n === 'Doanh thu' ? 'dt' : 'td'}" type="number" step="0.01" min="1" max="2" inputmode="decimal" value="${val.toFixed(2)}"><button data-hs="${n}" data-d="${step}">+</button></div><small>= ${E.pc(val)} target gốc</small></div>`;
+    sh.el.innerHTML = `<p class="mut sm">Áp dụng cho cả tháng ${ym.slice(5)}/${ym.slice(0, 4)}: LKNV, realtime, BCCN, ảnh sức khỏe NV, xếp hạng, tab Doanh thu / Thi đua. Tháng sau giữ nguyên tới khi anh đổi. Ảnh đã gửi LINE trước đó không đổi.</p>
+      <div class="hs-two">${st('Doanh thu', dt, 0.05)}${st('Thi đua', td, 0.05)}</div>
+      ${c0 && c1 ? `<div class="sec-t">Xem trước theo lũy kế hết ${dm(c1.s.den)}</div><table class="hs-tb"><thead><tr><th></th><th>Hiện tại</th><th>Sau khi đổi</th></tr></thead><tbody>
+        ${o('Target DT siêu thị', f(c0.st.tg), f(c1.st.tg), ' tr')}${o('Target DT mỗi NV', f(c0.nvT), f(c1.nvT), ' tr')}
+        ${o('% dự kiến DT siêu thị', E.pct(c0.st.p), E.pct(c1.st.p))}${o('Môn TĐ siêu thị dự kiến về đích', c0.st.monDK + '/' + c0.rows.length, c1.st.monDK + '/' + c1.rows.length)}
+        <tr class="hs-sub"><td colspan="3">Nhân viên · % DT dự kiến · số môn về đích</td></tr>
+        ${c1.nv.filter(n => !n.thieu).map(n => { const a = c0.nv.find(x => x.ten === n.ten); return o(n.ten.split(' ').pop(), a ? E.pct(a.p) + ' · ' + a.somon : '–', E.pct(n.p) + ' · ' + n.somon); }).join('')}
+        </tbody></table>` : '<p class="mut sm">Chưa có lũy kế tháng này để xem trước.</p>'}
+      ${cu.heSoAt ? `<p class="mut sm">Lần đổi gần nhất: ${new Date(cu.heSoAt).toLocaleString('vi-VN')}</p>` : ''}
+      <div class="row2"><button class="btn ghost" id="hs0">↺ Về 1,20 / 1,10</button><button class="btn" id="hsok" ${dt === h0.dt && td === h0.td ? 'disabled' : ''}>💾 Lưu hệ số</button></div>`;
+  };
+  draw();
+  const clamp = x => Math.min(2, Math.max(1, Math.round(x * 100) / 100));
+  sh.el.addEventListener('click', async e => {
+    const b = e.target.closest('[data-hs]'); if (b) { if (b.dataset.hs === 'Doanh thu') dt = clamp(dt + +b.dataset.d); else td = clamp(td + +b.dataset.d); return draw(); }
+    if (e.target.id === 'hs0') { dt = 1.2; td = 1.1; return draw(); }
+    if (e.target.id === 'hsok') { const k = e.target; k.disabled = true; k.textContent = 'Đang lưu…';
+      try { const val = { ...cu, thang: ym, nangDT: dt, nangTD: td, heSoAt: new Date().toISOString() }; await api.soLuu(key, val);
+        S.kv = { ...S.kv, [key]: val }; E.load(S.kv); toast(`Đã lưu hệ số tháng ${ym.slice(5)}: DT ×${E.fmt(dt, 2)} · thi đua ×${E.fmt(td, 2)}`, 'ok'); sh.close(); render(v, []);
+        api.heSoGs(dt, td).catch(err => toast('Chưa ghi được sang Kho số: ' + errMsg(err), 'warn')); }
+      catch (err) { toast(errMsg(err), 'err'); k.disabled = false; k.textContent = '💾 Lưu hệ số'; } }
+  });
+  sh.el.addEventListener('change', e => { if (e.target.id === 'hs_dt') dt = clamp(+e.target.value || 1.2); if (e.target.id === 'hs_td') td = clamp(+e.target.value || 1.1); draw(); });
 }

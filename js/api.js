@@ -61,6 +61,7 @@ async function real() {
     async popupAnh(b64) { return (await api.fn('popup_anh', { img: { m: 'image/jpeg', b: b64 } })).items || []; },
     async soLuu(key, val) { return chk(await sb.rpc('so_luu', { p_key: key, p_val: val })); },
     async soGs(key, warn) { return api.fn('so_gs', { key, warn }); },
+    async heSoGs(dt, td) { return api.fn('so_heso', { dt, td }); },
     async soAnh(p) { return api.fn('so_anh', p); },
     async gsNoiLai() { return chk(await sb.rpc('gs_noi_lai')); },
     async lichAnh(kind, files) {
@@ -356,7 +357,7 @@ async function demo() {
         { loai: 'nganh', capNhat: cap, rows: r.nganh.map(([ten, sl, dt]) => ({ ten, sl, dt })), tong: { sl: r.nganh.reduce((a, g) => a + (g[1] || 0), 0), dt: r.stDT } },
         { loai: 'nv_ngay', capNhat: cap, nv: Object.entries(r.nv).map(([ten, x]) => ({ ten, sl: x.sl, dt: x.dt, vay: x.vay, tt: x.tt, nganh: [] })) }]), 1500);
     },
-    async soLuu(key, val) { KV[key] = val; return wait({ ok: true, key, luc: 'vừa xong' }); },
+    async soLuu(key, val) { KV[key] = val; return wait({ ok: true, key, luc: 'vừa xong' }); }, async heSoGs() { return { ok: true }; },
     async soGs() { return wait({ ok: true, data: 1, kho: 4 }); }, async soAnh(p) { window.__soAnh = p; return wait({ ok: true, nv: (p.nv || []).length, sent: '' }); }, async gsNoiLai() { },
     async loginList() { return S.filter(s => s.role !== 'ql').map(({ id, ngan, role }) => ({ id, ngan, role })); },
     async staff() { return S.filter(s => s.role !== 'tt'); }, async staffAll() { return S.filter(s => s.role === 'nv' || s.role === 'pg'); },
