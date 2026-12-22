@@ -1,9 +1,8 @@
 /* 📸 Đăng bài từ ảnh nguồn (QL): AI đọc ảnh → chỉ chỗ có tên / địa chỉ shop khác + viết bài;
-   máy vẽ lại ảnh vuông 1080 (nền mờ, che chỗ shop khác, gắn logo shop) → QL duyệt → 1 bấm đăng fanpage + giao NV share */
+   máy vá nền chỗ shop khác, gắn dải logo shop (giữ tỉ lệ ảnh gốc) → QL duyệt → 1 bấm đăng fanpage + giao NV share */
 import { api } from './api.js';
 import { esc, toast, errMsg, card } from './ui.js';
 
-const S = 1080;
 let LOGO = null;
 const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Không mở được ảnh')); i.src = src; });
 const logo = async () => LOGO || (LOGO = await loadImg('icons/logo-shop.png'));
@@ -18,50 +17,85 @@ function raBlob(cv, max = 1600) { let c = cv; const k = Math.min(1, max / Math.m
   return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('Không xuất được ảnh – anh thử lại')), 'image/jpeg', 0.9)); }
 
 /* vẽ ảnh đăng: box AI trả theo thang 0–1000 [ymin, xmin, ymax, xmax]
-   Logo tự tìm chỗ trống: thử 6 vị trí (4 góc + giữa trên / dưới), chấm điểm độ "rối" của vùng ảnh (đường nét, chữ),
-   phạt nếu đè lên nội dung chính AI đánh dấu (giu), thưởng nếu đè đúng chỗ shop khác đã che. Không có chỗ trống → thu nhỏ ảnh, logo nằm dải dưới. */
-const VT = [['tl', '↖'], ['tr', '↗'], ['bl', '↙'], ['br', '↘'], ['tc', '⬆'], ['bc', '⬇'], ['band', '▭ Dải dưới']];
-function dat(img, band) { const H = band ? S * .84 : S, k = Math.min(S / img.width, H / img.height), w = img.width * k, h = img.height * k;
-  return { k, w, h, x: (S - w) / 2, y: band ? (H - h) / 2 + S * .01 : (S - h) / 2 }; }
-const tren = (g, b) => ({ x: g.x + b[1] / 1000 * g.w, y: g.y + b[0] / 1000 * g.h, w: (b[3] - b[1]) / 1000 * g.w, h: (b[2] - b[0]) / 1000 * g.h });
+   Giữ đúng tỉ lệ ảnh gốc (không ép vuông, không nền mờ). Chỗ shop khác / thông tin nội bộ → "vá nền" (lấp bằng màu nền xung quanh,
+   như tẩy đi). Logo shop mặc định nằm trên 1 dải nối liền nền phía trên ảnh (kiểu poster); có thể chọn dải dưới hoặc góc nhỏ. */
+const VT = [['top', '⬆ Dải trên'], ['bot', '⬇ Dải dưới'], ['tl', '↖'], ['tr', '↗'], ['bl', '↙'], ['br', '↘']];
+const VT_CU = { band: 'bot', bc: 'bot', tc: 'top', auto: 'top' };
+const W_MAX = 1440;
+/* vá nền: màu nền chủ đạo của ảnh (trung vị viền ảnh) → lấy các điểm quanh vùng cần xoá có màu gần màu nền,
+   khớp 1 mặt phẳng màu (nền gradient) rồi tô vùng xoá bằng mặt phẳng đó, viền mềm. Không lấy màu chữ / khung giá / sản phẩm sát bên. */
+function nenChinh(g) { const W = g.canvas.width, H = g.canvas.height, n = Math.max(2, Math.round(Math.min(W, H) * .02)), ch = [[], [], []];
+  for (const [x, y, w, h] of [[0, 0, W, n], [0, H - n, W, n], [0, 0, n, H], [W - n, 0, n, H]]) { const p = g.getImageData(x, y, w, h).data;
+    for (let i = 0; i < p.length; i += 12) { ch[0].push(p[i]); ch[1].push(p[i + 1]); ch[2].push(p[i + 2]); } }
+  return ch.map(a => a.sort((u, v) => u - v)[a.length >> 1]); }
+function vaNen(g, x, y, w, h, BG) {
+  const Wc = g.canvas.width, Hc = g.canvas.height, pad = Math.round(Math.max(24, Math.min(w, h) * .6));
+  const X0 = Math.max(0, Math.floor(x - pad)), Y0 = Math.max(0, Math.floor(y - pad)), X1 = Math.min(Wc, Math.ceil(x + w + pad)), Y1 = Math.min(Hc, Math.ceil(y + h + pad));
+  const rw = X1 - X0, rh = Y1 - Y0; if (rw < 3 || rh < 3) return; const im = g.getImageData(X0, Y0, rw, rh), d = im.data;
+  const lo = (i, j) => { const gx = X0 + i, gy = Y0 + j; return gx >= x && gx < x + w && gy >= y && gy < y + h; };
+  // điểm nền quanh vùng xoá → khớp mặt phẳng c = a + b·u + c·v (u, v chuẩn hoá về -1..1)
+  const S = Array.from({ length: 3 }, () => [0, 0, 0]), A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; let n = 0;
+  for (let j = 0; j < rh; j += 2) for (let i = 0; i < rw; i += 2) { if (lo(i, j)) continue; const k = (j * rw + i) * 4;
+    if (Math.abs(d[k] - BG[0]) + Math.abs(d[k + 1] - BG[1]) + Math.abs(d[k + 2] - BG[2]) > 70) continue;
+    const u = i / rw * 2 - 1, v = j / rh * 2 - 1, f = [1, u, v]; n++;
+    for (let p = 0; p < 3; p++) { for (let q = 0; q < 3; q++) A[p][q] += f[p] * f[q]; for (let c = 0; c < 3; c++) S[c][p] += f[p] * d[k + c]; } }
+  let P = [[BG[0], 0, 0], [BG[1], 0, 0], [BG[2], 0, 0]];
+  if (n > 30) { const det = m => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+    const D = det(A); if (Math.abs(D) > 1e-6) P = S.map(b => [0, 1, 2].map(col => det(A.map((r, ri) => r.map((v, ci) => ci === col ? b[ri] : v))) / D));
+    if (n < 200) P = P.map(([a]) => [a, 0, 0]); }   // ít điểm nền → tô 1 màu cho chắc
+  const fe = Math.max(3, Math.min(w, h) * .06); // viền mềm
+  for (let j = 0; j < rh; j++) for (let i = 0; i < rw; i++) { if (!lo(i, j)) continue; const gx = X0 + i, gy = Y0 + j, k = (j * rw + i) * 4;
+    const t = Math.min(1, Math.min(gx - x, x + w - gx, gy - y, y + h - gy) / fe), u = i / rw * 2 - 1, v = j / rh * 2 - 1;
+    for (let c = 0; c < 3; c++) { const val = P[c][0] + P[c][1] * u + P[c][2] * v; d[k + c] = d[k + c] * (1 - t) + Math.max(0, Math.min(255, val)) * t; } }
+  g.putImageData(im, X0, Y0);
+}
+function veGoc(cv, img, boxes, che) {
+  const k = Math.min(1, W_MAX / img.width), w = Math.round(img.width * k), h = Math.round(img.height * k);
+  cv.width = w; cv.height = h; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
+  const BG = che && (boxes || []).length ? nenChinh(g) : null;
+  if (che) for (const b of boxes || []) { const [y0, x0, y1, x1] = b.map(Number); if (![y0, x0, y1, x1].every(isFinite) || y1 <= y0 || x1 <= x0) continue;
+    const bw = (x1 - x0) / 1000 * w, bh = (y1 - y0) / 1000 * h, ex = Math.max(6, w * .012), ey = Math.max(6, w * .012) + bh * .08; // nới viền: AI hay khoanh hụt
+    vaNen(g, x0 / 1000 * w - ex, y0 / 1000 * h - ey, bw + 2 * ex, bh + 2 * ey, BG); }
+  return { w, h };
+}
+const tren = (b, w, h) => ({ x: b[1] / 1000 * w, y: b[0] / 1000 * h, w: (b[3] - b[1]) / 1000 * w, h: (b[2] - b[0]) / 1000 * h });
 const giao = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)) / (a.w * a.h);
-function nen(cv, img, boxes, che, band) {
-  const g = cv.getContext('2d'); cv.width = cv.height = S;
-  g.filter = 'blur(32px) brightness(.85)'; g.drawImage(img, -S * .1, -S * .1, S * 1.2, S * 1.2); g.filter = 'none';
-  const d = dat(img, band); g.drawImage(img, d.x, d.y, d.w, d.h);
-  if (che) for (const b of boxes || []) {
-    const [y0, x0, y1, x1] = b.map(Number); if (![y0, x0, y1, x1].every(isFinite) || y1 <= y0 || x1 <= x0) continue;
-    const r = tren(d, b), bx = r.x - 4, by = r.y - 4, bw = r.w + 8, bh = r.h + 8;
-    if (bw > d.w * .55) { // dải ngang tên / địa chỉ shop khác → dải xanh tên shop mình
-      const gr = g.createLinearGradient(0, by, 0, by + bh); gr.addColorStop(0, '#0a63c9'); gr.addColorStop(1, '#064a9a'); g.fillStyle = gr; g.fillRect(d.x, by, d.w, bh);
-      g.fillStyle = '#FFE600'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `italic 800 ${Math.min(bh * .55, 44)}px Montserrat, Inter, sans-serif`;
-      g.fillText('Điện Máy Xanh · 251 Nguyễn Lương Bằng', S / 2, by + bh / 2, d.w * .94); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-    } else { g.save(); g.beginPath(); g.roundRect(bx, by, bw, bh, 12); g.clip(); g.filter = 'blur(18px)'; g.drawImage(cv, bx - 40, by - 40, bw + 80, bh + 80, bx - 40, by - 40, bw + 80, bh + 80); g.filter = 'none';
-      g.fillStyle = 'rgba(255,255,255,.25)'; g.fill(); g.restore(); }
-  }
-  return d;
-}
-function choLogo(cv, d, giu, che, L, band) {
-  const lw = S * .38, lh = lw * L.height / L.width, m = S * .025;
-  if (band) return [{ v: 'band', x: (S - lw) / 2, y: S - lh - (S * .16 - lh) / 2 - S * .005, w: lw, h: lh, d: 0 }];
-  const N = 216, t = document.createElement('canvas'); t.width = t.height = N; const tg = t.getContext('2d'); tg.drawImage(cv, 0, 0, N, N);
-  const px = tg.getImageData(0, 0, N, N).data, Y = new Float32Array(N * N); for (let i = 0; i < N * N; i++) Y[i] = .299 * px[i * 4] + .587 * px[i * 4 + 1] + .114 * px[i * 4 + 2];
-  const roi = r => { const x0 = Math.max(1, Math.floor(r.x / S * N)), y0 = Math.max(1, Math.floor(r.y / S * N)), x1 = Math.min(N - 1, Math.ceil((r.x + r.w) / S * N)), y1 = Math.min(N - 1, Math.ceil((r.y + r.h) / S * N));
+/* góc nhỏ: chấm điểm độ rối + tránh nội dung chính */
+function chonGoc(cv, giu, L) {
+  const W = cv.width, H = cv.height, lw = W * .42, lh = lw * L.height / L.width, m = W * .03, N = 200, t = document.createElement('canvas'); t.width = t.height = N;
+  const tg = t.getContext('2d'); tg.drawImage(cv, 0, 0, N, N); const px = tg.getImageData(0, 0, N, N).data, Y = new Float32Array(N * N);
+  for (let i = 0; i < N * N; i++) Y[i] = .299 * px[i * 4] + .587 * px[i * 4 + 1] + .114 * px[i * 4 + 2];
+  const roi = r => { const x0 = Math.max(1, Math.floor(r.x / W * N)), y0 = Math.max(1, Math.floor(r.y / H * N)), x1 = Math.min(N - 1, Math.ceil((r.x + r.w) / W * N)), y1 = Math.min(N - 1, Math.ceil((r.y + r.h) / H * N));
     let s = 0, n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * N + x; s += Math.abs(Y[i + 1] - Y[i - 1]) + Math.abs(Y[i + N] - Y[i - N]); n++; } return n ? s / n : 99; };
-  const G = (giu || []).map(b => tren(d, b)), C = (che || []).map(b => tren(d, b));
-  return [['tl', m, m], ['tr', S - lw - m, m], ['bl', m, S - lh - m], ['br', S - lw - m, S - lh - m], ['tc', (S - lw) / 2, m], ['bc', (S - lw) / 2, S - lh - m]].map(([v, x, y]) => {
-    const r = { x, y, w: lw, h: lh }; let d0 = roi(r); for (const q of G) d0 += 150 * giao(r, q); for (const q of C) d0 -= 15 * giao(r, q); return { v, ...r, d: d0 };
-  }).sort((a, b) => a.d - b.d);
+  const G = (giu || []).map(b => tren(b, W, H));
+  return [['tl', m, m], ['tr', W - lw - m, m], ['bl', m, H - lh - m], ['br', W - lw - m, H - lh - m]].map(([v, x, y]) => {
+    const r = { x, y, w: lw, h: lh }; let d0 = roi(r); for (const q of G) d0 += 150 * giao(r, q); return { v, ...r, d: d0 }; }).sort((a, b) => a.d - b.d);
 }
-/* gan = gắn logo; ảnh sạch (không có chỗ shop khác) & không gắn logo → giữ NGUYÊN ảnh gốc */
-export async function veAnh(cv, img, r, che = true, vt = 'auto', gan = true) {
-  const coChe = che && (r?.che || []).length;
+/* dải logo nối liền nền: kéo dài hàng điểm ảnh sát mép trên / dưới của ảnh rồi làm mịn, đặt logo giữa */
+function veDai(cv, L, tren1) {
+  const W = cv.width, H = cv.height, lw = W * .88, lh = lw * L.height / L.width, bh = Math.round(lh + W * .07);
+  const t = document.createElement('canvas'); t.width = W; t.height = H + bh; const g = t.getContext('2d');
+  const oy = tren1 ? bh : 0; g.drawImage(cv, 0, oy);
+  // màu dải = màu nền chủ đạo (trung vị) của mép ảnh → dải liền màu, sạch, không kéo theo chữ / hình sát mép
+  const sh = Math.max(4, Math.round(H * .04)), px = cv.getContext('2d').getImageData(0, tren1 ? 0 : H - sh, W, sh).data, ch = [[], [], []];
+  for (let i = 0; i < px.length; i += 16) { ch[0].push(px[i]); ch[1].push(px[i + 1]); ch[2].push(px[i + 2]); }
+  const [R, G, B] = ch.map(a => a.sort((x, y) => x - y)[a.length >> 1]), mau = (al) => `rgba(${R},${G},${B},${al})`;
+  g.fillStyle = mau(1); g.fillRect(0, tren1 ? 0 : H, W, bh);
+  const f = Math.round(W * .035), gm = g.createLinearGradient(0, tren1 ? bh : H, 0, tren1 ? bh + f : H - f); gm.addColorStop(0, mau(1)); gm.addColorStop(1, mau(0));
+  g.fillStyle = gm; g.fillRect(0, tren1 ? bh : H - f, W, f); // nối mềm dải với ảnh
+  g.save(); g.shadowColor = 'rgba(0,0,0,.28)'; g.shadowBlur = W * .02; g.shadowOffsetY = W * .006;
+  g.drawImage(L, (W - lw) / 2, tren1 ? (bh - lh) / 2 + W * .008 : H + (bh - lh) / 2 - W * .008, lw, lh); g.restore();
+  cv.width = W; cv.height = H + bh; cv.getContext('2d').drawImage(t, 0, 0);
+}
+/* gan = gắn logo; ảnh sạch & không gắn logo → giữ NGUYÊN ảnh gốc */
+export async function veAnh(cv, img, r, che = true, vt = 'top', gan = true) {
+  const coChe = che && (r?.che || []).length; vt = VT_CU[vt] || vt;
   if (!gan && !coChe) { const k = Math.min(1, 2048 / Math.max(img.width, img.height)); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
     cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); return 'goc'; }
-  if (!gan) { nen(cv, img, r?.che, che, false); return 'khong'; }
-  const L = await logo(); let band = vt === 'band', d = nen(cv, img, r?.che, che, band), ds = choLogo(cv, d, r?.giu, che ? r?.che : [], L, band);
-  if (vt === 'auto' && ds[0].d > 38) { band = true; d = nen(cv, img, r?.che, che, true); ds = choLogo(cv, d, null, null, L, true); }   // ảnh kín chữ → dải dưới
-  const p = vt === 'auto' || band ? ds[0] : (ds.find(x => x.v === vt) || ds[0]);
+  veGoc(cv, img, r?.che, che); if (!gan) return 'khong';
+  const L = await logo();
+  if (vt === 'top' || vt === 'bot') { veDai(cv, L, vt === 'top'); return vt; }
+  const ds = chonGoc(cv, r?.giu, L), p = ds.find(x => x.v === vt) || ds[0];
   const g = cv.getContext('2d'); g.save(); g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 18; g.shadowOffsetY = 6; g.drawImage(L, p.x, p.y, p.w, p.h); g.restore();
   return p.v;
 }
@@ -74,11 +108,10 @@ export function dangTuAnhCard() {
 
 export function dangTuAnhBind(root, after) {
   const f = root.querySelector('#dtaf'), box = root.querySelector('#dtab'); if (!f) return;
-  let img = null, r = null, che = true, vt = 'auto', gan = false, b64 = '';
+  let img = null, r = null, che = true, vt = 'top', gan = false, b64 = '';
   const ve = async () => { const cv = box.querySelector('#dtac'); if (!cv) return; const v = await veAnh(cv, img, r, che, vt, gan);
-    box.querySelectorAll('[data-vt]').forEach(b => b.classList.toggle('on', !gan ? b.dataset.vt === 'no' : vt === 'auto' ? b.dataset.vt === 'auto' : b.dataset.vt === v));
-    const s = box.querySelector('#dtavt'); if (s) s.textContent = gan && vt === 'auto' ? '(tự chọn: ' + (VT.find(x => x[0] === v) || [, v])[1] + ')' : '';
-    const cap = box.querySelector('#dtacap'); if (cap) cap.textContent = v === 'goc' ? 'Giữ nguyên ảnh gốc' : 'Ảnh sẽ đăng · 1080×1080'; };
+    box.querySelectorAll('[data-vt]').forEach(b => b.classList.toggle('on', !gan ? b.dataset.vt === 'no' : b.dataset.vt === v));
+        const cap = box.querySelector('#dtacap'); if (cap) cap.textContent = v === 'goc' ? 'Giữ nguyên ảnh gốc' : `Ảnh sẽ đăng · ${cv.width}×${cv.height}`; };
   const viet = async (lai) => {
     r = await api.fn('anh_viet', { img: { m: 'image/jpeg', b: b64 }, ghi: root.querySelector('#dtag').value.trim().slice(0, 500), lai: !!lai });
     gan = (r.che || []).length > 0; return r;
@@ -89,7 +122,7 @@ export function dangTuAnhBind(root, after) {
       <div class="chips">${(r.che || []).length ? `<span class="w">✂️ Che ${(r.che || []).length} chỗ: ${esc((r.che_gi || []).join(', ').slice(0, 80) || 'tên / địa chỉ shop khác')}</span>` : '<span class="ok">✓ Ảnh sạch – không có tên / địa chỉ shop khác</span>'}
         ${(r.canh_bao || []).map(c => `<span class="w">⚠️ ${esc(c)}</span>`).join('')}${r.tra_loi ? `<span class="ok">🤖 ${esc(r.tra_loi)}</span>` : ''}</div>
       ${(r.che || []).length ? `<label class="dta-tg"><input type="checkbox" id="dtache" ${che ? 'checked' : ''}> Che chỗ shop khác</label>` : ''}
-      <div class="dta-vt"><span>Logo:</span><button data-vt="no">Không gắn</button><button data-vt="auto">Tự động</button>${VT.map(([k, t]) => `<button data-vt="${k}">${t}</button>`).join('')}<small id="dtavt" class="mut"></small></div>
+      <div class="dta-vt"><span>Logo:</span><button data-vt="no">Không gắn</button>${VT.map(([k, t]) => `<button data-vt="${k}">${t}</button>`).join('')}</div>
       <div class="dta-yc"><input id="dtay" placeholder="Ảnh / bài sai? Gõ yêu cầu sửa (vd: che thêm SĐT góc dưới, logo sang góc phải, giá là 6.990.000đ)"><button class="btn sm" id="dtas">✏️ Sửa</button></div>
       <textarea id="dtat" rows="12">${esc(bai)}</textarea><div class="mut sm" id="dtan"></div>
       <div class="row2"><button class="btn ghost" id="dtav">🔁 Viết lại bài</button><button class="btn ghost" id="dtax">✖ Bỏ</button></div>
@@ -102,7 +135,7 @@ export function dangTuAnhBind(root, after) {
     const fl = f.files[0]; f.value = ''; if (!fl) return;
     box.innerHTML = '<div class="dta-st note">🤖 AI đang đọc ảnh, viết bài… (khoảng 20–40 giây)</div>';
     let buoc = 'mở ảnh';
-    try { img = await fileImg(fl); b64 = nho(img); che = true; vt = 'auto'; buoc = 'AI đọc ảnh'; await viet(); buoc = 'vẽ ảnh'; await show(); }
+    try { img = await fileImg(fl); b64 = nho(img); che = true; vt = 'top'; buoc = 'AI đọc ảnh'; await viet(); buoc = 'vẽ ảnh'; await show(); }
     catch (e) { const m = 'Lỗi khi ' + buoc + ': ' + errMsg(e); api.anhLog('anh_viet', m + ` · ${fl.type || '?'} ${Math.round(fl.size / 1024)}KB`, Math.round(b64.length * .75 / 1024));
       box.innerHTML = `<div class="note bad">${esc(m)}<br><small>Anh chọn lại ảnh hoặc chụp màn hình ảnh rồi chọn ảnh chụp.</small></div>`; }
   });
