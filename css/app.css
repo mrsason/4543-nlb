@@ -638,3 +638,12 @@ body:has(.bg-bar) .toast{bottom:calc(var(--tab) + 98px + env(safe-area-inset-bot
 .hs-tb{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:8px}.hs-tb th,.hs-tb td{padding:6px 4px;border-bottom:1px solid #edf1f6;text-align:right}.hs-tb th:first-child,.hs-tb td:first-child{text-align:left}
 .hs-tb th{font-size:12px;color:var(--mut)}.hs-tb .hs-new{color:var(--plum);font-weight:800}
 .hs-tb .hs-sub td{background:#f3f6fa;color:var(--mut);font-size:12px;font-weight:700;text-align:left}.hs-tb td{white-space:nowrap}
+/* 📸 Đăng bài từ ảnh nguồn */
+.dta-g{width:100%;margin:0 0 8px}
+.dta-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}.dta-two figure{margin:0}
+.dta-two img,.dta-two canvas{width:100%;aspect-ratio:1;object-fit:contain;background:#eef2f6;border-radius:10px;border:1px solid #dfe6ef;display:block}
+.dta-two figcaption{font-size:12px;color:var(--mut);text-align:center;margin-top:3px}
+.dta .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 6px}.dta .chips span{font-size:12px;border-radius:20px;padding:3px 9px;font-weight:600}
+.dta .chips .ok{background:#e9f7ef;color:#0f7a3d}.dta .chips .w{background:#fff4e5;color:#a35a00}
+.dta-tg{display:flex;gap:6px;align-items:center;font-size:13px;margin:4px 0 8px}
+.dta textarea{width:100%;font-size:14px;line-height:1.5}

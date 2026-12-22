@@ -2,6 +2,7 @@
 import { api } from '../api.js';
 import { esc, card, empty, toast, errMsg, when } from '../ui.js';
 import { S } from '../state.js';
+import { dangTuAnhCard, dangTuAnhBind } from '../dangtuanh.js';
 
 const HIEN_MAX = 5;
 export const baiImg = (b, cls = '') => b.img ? `<img class="bs-img ${cls}" src="${esc(b.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<span class=&quot;bs-img bs-no ${cls}&quot;>📣</span>'">`
@@ -15,7 +16,7 @@ export async function render(v) {
   try { [L, R] = await Promise.all([api.baiList(), api.repostList().catch(() => [])]); } catch (e) { v.innerHTML = empty('Chưa tải được bài share: ' + esc(errMsg(e))); return; }
   const giu = L.filter(b => b.status === 'giu'), cho = L.filter(b => b.status === 'cho'), dang = dangShare(L);
   const ai = L.filter(b => b.src === 'auto' && b.xet_by === 'ai' && b.status !== 'giu').slice(0, 8);
-  let h = '';
+  let h = dangTuAnhCard();
   /* 🗞️ bài trang nguồn bị giữ: ảnh có tên / địa chỉ shop khác → anh sửa chữ nếu cần rồi bấm Đăng fanpage */
   const rg = R.filter(r => r.status === 'giu');
   if (rg.length) h += card(`🗞️ Bài trang nguồn chờ anh duyệt (${rg.length})`, rg.map(r => `<div class="rp" data-id="${esc(r.id)}">
@@ -40,7 +41,7 @@ export async function render(v) {
   if (rx.length) h += card('🗞️ Bài trang nguồn gần đây', rx.map(r => `<div class="bs-r"><span class="bs-st ${r.status === 'dang' ? 'dang' : r.status === 'loi' ? 'go' : 'bo'}">${RT[r.status] || esc(r.status)}</span>
       <span>${r.fb_url ? `<a href="${esc(r.fb_url)}" target="_blank" rel="noopener">${esc((r.bai || '').split('\n')[0] || r.id)}</a>` : esc((r.bai || '').split('\n')[0] || r.ly_do || r.id)}${r.status !== 'dang' && r.ly_do ? `<small class="mut"> · ${esc(r.ly_do)}</small>` : ''}</span><small>${esc(when(r.lay_at))}</small></div>`).join(''), '');
   if (ai.length) h += card('🗂️ Bài đã lấy gần đây', ai.map(b => `<div class="bs-r"><span class="bs-st ${b.status}">${{ dang: 'Đăng', bo: 'Bỏ', go: 'Gỡ', cho: 'Chờ' }[b.status] || b.status}</span><span>${esc(b.t)}</span><small>${esc(gio(b.luc))}</small></div>`).join(''), '');
-  v.innerHTML = h;
+  v.innerHTML = h; dangTuAnhBind(v, () => render(v));
   v.onclick = async e => {
     const rp = e.target.closest('[data-rp]');
     if (rp) { const box = rp.closest('.rp'), id = box.dataset.id, dang = rp.dataset.rp === 'dang';
