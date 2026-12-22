@@ -164,7 +164,10 @@ async function real() {
       return st.filter(s => s.role === 'nv').map(s => { const m = js.filter(j => j.staff_id === s.id), tre = m.filter(j => j.status === 'done').length;
         return { id: s.id, ngan: s.ngan, ten: s.ten, so: m.length, tre, qh: m.length - tre }; }).sort((a, b) => b.so - a.so || 0);
     },
-    async jobsBy(f) { let q = sb.from('jobs').select('*').gte('day', f.from); if (f.cat) q = q.eq('cat', f.cat); return chk(await q.order('day', { ascending: false }).limit(500)); },
+    async jobsBy(f) { const out = [];   // tải theo trang 1.000 dòng, không cắt ở 500
+      for (let i = 0; i < 20; i++) { let q = sb.from('jobs').select('*').gte('day', f.from); if (f.cat) q = Array.isArray(f.cat) ? q.in('cat', f.cat) : q.eq('cat', f.cat); if (f.staff) q = q.eq('staff_id', f.staff);
+        const r = chk(await q.order('day', { ascending: false }).order('id').range(i * 1000, i * 1000 + 999)); out.push(...r); if (r.length < 1000) break; }
+      return out; },
     async deleteJob(id) { chk(await sb.from('jobs').delete().eq('id', id)); },
     /* huỷ việc từ ngày này về sau: việc cố định → tắt luôn mẫu; việc giao riêng → cùng tên (1 NV hoặc tất cả) */
     async huyTuNay(j, all, ly) { let q = sb.from('jobs').update({ status: 'off', off_reason: ly }).gte('day', j.day).eq('status', 'todo');
@@ -390,7 +393,7 @@ async function demo() {
     async treThang() { const m = treTu(today), now = new Date();
       return S.filter(s => s.role === 'nv').map(s => { const js = J.filter(j => j.staff_id === s.id && j.day >= m && j.day <= today), tre = js.filter(j => j.status === 'done' && j.late).length, qh = js.filter(j => j.status === 'todo' && new Date(j.due_at) < now).length;
         return { id: s.id, ngan: s.ngan, ten: s.ten, so: tre + qh, tre, qh }; }).sort((a, b) => b.so - a.so); },
-    async jobsBy(f) { return J.filter(j => j.day >= f.from && (!f.cat || j.cat === f.cat)); },
+    async jobsBy(f) { return J.filter(j => j.day >= f.from && (!f.cat || [].concat(f.cat).includes(j.cat)) && (!f.staff || j.staff_id === f.staff)); },
     async bbLuu(staff, from, to, files, onStep) { const out = [...files].map((f, i) => ({ staff_id: staff, from_d: from, to_d: to, u: URL.createObjectURL(f), f: 'demo' + i, dir: 'demo', mt: f.type === 'application/pdf' ? 'pdf' : 'jpg' })); BBL.push(...out); onStep && onStep(files.length, files.length); return out; },
     async bbList(from) { return BBL.filter(x => x.from_d === from); },
     async templates() { return T; }, async saveTemplate(t) { if (t.id) Object.assign(T.find(x => x.id === t.id), t); else T.push({ ...t, id: T.length + 1 }); }, async deleteTemplate(id) { T.splice(T.findIndex(t => t.id === id), 1); },

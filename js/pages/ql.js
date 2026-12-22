@@ -25,7 +25,7 @@ const riengNV = list => { const by = {}; list.forEach(j => (by[j.staff_id] ||= [
 const vdMini = c => { const nv = (c?.nv || []).filter(n => !n.thieu); if (!nv.length) return '';
   const top = f => { const m = Math.max(...nv.map(n => +n[f] || 0)); return m > 0 ? nv.filter(n => Math.abs((+n[f] || 0) - m) < 1e-9).map(n => String(n.ten).split(' ').pop()).join(', ') : null; };
   const L = [['DT', top('p')], ['TĐ', top('somon')], ['MLN', top('mln')]].filter(x => x[1]); if (!L.length) return '';
-  return `<button class="mn vd" data-go="dt/hang">${VOTAY}<span><b>👑 Vinh Danh</b><small>${L.map(([k, n]) => `${k} <b>${esc(n)}</b>`).join(' · ')} ›</small></span></button>`; };
+  return `<button class="mn vd" data-go="dt/hang/tong">${VOTAY}<span><b>👑 Vinh Danh</b><small>${L.map(([k, n]) => `${k} <b>${esc(n)}</b>`).join(' · ')} ›</small></span></button>`; };
 const treMini = (L, t) => { if (!L) return ''; const top = L.filter(x => x.so > 0).slice(0, 3);
   return `<button class="mn tre" data-tre><span><b>⏰ Trễ nhiều nhất</b><small>${top.length ? top.map(x => `${esc(x.ngan)} <b>${x.so}</b>`).join(' · ') + ' ›' : '🎉 Tháng này chưa ai trễ'}</small></span></button>`; };
 let XEM = null, THEO = 'viec';   // THEO: xem theo việc / theo người · XEM null: việc đang diễn ra · 'over': chỉ việc quá hạn · 'all': tất cả việc
@@ -34,10 +34,10 @@ export async function render(v) {
   if (sessionStorage.getItem('dmx-hoc')) { sessionStorage.removeItem('dmx-hoc'); import('./troly.js').then(m => m.hocSheet()); }
   const t = vnDate(); await api.generate(t);
   const cmN = await api.cmDon().catch(() => 0); if (cmN) toast(`Đã huỷ ${cmN} việc báo cáo cam kết của kỳ đã xoá`, 'ok');
-  const [jobs, tre, bai, can, sn] = await Promise.all([api.jobs(t), api.treThang().catch(() => null), api.baiList().catch(() => null), api.canDuyet().catch(() => []), snLoad()]);
+  const [jobs, tre, bai, can, sn] = await Promise.all([api.jobs(t), api.treThang().catch(() => null), api.baiList().catch(() => null), api.canDuyet().catch(() => null), snLoad()]);
   const seenG = new Set(); const live = jobs.filter(j => j.status !== 'off' && (!j.grp || (!seenG.has(j.grp) && seenG.add(j.grp))));
   const over = live.filter(j => stateOf(j).k === 'over'), done = live.filter(j => j.status === 'done');
-  const IT = gom(jobs, can, bai);
+  const IT = gom(jobs, can || [], bai), hong = !can || !bai;
   let h = `<div class="upd">${DOWL[dowOf(t)]}, ${dm(t)}</div>`;
   const c = lk();
   // việc lặp lại giao cho chính quản lý (vd 🗓️ Đồng bộ lịch làm việc tuần sau – CN 17h)
@@ -46,7 +46,7 @@ export async function render(v) {
   // thứ tự: số nóng → cần duyệt → việc đang mở → trợ lý AI → bài share, vinh danh, trễ, sinh nhật
   h += `<div class="hot"><button class="h1 ${over.length ? 'low' : 'ok'} ${XEM === 'over' ? 'on' : ''}" data-xem="over"><b>${over.length}</b><span>Việc quá hạn</span></button>
     <button class="h2 ${XEM === 'all' ? 'on' : ''}" data-xem="all"><b>${done.length}/${live.length}</b><span>Việc đã xong</span></button>
-    <button class="h3 ${IT.length ? 'mid' : 'ok'}" data-cd><b>${IT.length}</b><span>Cần duyệt</span></button></div>` + inboxHTML(IT, jobs);
+    <button class="h3 ${IT.length ? 'mid' : 'ok'}" data-cd><b>${IT.length}</b><span>Cần duyệt</span></button></div>` + (hong ? '<div class="note">⚠️ Chưa tải đủ mục cần duyệt (mạng yếu). <button class="link-btn" data-lai>Tải lại</button></div>' : '') + (hong && !IT.length ? '' : inboxHTML(IT, jobs));
 
   // bảng việc lặp lại theo nhóm: việc mỗi người (tên tô màu) · việc chung ca (ai đã nộp)
   const NH = ['Vào ca', 'Đầu ca sáng', 'Hằng ngày', 'Đầu ca chiều', 'Định kỳ tuần', 'Cuối ngày'];
@@ -82,6 +82,7 @@ export async function render(v) {
     if (e.target.closest('[data-sn]')) return snShow(sn.L, sn.chuc, () => render(v));
     const x = e.target.closest('[data-xem]'); if (x) { const n = x.dataset.xem || null; XEM = XEM === n ? null : n; return render(v).then(() => v.querySelector('[data-theo]')?.closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }
     const th = e.target.closest('[data-theo] [data-v]'); if (th) { THEO = th.dataset.v; return render(v); }
+    if (e.target.closest('[data-lai]')) return render(v);
     if (e.target.closest('[data-cd]')) return v.querySelector('.inbox')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
     if (e.target.closest('[data-tre]') && tre) return treSheet(tre, t);
@@ -90,6 +91,6 @@ export async function render(v) {
     if (e.target.closest('.aib')) return;
     const j = e.target.closest('[data-job]'); if (j) openSubmit(jobs.find(x => x.id == j.dataset.job), () => render(v));
   };
-  if (dv) { const id = +dv, i = dv === 'qh' ? IT.findIndex(x => x.k === 'qh') : IT.findIndex(x => x.j && (x.j.id === id || (x.j.grp && can.some(y => y.id === id && y.grp === x.j.grp))));
+  if (dv) { const id = +dv, i = dv === 'qh' ? IT.findIndex(x => x.k === 'qh') : IT.findIndex(x => x.j && (x.j.id === id || (x.j.grp && (can || []).some(y => y.id === id && y.grp === x.j.grp))));
     if (i >= 0) duyetSheet(IT, i, jobs, () => render(v)); else toast('Mục này đã được xử lý', 'ok'); }
 }

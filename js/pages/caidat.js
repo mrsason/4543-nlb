@@ -21,24 +21,24 @@ export async function render(v) {
     <p>Apps Script riêng nhận ảnh NV nộp việc và lưu vào đúng thư mục Drive của anh (đồng bộ số đã có ở mục 0).</p>
     <div class="kps k2"><div class="kp ${last ? 'ok' : 'low'}"><div class="l">Đồng bộ gần nhất</div><div class="v sm">${last ? when(last) : 'Chưa có'}</div></div>
       <div class="kp ${drive ? 'ok' : 'low'}"><div class="l">Lưu ảnh vào Drive</div><div class="v sm">${drive ? 'Đã nối' : 'Chưa nối'}</div></div></div>
-    <ol class="steps"><li>Mở <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com → Dự án mới</a>, đặt tên <b>App 4543</b>.</li>
+    <details class="kt"><summary>Hướng dẫn cài lại · ít dùng</summary><ol class="steps"><li>Mở <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com → Dự án mới</a>, đặt tên <b>App 4543</b>.</li>
     <li>Xoá mã mẫu, dán mã (bấm <b>Chép mã</b>), 💾 Lưu.</li>
     <li>Chọn hàm <b>caiDat</b> → ▶ Chạy → cho phép quyền (Sheet + Drive).</li>
     <li><b>Triển khai → Tùy chọn triển khai mới → Ứng dụng web</b>: Thực thi với tư cách <b>Tôi</b>, Người có quyền truy cập <b>Bất kỳ ai</b> → Triển khai → chép <b>URL ứng dụng web</b> dán vào ô dưới.</li></ol>
     <button class="btn wide" id="gs">📋 Chép mã Apps Script</button><pre class="code" id="code" hidden></pre>
     <label class="fl">URL ứng dụng web (…/exec)</label><input id="du" value="${esc(drive)}" placeholder="https://script.google.com/macros/s/…/exec">
     <button class="btn wide ghost" id="ds">Lưu URL</button>
-    <p class="mut sm">Ảnh lưu: share bài / vệ sinh → <b>Pic_DiemDanh4543 / tháng / ngày / Share bài | Vệ sinh</b> · Tờ rơi, roadshow → <b>Ảnh Tờ rơi & Roadshow 4543 / tháng / …</b> · Việc khác → <b>Ảnh công việc 4543 / Mã - Tên NV / Tên việc</b>. Chưa nối thì ảnh tạm lưu trên Supabase.</p>`, 'g')
+    <p class="mut sm">Ảnh lưu: share bài / vệ sinh → <b>Pic_DiemDanh4543 / tháng / ngày / Share bài | Vệ sinh</b> · Tờ rơi, roadshow → <b>Ảnh Tờ rơi & Roadshow 4543 / tháng / …</b> · Việc khác → <b>Ảnh công việc 4543 / Mã - Tên NV / Tên việc</b>. Chưa nối thì ảnh tạm lưu trên Supabase.</p></details>`, 'g')
   + card('2 · AI kiểm ảnh (Gemini)', `<p>AI xem ảnh các việc cố định có đúng việc không. Ảnh sai → báo anh và người nộp, anh bấm <b>✅ Ảnh đúng</b> hoặc <b>↩️ Bắt nộp lại</b>.</p>
     <div class="kp ${ps.GEMINI_KEY ? 'ok' : 'low'}"><div class="l">Khoá Gemini</div><div class="v sm">${ps.GEMINI_KEY ? 'Đã có' : 'Chưa có'}${tick ? ' · Máy chủ chạy ' + when(tick) : ''}</div></div>
-    <label class="fl">Dán khoá Gemini (lấy ở aistudio.google.com → Get API key, hoặc khoá đang dùng cho web Dữ Liệu 4543)</label>
+    <details class="kt"><summary>Đổi khoá</summary><label class="fl">Dán khoá Gemini (lấy ở aistudio.google.com → Get API key, hoặc khoá đang dùng cho web Dữ Liệu 4543)</label>
     <input id="gk" type="password" placeholder="AIza…" autocomplete="off"><button class="btn wide ghost" id="gss">Lưu khoá</button>
-    <p class="mut sm">Khoá lưu trên máy chủ, web không đọc lại được.</p>`, 'p')
+    <p class="mut sm">Khoá lưu trên máy chủ, web không đọc lại được.</p></details>`, 'p')
   + card('3 · Đăng bài fanpage (trang nguồn → fanpage shop)', `<p>Máy chủ app tự lấy bài 2 trang nguồn lúc 9:00 và 15:00 (Apify), AI viết lại rồi đăng lên fanpage shop bằng token trang — không cần mở máy tính, không qua GitHub / Telegram.</p>
     <div class="kps k3">${[['APIFY_TOKEN', 'Apify 1'], ['APIFY_TOKEN_2', 'Apify 2 (dự phòng)'], ['FB_PAGE_TOKEN', 'Token trang FB']].map(([k, l]) => `<div class="kp ${ps[k] ? 'ok' : 'low'}"><div class="l">${l}</div><div class="v sm">${ps[k] ? 'Đã có' : 'Chưa có'}</div></div>`).join('')}</div>
-    ${[['APIFY_TOKEN', 'Khoá Apify tài khoản 1 (console.apify.com → Settings → API & Integrations)', 'apify_api_…'], ['APIFY_TOKEN_2', 'Khoá Apify tài khoản 2 – dự phòng khi tài khoản 1 hết tiền', 'apify_api_…'],
+    <details class="kt"><summary>Đổi khoá</summary>${[['APIFY_TOKEN', 'Khoá Apify tài khoản 1 (console.apify.com → Settings → API & Integrations)', 'apify_api_…'], ['APIFY_TOKEN_2', 'Khoá Apify tài khoản 2 – dự phòng khi tài khoản 1 hết tiền', 'apify_api_…'],
       ['FB_PAGE_TOKEN', 'Token trang Facebook không hết hạn (token đang dùng cho bot GitHub, xem Hướng dẫn bước 4)', 'EAA…']].map(([k, l, ph]) =>
-      `<label class="fl">${l}</label><div class="bs-pinrow"><input data-pk="${k}" type="password" placeholder="${ph}" autocomplete="off"><button class="btn sm" data-pks="${k}">Lưu</button></div>`).join('')}
+      `<label class="fl">${l}</label><div class="bs-pinrow"><input data-pk="${k}" type="password" placeholder="${ph}" autocomplete="off"><button class="btn sm" data-pks="${k}">Lưu</button></div>`).join('')}</details>
     <p class="mut sm">Khoá lưu trên máy chủ, web không đọc lại được. Duyệt / sửa bài bị giữ ở 📣 Bài share Facebook.</p>`, 'g')
   + card('ℹ️ Đăng nhập', `<p>NV/PG: chọn tên → mật khẩu mặc định <b>4543</b>, tự đổi trong ☰ Thêm.</p><p>Quản lý: chọn 🔑 Quản lý → mật khẩu chung của anh. Mật khẩu chung này cũng vào được tài khoản của mọi NV/PG.</p>`, 'b');
   const gsr = v.querySelector('#gsr'); if (gsr) gsr.onclick = async () => { if (!await confirmBox('Xoá mã nối cũ? Sau đó chạy lại ketNoiApp4543 trong Apps Script.', 'Nối lại')) return;

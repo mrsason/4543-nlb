@@ -9,7 +9,7 @@ import { RS } from '../roadshow-routes.js';
 let TAB = 'hom', DAY = null;
 export async function render(v, [sub]) {
   if (sub) TAB = sub; DAY ||= vnDate();
-  v.innerHTML = seg('gv', [['hom', 'Hôm nay'], ['new', '➕ Giao'], ['toroi', 'Tờ rơi'], ['mau', 'Lặp lại'], ['tk', 'Thống kê']], TAB) + '<div id="gvv"></div>';
+  v.innerHTML = seg('gv', [['hom', 'Theo ngày'], ['new', 'Giao mới'], ['toroi', 'Tờ rơi'], ['mau', 'Lặp lại'], ['tk', 'Thống kê']], TAB).replace('class="seg', 'class="seg gv5') + '<div id="gvv"></div>';
   v.querySelector('[data-seg="gv"]').onclick = e => { const b = e.target.closest('button'); if (b) { TAB = b.dataset.v; history.replaceState(null, '', '#giao/' + TAB); render(v, []); } };
   const w = v.querySelector('#gvv');
   await ({ hom, new: form, toroi, mau, tk })[TAB](w);
@@ -37,6 +37,7 @@ const PRESET = {
   roadshow: { title: 'Roadshow', icon: '🏃', note: 'Chạy tuyến roadshow (~7 km, có vào kiệt). Up ảnh Strava sau khi chạy để kiểm tra đúng tuyến.', due: '09:30' },
   kiemke: { title: 'Kiểm kê', icon: '📦', note: '', due: '17:00' },
 };
+const quaHan = (day, hm) => day === vnDate() && new Date(day + 'T' + hm + ':00+07:00') < new Date();
 async function form(w, pre = {}) {
   const ppl = workers(); const t = vnDate();
   w.innerHTML = `<section class="card"><div class="cb">
@@ -50,7 +51,7 @@ async function form(w, pre = {}) {
     <div class="row2"><div><label class="fl">Mở nộp từ</label><input id="fo" type="time"></div><div><label class="fl">Hạn hoàn thành</label><input id="fh" type="time" value="${pre.due || '21:00'}"></div></div>
     <label class="fl">Cách báo cáo</label>
     <div class="seg sm" id="fp"><button class="on" data-v="photo">📷 Nộp ảnh</button><button data-v="tick">☑️ Bấm xong</button></div>
-    <p id="fpn" class="mut sm">Nhân viên nộp từ 1 đến 3 ảnh tuỳ chọn.</p>
+    <p id="fpn" class="mut sm">Nhân viên nộp ít nhất 1 ảnh.</p>
     <label class="fl">Hướng dẫn</label><textarea id="fn" rows="3" placeholder="Làm gì, ở đâu, chụp ảnh thế nào">${esc(pre.note || '')}</textarea>
     <label class="fl">Link (tuỳ chọn)</label><input id="fl" value="${esc(pre.link || '')}" placeholder="https://…">
     <button class="btn wide" id="fs">Giao việc & báo ngay</button>
@@ -58,20 +59,21 @@ async function form(w, pre = {}) {
   let icon = pre.icon || '📌', proof = 'photo';
   const box = w.querySelector('.pick-ppl');
   w.onclick = e => {
-    const p = e.target.closest('[data-pre]'); if (p) { const x = PRESET[p.dataset.pre]; return form(w, { title: x.title, icon: x.icon, note: x.note, min: x.min, max: x.max, due: x.due }); }
+    const p = e.target.closest('[data-pre]'); if (p) { const x = PRESET[p.dataset.pre]; return form(w, { staff: [...box.querySelectorAll('input:checked')].map(i => i.value), day: w.querySelector('#fd').value, title: x.title, icon: x.icon, note: x.note, min: x.min, max: x.max, due: x.due }); }
     const g = e.target.closest('[data-go]'); if (g) { TAB = 'toroi'; return go(g.dataset.go); }
     const ic = e.target.closest('[data-ic]'); if (ic) { icon = ic.dataset.ic; w.querySelectorAll('[data-ic]').forEach(b => b.classList.toggle('on', b === ic)); }
     const a = e.target.closest('[data-all]'); if (a) box.querySelectorAll('input').forEach(i => { const s = ppl.find(x => x.id === i.value); i.checked = a.dataset.all === 'all' || s.role === a.dataset.all; });
     const pv = e.target.closest('#fp button'); if (pv) { proof = pv.dataset.v; w.querySelectorAll('#fp button').forEach(b => b.classList.toggle('on', b === pv)); w.querySelector('#fpn').hidden = proof !== 'photo'; }
   };
-  w.querySelector('#fs').onclick = async () => {
+  w.querySelector('#fs').onclick = async ev => { const nut = ev.currentTarget;
     const staff = [...box.querySelectorAll('input:checked')].map(i => i.value), d0 = w.querySelector('#fd').value, d1 = w.querySelector('#fe').value;
     const days = []; for (let d = d0; d && d <= (d1 && d1 > d0 ? d1 : d0) && days.length < 31; d = addDays(d, 1)) days.push(d);
     const p = { title: w.querySelector('#ft').value.trim(), icon, staff, days, open_hm: w.querySelector('#fo').value, due_hm: w.querySelector('#fh').value || '21:00', proof,
       min_photos: proof === 'photo' ? 1 : 0, max_photos: proof === 'photo' ? 20 : 0,
       note: w.querySelector('#fn').value.trim(), link: w.querySelector('#fl').value.trim(), cat: icon === '🏃' ? 'roadshow' : 'khac' };
     if (!p.title) return toast('Nhập tên việc', 'err'); if (!staff.length) return toast('Chọn người làm', 'err'); if (!days.length) return toast('Chọn ngày', 'err');
-    try { const r = await api.assign(p); toast(`Đã giao ${r.n} việc, đang báo NV`, 'ok'); TAB = 'hom'; DAY = d0; go('giao/hom'); } catch (e) { toast(errMsg(e), 'err'); }
+    if (quaHan(d0, p.due_hm)) return toast('Hạn ' + p.due_hm + ' hôm nay đã qua, chọn giờ khác', 'err');
+    nut.disabled = true; try { const r = await api.assign(p); toast(`Đã giao ${r.n} việc, đang báo NV`, 'ok'); TAB = 'hom'; DAY = d0; go('giao/hom'); } catch (e) { toast(errMsg(e), 'err'); nut.disabled = false; }
   };
 }
 
@@ -79,7 +81,7 @@ async function form(w, pre = {}) {
 const TR = { staff: [], per: 1, day: null, due: '18:00', qty: 40, off: 0, pick: new Map(), ward: 'all' };
 async function toroi(w) {
   const t = vnDate(); TR.day ||= t;
-  const [rs, recent] = await Promise.all([api.routes(), api.jobsBy({ from: addDays(t, -120) })]);
+  const [rs, recent] = await Promise.all([api.routes(), api.jobsBy({ from: addDays(t, -120), cat: ['toroi', 'roadshow'] })]);
   const busy = new Set(recent.filter(j => j.cat === 'toroi' && j.status === 'todo' && j.route_id).map(j => j.route_id));
   const rsRuns = recent.filter(j => j.cat === 'roadshow');
   const age = r => r.last_date ? Math.round((new Date(t) - new Date(r.last_date)) / 864e5) : null;
@@ -128,12 +130,13 @@ async function toroi(w) {
     if (e.target.closest('#tra')) {
       const list = [...TR.pick.entries()].filter(([, s]) => s); if (!list.length) return toast('Chọn người và tuyến', 'err');
       if (list.length < TR.pick.size) return toast('Còn tuyến chưa chọn người phát', 'err');
+      if (quaHan(TR.day, TR.due)) return toast('Hạn ' + TR.due + ' hôm nay đã qua, chọn giờ khác', 'err');
       const b = e.target.closest('#tra'); b.disabled = true; b.textContent = 'Đang giao…';
       try { for (const [rid, sid] of list) { const r = rs.find(x => x.id === rid);
           await api.assign({ title: 'Phát tờ rơi: ' + r.ten, icon: '📄', cat: 'toroi', staff: [sid], days: [TR.day], due_hm: TR.due, proof: 'photo', min_photos: 1, max_photos: 20,
-            note: `${TR.qty} tờ · ${r.phuong || ''} · ${fmt(r.km, 1)} km. Phát xong up ảnh (tối đa 30).`, link: r.link, route_id: r.id }); }
+            note: `${TR.qty} tờ · ${r.phuong || ''} · ${fmt(r.km, 1)} km. Phát xong up ảnh (tối đa 30).`, link: r.link, route_id: r.id }); TR.pick.delete(rid); }
         toast(`Đã giao ${list.length} tuyến, đang báo NV`, 'ok'); TR.pick.clear(); TR.staff = []; TAB = 'hom'; DAY = TR.day; go('giao/hom');
-      } catch (err) { toast(errMsg(err), 'err'); b.disabled = false; }
+      } catch (err) { toast('Còn ' + TR.pick.size + ' tuyến chưa giao được: ' + errMsg(err), 'err'); draw(); }
     }
   };
 }
@@ -148,13 +151,14 @@ function rsForm(r, after) {
     <p class="mut sm">Mỗi người nhận 1 việc: chạy đúng tuyến rồi up ảnh Strava trong 2 giờ sau giờ chạy. Nhắc trước 60 phút.</p>
     <button class="btn wide" id="rg">Lên lịch & báo ngay</button>`, { title: '🏃 Lên lịch roadshow' });
   sh.el.addEventListener('click', e => { const h = e.target.closest('[data-h]'); if (h) sh.el.querySelector('#rt').value = h.dataset.h; });
-  sh.el.querySelector('#rg').onclick = async () => {
+  sh.el.querySelector('#rg').onclick = async ev => { const nut = ev.currentTarget;
     const who = [...sh.el.querySelectorAll('.pick-ppl input:checked')].map(i => i.value); if (!who.length) return toast('Chọn người chạy', 'err');
     const day = sh.el.querySelector('#rd').value, hm = sh.el.querySelector('#rt').value || '06:50';
     const [hh, mm] = hm.split(':').map(Number); const due = String(Math.min(hh + 2, 23)).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
-    try { await api.assign({ title: `Roadshow ${r.id} · ${r.n}`, icon: '🏃', cat: 'roadshow', ref: r.id, staff: who, days: [day], open_hm: hm, due_hm: due, proof: 'photo', min_photos: 1, max_photos: 20,
+    if (quaHan(day, hm)) return toast('Giờ chạy đã qua, chọn giờ khác', 'err');
+    nut.disabled = true; try { await api.assign({ title: `Roadshow ${r.id} · ${r.n}`, icon: '🏃', cat: 'roadshow', ref: r.id, staff: who, days: [day], open_hm: hm, due_hm: due, proof: 'photo', min_photos: 1, max_photos: 20,
         note: `Chạy tuyến ${r.id} (${fmt(r.km, 1)} km, có vào kiệt) lúc ${hm}. Xong up ảnh Strava để kiểm tra đúng tuyến.${sh.el.querySelector('#rn').value.trim() ? '\n' + sh.el.querySelector('#rn').value.trim() : ''}`, link: r.gm });
-      toast('Đã lên lịch roadshow', 'ok'); sh.close(); after(); } catch (e) { toast(errMsg(e), 'err'); }
+      toast('Đã lên lịch roadshow', 'ok'); sh.close(); after(); } catch (e) { toast(errMsg(e), 'err'); nut.disabled = false; }
   };
 }
 
@@ -182,7 +186,7 @@ function tplForm(t, after) {
       <p class="mut sm">Ca 1 7:30–9 · 2 9–12 · 3 12–15 · 4 15–18 · 5 18–21 · 6 21–22. Không ai khớp ca → giao mọi người đi làm hôm đó.</p></div>
     <label class="fl">Ngày trong tuần</label><div class="dows">${[1, 2, 3, 4, 5, 6, 7].map(d => `<label><input type="checkbox" value="${d}" ${t.dows.includes(d) ? 'checked' : ''}><span>${DOW[d]}</span></label>`).join('')}</div>
     <div class="row2"><div><label class="fl">Mở nộp / nhắc việc lúc</label><input id="a3" type="time" value="${t.open_hm}"></div><div><label class="fl">Hạn</label><input id="a4" type="time" value="${t.due_hm}"></div></div>
-    <label class="fl">Cách báo cáo</label>${segB('apf', [['photo', '📷 Nộp 1–3 ảnh'], ['tick', '☑️ Bấm xong']], t.proof === 'tick' ? 'tick' : 'photo')}
+    <label class="fl">Cách báo cáo</label>${segB('apf', [['photo', '📷 Nộp ảnh'], ['tick', '☑️ Bấm xong']], t.proof === 'tick' ? 'tick' : 'photo')}
     ${t.due_mode === 'vao_ca' ? '<p class="note">Hạn của việc này là giờ vào ca của từng người theo lịch (không có giờ cụ thể: sáng 9h, chiều 15h). Ô "Hạn" chỉ dùng khi không xác định được giờ vào ca.</p>' : ''}
     <label class="fl">Hướng dẫn</label><textarea id="a7" rows="3">${esc(t.note || '')}</textarea>
     <label class="sw"><input type="checkbox" id="aai" ${t.ai_check ? 'checked' : ''}> 🤖 AI xem ảnh có đúng việc không</label>
@@ -192,17 +196,17 @@ function tplForm(t, after) {
     <div class="row2">${t.id ? '<button class="btn ghost danger" id="ad">Xoá</button>' : '<span></span>'}<button class="btn" id="as">Lưu</button></div>
     <p class="mut sm">Đổi giờ áp dụng từ ngày mai (việc hôm nay đã tạo giữ nguyên).</p>`, { title: t.id ? 'Sửa việc lặp lại' : 'Việc lặp lại mới' });
   let icon = t.icon, who = t.who, scope = t.scope || 'each', pf = t.proof === 'tick' ? 'tick' : 'photo';
-  sh.el.addEventListener('click', e => { const ic = e.target.closest('[data-ic]'); if (ic) { icon = ic.dataset.ic; sh.el.querySelectorAll('[data-ic]').forEach(b => b.classList.toggle('on', b === ic)); }
+  sh.el.addEventListener('click', e => { if (e.target.closest('[data-ic],#a2 button,#apf button,#ascope button')) sh.dirty(); const ic = e.target.closest('[data-ic]'); if (ic) { icon = ic.dataset.ic; sh.el.querySelectorAll('[data-ic]').forEach(b => b.classList.toggle('on', b === ic)); }
     const wv = e.target.closest('#a2 button'); if (wv) { who = wv.dataset.v; sh.el.querySelectorAll('#a2 button').forEach(b => b.classList.toggle('on', b === wv)); }
     const pb = e.target.closest('#apf button'); if (pb) { pf = pb.dataset.v; sh.el.querySelectorAll('#apf button').forEach(b => b.classList.toggle('on', b === pb)); }
     const sv = e.target.closest('#ascope button'); if (sv) { scope = sv.dataset.v; sh.el.querySelectorAll('#ascope button').forEach(b => b.classList.toggle('on', b === sv)); sh.el.querySelector('#aslots').hidden = scope !== 'shift'; } });
   sh.el.querySelector('#as').onclick = async () => {
     const mn = pf === 'photo' ? 1 : 0; const slots = [...sh.el.querySelectorAll('#aslots input:checked')].map(i => +i.value);
     const x = { ...(t.id ? { id: t.id } : {}), title: sh.el.querySelector('#a1').value.trim(), icon, who, scope, slots: scope === 'shift' && slots.length ? slots : null, nhom: sh.el.querySelector('#a0').value,
-      open_hm: sh.el.querySelector('#a3').value || '00:00', due_hm: sh.el.querySelector('#a4').value || '21:00', proof: pf, min_photos: mn, max_photos: mn ? 20 : 0,
+      open_hm: sh.el.querySelector('#a3').value || '00:00', due_hm: sh.el.querySelector('#a4').value || '21:00', proof: pf, min_photos: mn, max_photos: mn ? (t.id && t.max_photos ? t.max_photos : 20) : 0,
       note: sh.el.querySelector('#a7').value.trim() || null, link: sh.el.querySelector('#a8').value.trim() || null, active: sh.el.querySelector('#a9').checked,
       ai_check: sh.el.querySelector('#aai').checked, ai_hint: sh.el.querySelector('#ah').value.trim() || null,
-      cat: icon === '🧹' ? 'vesinh' : icon === '📣' ? 'share' : scope === 'shift' ? 'ca' : 'khac' };
+      cat: t.id ? t.cat : icon === '🧹' ? 'vesinh' : icon === '📣' ? 'share' : scope === 'shift' ? 'ca' : 'khac' };
     x.dows = [...new Set([...sh.el.querySelectorAll('.dows')].filter(d => !d.closest('#aslots')).flatMap(d => [...d.querySelectorAll('input:checked')].map(i => +i.value)))];
     if (!x.title || !x.dows.length) return toast('Nhập tên và chọn ngày', 'err');
     try { await api.saveTemplate(x); toast('Đã lưu', 'ok'); sh.close(); after(); } catch (e) { toast(errMsg(e), 'err'); }

@@ -6,8 +6,8 @@ import { E } from '../engine.js';
 
 let TAB = 'tong';
 export async function render(v, [sub]) {
-  if (sub) TAB = sub;
-  let h = seg('rk', [['tong', 'Tổng'], ['dt', 'Doanh thu'], ['td', 'Thi đua'], ['mln', 'Lọc nước'], ['cm', 'Cam kết']], TAB).replace('class="seg"', 'class="seg sm"');
+  if (sub) TAB = sub; if (TAB === 'cm') TAB = 'tong';
+  let h = seg('rk', [['tong', 'Tổng'], ['dt', 'Doanh thu'], ['td', 'Thi đua'], ['mln', 'Lọc nước']], TAB).replace('class="seg"', 'class="seg sm"');
   if (TAB === 'cm') { v.innerHTML = h + '<div id="cmb"></div>'; await board(v.querySelector('#cmb')); bindSeg(v); return; }
   const c = lk(); if (!c) { v.innerHTML = h + empty('Chưa có số lũy kế.'); bindSeg(v); return; }
   const R = ranking(c), meTen = staffById(S.me.id)?.ten;
@@ -32,11 +32,11 @@ export async function render(v, [sub]) {
   h += `<p class="mut sm c">${TAB === 'tong' ? 'Điểm tổng = điểm thi đua (số môn dự kiến về đích ÷ ' + c.rows.length + ' môn × 100) + điểm doanh thu (% dự kiến hoàn thành target ' + E.pc(E.heSo().dt) + ').' : TAB === 'dt' ? 'Hạng doanh thu theo % dự kiến hoàn thành target tháng (' + E.pc(E.heSo().dt) + ').' : TAB === 'mln' ? 'Hạng máy lọc nước theo % dự kiến hoàn thành môn Máy lọc nước (target mỗi NV = target siêu thị × ' + E.pc(E.heSo().td) + ' ÷ ' + c.nv.length + ').' : 'Hạng thi đua theo số môn dự kiến về đích (target ' + E.pc(E.heSo().td) + ').'} Hạng 5–7 tô đỏ.</p>`;
   v.innerHTML = h; bindSeg(v);
   v.onclick = e => {
-    const b = e.target.closest('[data-seg="rk"] button'); if (b) { TAB = b.dataset.v; return render(v, []); }
+    const b = e.target.closest('[data-seg="rk"] button'); if (b) { TAB = b.dataset.v; history.replaceState(null, '', '#dt/hang/' + TAB); return render(v, []); }
     const r = e.target.closest('[data-ten]'); if (r) detail(c, R.find(x => x.ten === r.dataset.ten));
   };
 }
-function bindSeg(v) { v.onclick = e => { const b = e.target.closest('[data-seg="rk"] button'); if (b) { TAB = b.dataset.v; render(v, []); } }; }
+function bindSeg(v) { v.onclick = e => { const b = e.target.closest('[data-seg="rk"] button'); if (b) { TAB = b.dataset.v; history.replaceState(null, '', '#dt/hang/' + TAB); render(v, []); } }; }
 const short = t => t.split(' ').slice(-1)[0];
 function detail(c, x) {
   if (!x) return;

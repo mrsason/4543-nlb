@@ -72,7 +72,7 @@ export function duyetSheet(it, i, today, after) {
   };
   const ids = x => x.k === 'qh' ? (x.j.grp ? [x.j] : x.L) : [x.j];
   const to = x => x.k === 'qh' ? (x.j.grp ? null : x.L.map(j => j.staff_id)) : [x.j.done_by || x.j.staff_id];
-  const xong = msg => { toast(msg, 'ok'); n++; left.splice(i, 1); draw(); };
+  const xong = msg => { sh.clean(); toast(msg, 'ok'); n++; left.splice(i, 1); draw(); };
   sh.el.addEventListener('click', async e => {
     const z = e.target.closest('[data-z]'); if (z) return zoom(z.dataset.z);
     const x = left[i]; if (!x) return; const j = x.j;
@@ -90,7 +90,7 @@ export function duyetSheet(it, i, today, after) {
       if (a === 'nhan') { const b = sh.el.querySelector('.dv-nh'); b.hidden = false; b.querySelector('textarea').focus(); btn.disabled = false; return; }
       if (a === 'gui') { const t = sh.el.querySelector('.dv-nh textarea').value.trim(); if (!t) { btn.disabled = false; return toast('Nhập nội dung'); }
         let dst = to(x); if (!dst) dst = (today || []).filter(y => y.grp === j.grp).map(y => y.staff_id);
-        const r = await api.nhan(dst, '💬 Quản lý: ' + j.title, t, './#home'); toast(`Đã gửi ${r?.people ?? dst.length} người`, 'ok'); btn.disabled = false; sh.el.querySelector('.dv-nh').hidden = true; return; }
+        const r = await api.nhan(dst, '💬 Quản lý: ' + j.title, t, './#home'); toast(`Đã gửi ${r?.people ?? dst.length} người`, 'ok'); btn.disabled = false; sh.el.querySelector('.dv-nh').hidden = true; sh.el.querySelector('.dv-nh textarea').value = ''; sh.clean(); return; }
       if (a === 'aiok') { await api.updateJob(j.id, { ai_status: 'ok_ql' }, j.grp); return xong('Đã cho qua · AI sẽ học'); }
       if (a === 'lai') { await api.updateJob(j.id, { status: 'todo', off_reason: null, done_at: null, done_by: null, late: false, photos: [], remind_at: null, overdue_at: null, pushed_at: null, ai_status: null, ai_note: null, ai_tries: 0, ai_pushed_at: null,
           due_at: new Date(Math.max(Date.now() + 3600e3, new Date(j.due_at).getTime())).toISOString() }, j.grp);
@@ -100,7 +100,7 @@ export function duyetSheet(it, i, today, after) {
       if (a === 'mok' || a === 'mno') { await api.mienDuyet(j.id, a === 'mok'); return xong(a === 'mok' ? 'Đã bỏ trễ' : 'Vẫn tính trễ'); }
       if (a === 'nhac') { let dst = to(x); if (!dst) dst = (today || []).filter(y => y.grp === j.grp).map(y => y.staff_id);
         await api.nhan(dst, '⏰ Nhắc: ' + j.title, `Đã quá hạn ${vnHM(j.due_at)} – bấm để nộp ngay`, './#home'); toast('Đã nhắc ' + dst.length + ' người', 'ok'); btn.disabled = false; return; }
-      if (a === 'mien') { for (const y of ids(x)) await api.updateJob(y.id, { status: 'off', off_reason: 'QL miễn trễ' }, y.grp); return xong('Đã miễn, không tính trễ'); }
+      if (a === 'mien') { if (!await confirmBox('Bỏ việc này, không tính trễ cho ' + ids(x).length + ' lượt?', 'Không tính trễ')) { btn.disabled = false; return; } for (const y of ids(x)) await api.updateJob(y.id, { status: 'off', off_reason: 'QL miễn trễ' }, y.grp); return xong('Đã miễn, không tính trễ'); }
     } catch (err) { toast(errMsg(err), 'err'); btn.disabled = false; }
   });
   draw(); return sh;

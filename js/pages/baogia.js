@@ -17,13 +17,13 @@ const CFG = () => ({ ten: 'CHI NHÁNH CÔNG TY CỔ PHẦN ĐẦU TƯ ĐIỆN M�
 
 const O = [['dt', 'Điện thoại'], ['lh', 'Người liên hệ'], ['mst', 'Mã số thuế bên bán'], ['tk', 'Số tài khoản'], ['nh', 'Ngân hàng'], ['dk1', 'Điều khoản 1'], ['dk2', 'Điều khoản 2'], ['dk3', 'Điều khoản 3'], ['dk4', 'Điều khoản 4']];
 let B = null, TAB = 'file', HIST = [], KQ = null, V = null;
-const luu = () => { if (!B.mau) put(LS, B); };
+const luu = () => { if (!B.mau) put(LS + '|' + S.me.id, B); };
 const nho = () => { HIST.push(structuredClone(B)); if (HIST.length > 20) HIST.shift(); KQ = null; };
 const q = s => V.querySelector(s);
 
 export async function render(v) {
   v.innerHTML = ''; V = document.createElement('div'); V.className = 'bg'; v.append(V);   // khung riêng: nút bấm không dính sang trang khác
-  if (!B) { B = get(LS) || (isDemo ? MAU() : RONG()); B.items.forEach(i => { i.q ??= NaN; i.p ??= NaN; }); }
+  if (!B) { B = get(LS + '|' + S.me.id) || (isDemo ? MAU() : RONG()); B.items.forEach(i => { i.q ??= NaN; i.p ??= NaN; }); }
   ve(); bind(V);
 }
 
@@ -131,7 +131,7 @@ function bind(v) {
     if (t = T('[data-md]')) { nho(); B.mode = t.dataset.md; return capNhat(); }
     if (T('#bg-ht')) { B = HIST.pop(); KQ = null; ve(); return toast('Đã hoàn tác'); }
     if (T('#bg-them')) { nho(); B.mau = false; B.items.push({ n: '', q: 1, p: NaN, g: '' }); ve(); return q('.bg-it:last-child [data-k=n]').focus(); }
-    if (T('#bg-moi')) { if (await confirmBox('Xoá danh sách và khách đang nhập để làm báo giá mới?', 'Làm mới')) { nho(); B = RONG(); put(LS, B); ve(); scrollTo(0, 0); } return; }
+    if (T('#bg-moi')) { if (await confirmBox('Xoá danh sách và khách đang nhập để làm báo giá mới?', 'Làm mới')) { nho(); B = RONG(); put(LS + '|' + S.me.id, B); ve(); scrollTo(0, 0); } return; }
     if (t = T('[data-a=xoa]')) { nho(); B.mau = false; B.items.splice(+t.closest('[data-i]').dataset.i, 1); ve(); return toast('Đã xoá 1 món. Bấm Hoàn tác nếu lỡ tay'); }
     if (t = T('[data-a=img]')) { anhCho = +t.closest('[data-i]').dataset.i; return q('#bg-img').click(); }
     if (t = T('[data-kh]')) { B.cust = { ...get(LK)[+t.dataset.kh] }; KQ = null; return ve(); }

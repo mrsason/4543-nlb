@@ -12,7 +12,7 @@ import { board as cmBoard } from './commit.js';
 
 let TAB = null, LKD = null, RTK = null;
 const U = { files: [], busy: false, kind: null, draft: null, items: null };   // phiên up hình của quản lý
-const TABS = [['st', 'Sức khỏe siêu thị'], ['nv', 'Nhân viên'], ['rt', 'Gửi số realtime'], ['cm', 'Cam kết số']];
+const TABS = [['st', 'Sức khỏe siêu thị'], ['nv', 'Nhân viên'], ['rt', 'Nhập số · Realtime'], ['cm', 'Cam kết số']];
 const KIND = { lk: 'Lũy kế sáng', rt: 'Realtime', bccn: 'Cuối ngày' };
 
 function css() { if (document.getElementById('ppcss')) return; const s = document.createElement('style'); s.id = 'ppcss'; s.textContent = R.CSS + '.pp .top{position:static;z-index:auto;background:none;color:inherit}.pp .kps{margin:0}.pp .bar{position:static}'; document.head.appendChild(s); }
@@ -143,7 +143,7 @@ export async function render(v, [sub]) {
 const botBtn = k => isQL() ? `<button class="btn ghost wide sm botb" data-act="bot" data-k="${esc(k)}">🤖 Cập nhật ảnh này cho bot LINE</button>` : '';
 /* ---------- 1. Sức khỏe siêu thị ---------- */
 function stView() {
-  const ks = E.keys('lk'); if (!ks.length) return empty('Chưa có số lũy kế. Quản lý up hình dữ liệu ở mục Gửi số realtime.');
+  const ks = E.keys('lk'); if (!ks.length) return empty('Chưa có số lũy kế. Quản lý up hình dữ liệu ở mục Nhập số.');
   const k = ks.includes('lk|' + LKD) ? 'lk|' + LKD : ks[ks.length - 1], s = E.KV[k], c = E.calcLK(s);
   const opt = ks.slice(-31).reverse().map(x => `<option value="${x.slice(3)}" ${x === k ? 'selected' : ''}>Lũy kế hết ${dm(x.slice(3))}</option>`).join('');
   return `<div class="row-sel"><select id="lkd" aria-label="Chọn ngày lũy kế">${opt}</select><span class="mut sm">Cập nhật ${esc(s.luuLuc || s.luc || '')}</span></div>`

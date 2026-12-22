@@ -1,7 +1,7 @@
 /* Khung app: đăng nhập, thanh dưới, điều hướng */
 import { api, isDemo } from './api.js';
 import { S, loadAll, isQL, isPG, isTT } from './state.js';
-import { $, esc, toast, errMsg, avatar, fold } from './ui.js';
+import { $, esc, toast, errMsg, avatar, fold, vnDate } from './ui.js';
 import { QL_LOGIN, SHOP, APP_VER, APP_NAME } from './config.js';
 import { ICON } from './icons.js';
 
@@ -16,7 +16,7 @@ const tt = k => import('./pages/tt.js').then(m => ({ render: v => m.render(v, k)
 const TABS = {
   nv: [['home', 'Ca của tôi', 'home'], ['dt', 'Doanh thu', 'money'], ['+', 'Nộp', 'plus'], ['lich', 'Lịch', 'cal'], ['more', 'Thêm', 'menu']],
   pg: [['home', 'Ca của tôi', 'home'], ['lich', 'Lịch', 'cal'], ['+', 'Nộp', 'plus'], ['dt', 'Siêu thị', 'money'], ['more', 'Thêm', 'menu']],
-  tt: [['ttkh', 'Trải nghiệm KH', 'star'], ['tthoc', 'Học nghiệp vụ', 'book'], ['tthoi', 'Hỏi nghiệp vụ', 'chat'], ['more', 'Thêm', 'menu']],
+  tt: [['ttkh', 'Chính sách', 'star'], ['tthoc', 'Học việc', 'book'], ['tthoi', 'Hỏi', 'chat'], ['more', 'Thêm', 'menu']],
   ql: [['ql', 'Điều hành', 'home'], ['giao', 'Giao việc', 'list'], ['+', 'Tạo', 'plus'], ['so', 'Số liệu', 'chart'], ['more', 'Thêm', 'menu']],
 };
 const TITLES = { home: 'Ca của tôi', dt: 'Doanh thu', td: 'Thi đua', rank: 'Xếp hạng', lich: 'Lịch làm việc', more: 'Thêm', kd: 'Kinh doanh', popup: 'In Popup', baogia: 'Báo giá', notif: 'Thông báo', ql: 'Bàn điều hành', giao: 'Giao việc', so: 'Số liệu', nv: 'Hồ sơ nhân viên', caidat: 'Cài đặt', bai: 'Bài share', ttkh: 'Trải nghiệm khách hàng', giatri: 'Giá trị Vùng Trung Bộ', tthoc: 'Học nghiệp vụ', tthoi: 'Hỏi nghiệp vụ' };
@@ -76,7 +76,7 @@ async function route() {
   const tk = [...document.querySelectorAll('.tabbar a')].some(a => a.dataset.t === k) ? k : 'more';   // trang mở từ mục Thêm (Kinh doanh, In Popup…) thì sáng tab Thêm
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('on', a.dataset.t === tk));
   $('#ttl').textContent = TITLES[k] || '';
-  const v = $('#view'); v.innerHTML = '<div class="loading"><i></i><i></i><i></i></div>'; window.scrollTo(0, 0);
+  const cu = $('#view'), v = cu.cloneNode(false); cu.replaceWith(v); v.innerHTML = '<div class="loading"><i></i><i></i><i></i></div>'; window.scrollTo(0, 0);
   try { const m = await PAGES[k](); await loadAll(); if (CUR !== k) return; await m.render(v, rest); }
   catch (e) { console.error(e); v.innerHTML = `<div class="empty">Lỗi tải trang: ${esc(errMsg(e))}<br><button class="btn" onclick="location.reload()">Tải lại</button></div>`; }
   bell();
@@ -92,7 +92,11 @@ async function start() {
   route();
   import('./push.js').then(m => m.registerSW()).catch(() => {});
   // quay lại app sau ≥ 60 giây thì tải lại số
-  let hid = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hid = Date.now(); else if (hid && Date.now() - hid > 60e3) { S.loadedAt = 0; route(); } });
+  // đang gõ dở hoặc đang mở hộp thì không vẽ lại; vẽ lại xong giữ nguyên chỗ đang xem
+  let hid = 0, ngay = vnDate(); const ban = () => document.querySelector('.sheet-wrap:not(.out)') || [...document.querySelectorAll('#view input:not([type=checkbox]):not([type=radio]):not([type=file]), #view textarea')].some(x => x.value !== x.defaultValue);
+  const lai = () => { if (ban()) return; ngay = vnDate(); S.loadedAt = 0; const y = scrollY; route().then(() => scrollTo(0, y)); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hid = Date.now(); else if (hid && Date.now() - hid > 60e3) lai(); });
+  setInterval(() => { if (!document.hidden && vnDate() !== ngay) lai(); }, 60e3);   // qua ngày mới thì tải việc của ngày mới
 }
 
 (async () => {

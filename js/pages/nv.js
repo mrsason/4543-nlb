@@ -28,15 +28,15 @@ export async function render(v) {
   const row = s => { const h = H(s.id); return `<button class="hs-r" data-hs="${esc(s.id)}">${avatar(s.ngan, s.id)}<span><b>${esc(s.ten)}</b>
     <small>${s.role === 'pg' ? 'PG' : 'Mã ' + esc(s.id)}${h.ngay_sinh ? ' · 🎂 ' + dmy(h.ngay_sinh).slice(0, 5) : ''} · ${on(s.id) ? '🔔' : '🔕 chưa bật thông báo'}</small></span>
     <i class="tag ${du(s) ? 'ok' : 'mi'}">${du(s) ? 'Đủ' : 'Thiếu'}</i></button>`; };
-  v.innerHTML = card('🎂 Sinh nhật sắp tới', `<div class="sn-sap">${sap.map(({ s, d }) => `<div><b>${esc(s.ngan)}</b>${dmy(H(s.id).ngay_sinh).slice(0, 5)}${d === 0 ? ' · hôm nay 🎉' : d < 31 ? ` · còn ${d} ngày` : ''}</div>`).join('') || '<p class="mut">Chưa có ngày sinh.</p>'}</div>
+  v.innerHTML = card(`👥 Nhân sự · ${dang.length}`, `<div class="hs-ls">${dang.map(row).join('')}</div>
+    ${nghi.length ? `<details class="hs-ng"><summary>Đã nghỉ · ${nghi.length}</summary><div class="hs-ls">${nghi.map(row).join('')}</div></details>` : ''}
+    <button class="btn wide" id="add">➕ Thêm nhân viên</button>
+    <p class="mut sm">SĐT, email, năm sinh chỉ Quản lý xem. Mật khẩu mặc định <b>4543</b>; mật khẩu chung của anh vào được mọi tài khoản.</p>`, 'g')
+  + card('🎂 Sinh nhật sắp tới', `<div class="sn-sap">${sap.map(({ s, d }) => `<div><b>${esc(s.ngan)}</b>${dmy(H(s.id).ngay_sinh).slice(0, 5)}${d === 0 ? ' · hôm nay 🎉' : d < 31 ? ` · còn ${d} ngày` : ''}</div>`).join('') || '<p class="mut">Chưa có ngày sinh.</p>'}</div>
     <label class="hs-tg"><span>Gửi chúc mừng sinh nhật cho cả siêu thị</span><input type="checkbox" id="snon" ${cfg.on !== false ? 'checked' : ''}></label>
     <label class="hs-tg"><span>Nhắc quản lý trước 1 ngày để chuẩn bị</span><input type="checkbox" id="sntr" ${cfg.truoc !== false ? 'checked' : ''}></label>
     <label class="hs-tg"><span>Giờ gửi</span><input type="time" id="snhm" value="${esc(cfg.hm || '08:00')}"></label>
-    <p class="mut sm">Đến giờ, cả siêu thị (NV + PG + Quản lý) nhận thông báo kèm lời chúc. Trang chủ hiện pháo hoa & thổi nến cả ngày. Hôm trước, cùng giờ, app nhắc riêng quản lý: tên, ngày, tuổi để chuẩn bị bánh / quà.</p>`, 'p')
-  + card(`👥 Nhân sự · ${dang.length}`, `<div class="hs-ls">${dang.map(row).join('')}</div>
-    ${nghi.length ? `<details class="hs-ng"><summary>Đã nghỉ · ${nghi.length}</summary><div class="hs-ls">${nghi.map(row).join('')}</div></details>` : ''}
-    <button class="btn wide" id="add">➕ Thêm nhân viên</button>
-    <p class="mut sm">SĐT, email, năm sinh chỉ Quản lý xem. Mật khẩu mặc định <b>4543</b>; mật khẩu chung của anh vào được mọi tài khoản.</p>`, 'g');
+    <p class="mut sm">Đến giờ, cả siêu thị (NV + PG + Quản lý) nhận thông báo kèm lời chúc. Trang chủ hiện pháo hoa & thổi nến cả ngày. Hôm trước, cùng giờ, app nhắc riêng quản lý: tên, ngày, tuổi để chuẩn bị bánh / quà.</p>`, 'p');
 
   const luuCfg = async () => { const c = { on: v.querySelector('#snon').checked, truoc: v.querySelector('#sntr').checked, hm: v.querySelector('#snhm').value || '08:00' };
     try { await api.setSetting('SN_CFG', c); S.settings.SN_CFG = c; toast('Đã lưu cài đặt sinh nhật', 'ok'); } catch (e) { toast(errMsg(e), 'err'); } };

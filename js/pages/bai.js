@@ -1,6 +1,6 @@
 /* 📣 Bài share (QL): máy chủ lấy bài 2 trang nguồn → AI viết lại → tự đăng fanpage shop → NV share; bài khả nghi chờ duyệt; gỡ / ghim link */
 import { api } from '../api.js';
-import { esc, card, empty, toast, errMsg, when } from '../ui.js';
+import { confirmBox, esc, card, empty, toast, errMsg, when } from '../ui.js';
 import { S } from '../state.js';
 import { dangTuAnhCard, dangTuAnhBind } from '../dangtuanh.js';
 
@@ -16,7 +16,7 @@ export async function render(v) {
   try { [L, R] = await Promise.all([api.baiList(), api.repostList().catch(() => [])]); } catch (e) { v.innerHTML = empty('Chưa tải được bài share: ' + esc(errMsg(e))); return; }
   const giu = L.filter(b => b.status === 'giu'), cho = L.filter(b => b.status === 'cho'), dang = dangShare(L);
   const ai = L.filter(b => b.src === 'auto' && b.xet_by === 'ai' && b.status !== 'giu').slice(0, 8);
-  let h = dangTuAnhCard();
+  let h = '';
   /* 🗞️ bài trang nguồn bị giữ: ảnh có tên / địa chỉ shop khác → anh sửa chữ nếu cần rồi bấm Đăng fanpage */
   const rg = R.filter(r => r.status === 'giu');
   if (rg.length) h += card(`🗞️ Bài trang nguồn chờ anh duyệt (${rg.length})`, rg.map(r => `<div class="rp" data-id="${esc(r.id)}">
@@ -28,6 +28,7 @@ export async function render(v) {
   if (giu.length) h += card(`⚠️ Bài khả nghi – chờ anh duyệt (${giu.length})`, giu.map(b => `<div class="bs-p">${baiImg(b)}<div class="bs-x">
       <b>${esc(b.t)}</b>${b.tt ? `<div class="bs-tt">${esc(b.tt)}</div>` : ''}<div class="bs-warn">🤖 ${esc(b.ly_do || 'AI thấy bất thường')}</div><div class="bs-m">Lấy ${esc(gio(b.luc))}</div></div>
       <div class="bs-a"><button class="btn sm" data-x="dang" data-k="${esc(b.k)}">✅ Duyệt đăng</button><button class="btn sm ghost red" data-x="bo" data-k="${esc(b.k)}">✖ Bỏ</button><a class="btn sm ghost" href="${esc(b.u)}" target="_blank" rel="noopener">↗</a></div></div>`).join(''), 'p');
+  h += dangTuAnhCard();
   if (cho.length) h += `<div class="note">🤖 AI đang soát ${cho.length} bài vừa lấy…</div>`;
   h += card(`📣 Đang cho NV share (${dang.length})`, (dang.length ? dang.map(b => `<div class="bs-p sm">${baiImg(b, 'sm')}<div class="bs-x">
       <b>${b.src === 'ghim' ? '<span class="bs-pin">GHIM</span>' : ''}${esc(b.t)}</b>${b.tt ? `<div class="bs-tt">${esc(b.tt)}</div>` : ''}
@@ -45,10 +46,11 @@ export async function render(v) {
   v.onclick = async e => {
     const rp = e.target.closest('[data-rp]');
     if (rp) { const box = rp.closest('.rp'), id = box.dataset.id, dang = rp.dataset.rp === 'dang';
-      rp.disabled = true; rp.textContent = dang ? '⏳ Đang đăng…' : '⏳';
+      if (!await confirmBox(dang ? 'Đăng bài này lên fanpage shop ngay?' : 'Bỏ bài này?', dang ? 'Đăng' : 'Bỏ')) return;
+      const nut = box.querySelectorAll('[data-rp]'); nut.forEach(b => b.disabled = true); rp.textContent = dang ? '⏳ Đang đăng…' : '⏳';
       try { if (dang) await api.repostDang(id, box.querySelector('.rp-t').value); else await api.repostBo(id);
         toast(dang ? 'Đã đăng fanpage + giao NV share' : 'Đã bỏ bài', 'ok'); render(v); }
-      catch (er) { rp.disabled = false; rp.textContent = dang ? '✅ Đăng fanpage' : '✖ Bỏ'; toast(errMsg(er), 'err'); } return; }
+      catch (er) { nut.forEach(b => b.disabled = false); rp.textContent = dang ? '✅ Đăng fanpage' : '✖ Bỏ'; toast(errMsg(er), 'err'); } return; }
     const x = e.target.closest('[data-x]');
     if (x) { x.disabled = true; try { await api.baiXet(x.dataset.k, x.dataset.x); toast({ dang: 'Đã đăng cho NV share', bo: 'Đã bỏ bài', go: 'Đã gỡ bài' }[x.dataset.x], 'ok'); render(v); } catch (er) { x.disabled = false; toast(errMsg(er), 'err'); } return; }
     if (e.target.closest('#bsg')) { const u = v.querySelector('#bsu').value.trim(); if (!u) return toast('Dán link bài Facebook trước', 'err');

@@ -22,7 +22,7 @@ function bangTuan(N, L, m, me) {
     : `<tr><td colspan="8" class="lt-e">Chưa có lịch nhân viên tuần này</td></tr>`;
   const PGT = { 'Sáng': ['Sáng', 's'], 'Chiều': ['Chiều', 'c'], 'Gãy': ['Ca<br>gãy', 'g'], 'Off': ['OFF', 'o'] };
   const pg = L ? L.pg.map(([tn, a]) => `<tr class="${fold(tn) === fold(me.ngan) && me.role === 'pg' ? 'me' : ''}"><td class="ln"><div>${esc(tn)}</div></td>${a.map(x => { const k = pgCa(x), [lb, c] = PGT[k] || [esc(k || '–'), 'o']; return o(lb, c); }).join('')}</tr>`).join('') : '';
-  return `<section class="lt"><div class="lt-h"><b>LỊCH LÀM VIỆC</b><span>${dm(m)} – ${dm(addDays(m, 6))}/${m.slice(0, 4)}</span></div>
+  return `<section class="lt"><div class="lt-h"><b>LỊCH LÀM VIỆC</b><span>${dm(m)} – ${dm(addDays(m, 6))}/${addDays(m, 6).slice(0, 4)}</span></div>
     <div class="lt-lg"><span class="lc s">Sáng 7:30–15:00</span><span class="lc c">Chiều 15:00–22:00</span><span class="lc g">Ca gãy</span><span class="lc o">Nghỉ</span></div>
     <table class="lt-t"><colgroup><col class="cn">${'<col>'.repeat(7)}</colgroup><thead><tr><th class="ln">Tên</th>${head}</tr></thead><tbody>${nv}${pg ? `<tr class="lt-sep"><td colspan="8">PG</td></tr>${pg}` : ''}</tbody></table></section>`;
 }
@@ -33,7 +33,7 @@ export async function render(v) {
   const dayHead = arr => arr.map(n => `<th>${esc(n).replace(/ (\S+)$/, '<br>$1').replace('Thứ ', 'T')}</th>`).join('');
   const src = x => x ? `<div class="mut sm">Cập nhật ${esc(x.capNhat || '')}${x.nguon ? ' · từ ' + esc(NGUON[x.nguon] || x.nguon) : ''}</div>` : '';
   let h = seg('wk', [['nay', `Tuần này ${dm(mon)}`], ['sau', `Tuần sau ${dm(addDays(mon, 7))}`]], WK);
-  if (isQL()) h += card('Cập nhật lịch', `
+  const cap = !isQL() ? '' : `<details class="tdct"><summary>🔄 Cập nhật lịch <small>phân ca HRM · sheet PG · Excel · ảnh</small></summary>` + card('Cập nhật lịch', `
     <button class="btn wide" id="lnv">🔄 Lấy lịch nhân viên tuần sau (phân ca HRM)</button>
     <p class="mut sm"><b>Tự động:</b> script CVQL trên máy quản lý gửi lịch tuần này + tuần sau mỗi lần lấy phân ca (08:00, 15:30), có thay đổi mới gửi. Nút này để lấy ngay tuần ${dm(addDays(mon, 7))} – ${dm(addDays(mon, 13))} (lần đầu cần <a href="#" id="cai">cài tiện ích</a>).</p>
     <button class="btn wide ghost" id="lpg">🔄 Lấy lịch PG từ sheet</button>
@@ -41,8 +41,8 @@ export async function render(v) {
     <button class="btn wide ghost" id="lxl">📄 Nhập lịch từ file Excel</button>
     <p class="mut sm">Đọc ngay trên máy, không dùng AI. Có file mẫu để điền: tên + 7 ngày (S / C / G / OFF, mã ca 1–6 hoặc giờ 7h30-15h).</p>
     <button class="btn wide ghost" id="lanh">📷 Nhập lịch bằng ảnh phân ca (AI)</button>
-    <p class="mut sm">Chụp hoặc chọn 1–3 ảnh, AI đọc ra bảng, anh xem lại rồi mới lưu.</p>`, 'g');
-  h += bangTuan(N, L, m, me);
+    <p class="mut sm">Chụp hoặc chọn 1–3 ảnh, AI đọc ra bảng, anh xem lại rồi mới lưu.</p>`, 'g') + '</details>';
+  h += bangTuan(N, L, m, me) + cap;
   if (N) h += `<div class="mut sm lt-note">Ca 1 ${SLOTS[1].join('–')} · 2 ${SLOTS[2].join('–')} · 3 ${SLOTS[3].join('–')} · 4 ${SLOTS[4].join('–')} · 5 ${SLOTS[5].join('–')} · 6 ${SLOTS[6].join('–')}</div>${src(N)}`;
   if (L) h += `<details class="lt-pg"><summary>Giờ ca PG</summary><table class="tb sm"><thead><tr><th class="l">PG</th><th>Sáng</th><th>Chiều</th><th>Gãy</th></tr></thead><tbody>${L.pg.map(([tn, , a, b, g]) => `<tr><td class="l">${esc(tn)}</td><td>${esc(a || '–')}</td><td>${esc(b || '–')}</td><td>${esc(g || '–')}</td></tr>`).join('')}</tbody></table>${src(L)}</details>`;
   else h += `<div class="mut sm lt-note">${WK === 'sau' ? `Lịch PG tuần ${dm(m)} – ${dm(addDays(m, 6))} tự lấy lúc 8h sáng thứ 2 ${dm(m)}.` : `Chưa có lịch PG tuần ${dm(m)} – ${dm(addDays(m, 6))}.`}</div>`;

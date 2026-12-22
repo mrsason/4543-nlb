@@ -27,17 +27,23 @@ export function toast(t, kind = '') {
   let d = $('#toast'); if (!d) { d = document.createElement('div'); d.id = 'toast'; document.body.appendChild(d); }
   d.className = 'toast on ' + kind; d.textContent = t; clearTimeout(d._t); d._t = setTimeout(() => d.className = 'toast', 2600);
 }
-export const errMsg = e => String(e?.message || e || 'Lỗi').replace(/^.*?ERROR:\s*/, '');
+export const errMsg = e => { const m = String(e?.message || e || 'Lỗi').replace(/^.*?ERROR:\s*/, ''); return /Failed to fetch|NetworkError|Load failed/i.test(m) ? 'Mất mạng, chưa gửi được. Kiểm tra mạng rồi bấm lại' : m; };
 
 /* ---- hộp thoại trượt từ dưới ---- */
 export function sheet(html, { title = '', onClose } = {}) {
   const w = document.createElement('div'); w.className = 'sheet-wrap';
   w.innerHTML = `<div class="sheet" role="dialog"><div class="sheet-h"><b>${title}</b><button class="x" aria-label="Đóng">✕</button></div><div class="sheet-b">${html}</div></div>`;
-  const close = () => { w.classList.add('out'); setTimeout(() => w.remove(), 180); onClose && onClose(); document.body.classList.remove('noscroll'); };
-  w.addEventListener('click', e => { if (e.target === w || e.target.closest('.x')) close(); });
+  let cw = null, sua = false, hoi = -1e9; const mo = performance.now();
+  const close = () => { if (w.classList.contains('out')) return; w.classList.add('out'); setTimeout(() => w.remove(), 180); cw?.destroy(); onClose && onClose();
+    if (!document.querySelector('.sheet-wrap:not(.out)')) document.body.classList.remove('noscroll'); };
+  // có nhập dở (ảnh, chữ, số, ô tick) thì chạm nền / ✕ / nút Quay lại phải bấm 2 lần mới bỏ
+  const chan = () => { if (!sua || performance.now() - hoi < 3000) return false; hoi = performance.now(); toast('Chưa lưu! Bấm lần nữa để bỏ', 'warn'); return true; };
+  w.addEventListener('input', () => { sua = true; }); w.addEventListener('change', () => { sua = true; });
+  w.addEventListener('click', e => { if (e.target !== w && !e.target.closest('.x')) return; if (performance.now() - mo < 400 || chan()) return; close(); });
+  if (window.CloseWatcher) try { cw = new CloseWatcher(); cw.oncancel = e => { if (chan()) e.preventDefault(); }; cw.onclose = () => close(); } catch (e) { cw = null; }
   document.body.appendChild(w); document.body.classList.add('noscroll');
   requestAnimationFrame(() => w.classList.add('in'));
-  return { el: w.querySelector('.sheet-b'), close };
+  return { el: w.querySelector('.sheet-b'), close, clean: () => { sua = false; }, dirty: () => { sua = true; } };
 }
 export function confirmBox(msg, ok = 'Đồng ý') {
   return new Promise(res => {

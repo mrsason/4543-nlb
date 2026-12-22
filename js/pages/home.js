@@ -2,7 +2,7 @@
 import { api, treTu } from '../api.js';
 import { snLoad, snCard, snShow } from '../sinhnhat.js';
 import { S, isPG, lk, myLK, ranking, shiftOf, weekDays, today as todayDT, roundInfo, soldIn } from '../state.js';
-import { esc, fmt, pct, vnDate, dayLabel, DOWL, dowOf, dm, kpi, card, bar, cls, toast, errMsg, avatar, empty, sheet } from '../ui.js';
+import { esc, fmt, pct, vnDate, vnHM, addDays, dayLabel, DOWL, dowOf, dm, kpi, card, bar, cls, toast, errMsg, avatar, empty, sheet, confirmBox } from '../ui.js';
 import { jobCard, openSubmit, sortJobs, stateOf, isPending } from '../jobs.js';
 import { pushCard } from '../push.js';
 import { commitCard, commitClick } from './commit.js';
@@ -14,7 +14,7 @@ export async function render(v) {
   const [jobs, off, rounds, tre, sn] = await Promise.all([api.jobs(t), api.isOff(t).catch(() => false), api.rounds().catch(() => []), api.treThang().catch(() => null), snLoad()]);
   const mine = sortJobs(jobs.filter(j => j.staff_id === me.id));
   api.seen(mine.filter(j => !j.seen_at).map(j => j.id)).catch(() => {});
-  const sh = shiftOf(me, t);
+  const sh = shiftOf(me, t), mai = shiftOf(me, addDays(t, 1));
   const next = mine.find(isPending);
   const doneN = mine.filter(j => j.status === 'done').length, needN = mine.filter(j => j.status !== 'off').length;
   const c = lk(), my = isPG() ? null : myLK(c);
@@ -22,7 +22,7 @@ export async function render(v) {
 
   let h = `<section class="hero">
     <div class="hr1">${avatar(me.ngan, me.id)}<div><div class="hi">Chào ${esc(me.ngan)} 👋</div>
-    <div class="hs">${DOWL[dowOf(t)]}, ${dm(t)} · ${sh ? (sh.off ? '<b>Hôm nay OFF</b>' : `Ca <b>${esc(sh.label)}</b> ${esc(sh.txt || '')}`) : 'Chưa có lịch ca tuần này'}</div></div></div>
+    <div class="hs">${DOWL[dowOf(t)]}, ${dm(t)} · ${sh ? (sh.off ? '<b>Hôm nay OFF</b>' : `Ca <b>${esc(sh.label)}</b> ${esc(sh.txt || '')}`) : 'Chưa có lịch ca tuần này'}</div>${mai ? `<div class="hs">Mai: ${mai.off ? '<b>OFF</b>' : `ca <b>${esc(mai.label)}</b>`}</div>` : ''}</div></div>
     <div class="hr2"><div><b>${doneN}/${needN}</b><span>Việc xong</span></div>
       ${my ? `<div><b>${pct(my.p)}</b><span>DT dự kiến</span></div><div><b>${my.somon}/${c.rows.length}</b><span>môn về đích</span></div><div><b>#${rk?.hang ?? '–'}</b><span>hạng tổng</span></div>`
         : `<div><b>${mine.filter(j => stateOf(j).k === 'over').length}</b><span>Quá hạn</span></div>`}</div></section>`;
@@ -32,11 +32,15 @@ export async function render(v) {
       <button class="btn" data-job="${next.id}">${next.proof === 'photo' ? '📷 Nộp ngay' : '✅ Xong'}</button></section>`; }
 
   const NH = ['Vào ca', 'Đầu ca sáng', 'Hằng ngày', 'Đầu ca chiều', 'Định kỳ tuần', 'Cuối ngày'];
-  const todo = mine.filter(j => j.status !== 'done' && j.status !== 'off');
-  const groups = {}; todo.forEach(j => (groups[j.nhom || (j.template_id ? 'Hằng ngày' : 'Việc được giao')] ||= []).push(j));
+  const todo = mine.filter(j => j.status !== 'done' && j.status !== 'off'), khac = todo.filter(j => j !== next), rest = khac.filter(j => stateOf(j).k !== 'wait'), cho = khac.filter(j => stateOf(j).k === 'wait');
+  const done = mine.filter(j => j.status === 'done'), loi = done.filter(j => j.ai_status === 'bad' || j.ai_status === 'ql_sai'), xong = done.filter(j => !loi.includes(j));
+  const groups = {}; rest.forEach(j => (groups[j.nhom || (j.template_id ? 'Hằng ngày' : 'Việc được giao')] ||= []).push(j));
   const keys = Object.keys(groups).sort((a, b) => ((NH.indexOf(a) + 1 || 9) - (NH.indexOf(b) + 1 || 9)));
-  h += card('Việc hôm nay', (todo.length ? keys.map(k => `<div class="jg"><div class="jg-h">${esc(k)}<small>Còn ${groups[k].length}</small></div><div class="jobs">${groups[k].map(j => jobCard(j)).join('')}</div></div>`).join('') : empty(needN ? 'Đã xong hết việc hôm nay 👍' : 'Hôm nay chưa có việc.'))
-    + `<button class="link-btn" id="off">${off ? '↩️ Bỏ "Hôm nay nghỉ"' : '🌙 Hôm nay nghỉ (không tính trễ)'}</button>`, 'g', `Còn ${todo.length} việc`);
+  if (loi.length) h += `<details class="canxem"><summary>⚠️ <b>${loi.length} báo cáo cần làm lại</b> · bấm để xem</summary><div class="jobs">${loi.map(j => jobCard(j)).join('')}</div></details>`;
+  h += card(next ? 'Việc còn lại' : 'Việc hôm nay', (rest.length ? keys.map(k => `<div class="jg"><div class="jg-h">${esc(k)}<small>Còn ${groups[k].length}</small></div><div class="jobs">${groups[k].map(j => jobCard(j)).join('')}</div></div>`).join('') : empty(next ? 'Hiện chỉ có 1 việc ở trên.' : needN ? 'Đã xong hết việc hôm nay 👍' : 'Hôm nay chưa có việc.'))
+    + (cho.length ? `<details class="da-nop"><summary>🔒 Chưa tới giờ · ${cho.length} việc <small>mở sớm nhất ${vnHM(cho.map(j => j.open_at).sort()[0])}</small></summary><div class="jobs">${cho.map(j => jobCard(j)).join('')}</div></details>` : '')
+    + (xong.length ? `<details class="da-nop"><summary>✅ Đã nộp hôm nay · ${xong.length} <small>xem lại · nộp lại · xin bỏ trễ</small></summary><div class="jobs">${xong.map(j => jobCard(j)).join('')}</div></details>` : '')
+    + `<button class="link-btn" id="off">${off ? '↩️ Bỏ "Hôm nay nghỉ"' : '🌙 Hôm nay nghỉ (không tính trễ)'}</button>`, 'g', `Tổng còn ${todo.length} việc`);
 
   // thẻ bật thông báo + các kỳ cam kết đang chạy (QL có thể mở nhiều kỳ cho từng nhóm NV): tải song song cho nhanh
   const myRounds = isPG() ? [] : rounds.filter(x => !roundInfo(x).ended && (!x.nv || !x.nv.length || x.nv.map(String).includes(String(S.me.id))));
@@ -56,8 +60,8 @@ export async function render(v) {
     if (await commitClick(e, () => render(v))) return;
     const j = e.target.closest('[data-job]'); if (j) { const job = jobs.find(x => x.id == j.dataset.job); return openSubmit(job, () => render(v)); }
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
-    if (e.target.closest('[data-tre]') && tre) return treSheet(tre, t);
-    if (e.target.closest('#off')) { try { await api.dayOff(!off); toast(off ? 'Đã bỏ nghỉ' : 'Đã ghi nhận hôm nay nghỉ', 'ok'); render(v); } catch (err) { toast(errMsg(err), 'err'); } }
+    if (e.target.closest('[data-tre]') && tre) return treSheet(tre, t, () => render(v));
+    if (e.target.closest('#off')) { if (!off && !await confirmBox('Hôm nay bạn nghỉ? Các việc hôm nay sẽ không tính trễ. Chỉ bấm khi bạn nghỉ thật.', 'Đúng, tôi nghỉ')) return; try { await api.dayOff(!off, t); toast(off ? 'Đã bỏ nghỉ' : 'Đã ghi nhận hôm nay nghỉ', 'ok'); render(v); } catch (err) { toast(errMsg(err), 'err'); } }
   };
 }
 const pctPill = p => `<span class="pl ${cls(p)}">${pct(p)}</span>`;
@@ -90,10 +94,10 @@ export function vinhDanh(c) {
   const nv = (c?.nv || []).filter(n => !n.thieu); if (!nv.length) return '';
   const top = f => { const m = Math.max(...nv.map(n => +n[f] || 0)); if (!(m > 0)) return null;
     return { ten: nv.filter(n => Math.abs((+n[f] || 0) - m) < 1e-9).map(n => String(n.ten).split(' ').pop()).join(', '), v: m }; };
-  const L = [['l1', 'Doanh thu', top('p'), v => pct(v)], ['l2', 'Thi đua', top('somon'), v => `${v}/${c.rows.length}`], ['l3', 'Lọc nước', top('mln'), v => pct(v)]].filter(x => x[2]);
+  const L = [['l1', 'Doanh thu', top('p'), v => pct(v)], ['l2', 'Thi đua', top('somon'), v => `${v}/${c.rows.length}`], ['l3', 'Lọc nước', top('mln'), v => pct(c.nTD ? v * c.K / c.nTD : v)]].filter(x => x[2]);
   if (!L.length) return '';
-  return `<section class="vdbar" data-go="dt/hang"><div class="vd-t"><span class="vd-tl">${VOTAY}👑 Vinh Danh</span><small>Lũy kế đến ${dm(c.s.den)} · bấm xem hạng ›</small></div>
-    <div class="vd-cs">${L.map(([k, t, x, f], i) => `<span class="vd-c ${k}"><span class="vd-h">${CROWN(i, 'vang', k)}<small>${t}</small></span><span class="vd-v"><b${x.ten.includes(',') ? ' class="nh"' : ''}>${esc(x.ten)}</b><em>${f(x.v)}</em></span></span>`).join('')}</div></section>`;
+  return `<section class="vdbar"${isPG() ? '' : ' data-go="dt/hang/tong"'}><div class="vd-t"><span class="vd-tl">${VOTAY}👑 Vinh Danh</span><small>Lũy kế đến ${dm(c.s.den)} ${isPG() ? '' : ' · bấm xem hạng ›'}</small></div>
+    <div class="vd-cs">${L.map(([k, t, x, f], i) => `<span class="vd-c ${k}"${isPG() ? '' : ` data-go="dt/hang/${{ l1: 'dt', l2: 'td', l3: 'mln' }[k]}"`}><span class="vd-h">${CROWN(i, 'vang', k)}<small>${t}</small></span><span class="vd-v"><b${x.ten.includes(',') ? ' class="nh"' : ''}>${esc(x.ten)}</b><em>${f(x.v)}</em></span></span>`).join('')}</div></section>`;
 }
 export function treBar(L, t) {
   if (!L || !L.length) return '';
@@ -102,14 +106,15 @@ export function treBar(L, t) {
     ? `<div class="tb-t">⏰ Trễ việc nhiều nhất<small>${treTu(t).endsWith('-01') ? 'Tháng ' + th : 'Từ ' + dm(treTu(t))} · bấm xem thêm ›</small></div><div class="tb-cs">${top.map(x => { const r = rkOf(L, x); return `<span class="tb-c"><i class="r${r}">${r}</i>${esc(x.ngan)}<em>${x.so}</em></span>`; }).join('')}</div>`
     : `<div class="tb-t ok">🎉 Tháng ${th} chưa ai trễ việc<small>Giữ vững nhé!</small></div>`}</section>`;
 }
-export async function treSheet(L, t) {
+export async function treSheet(L, t, after) {
   const me = S.me, th = +t.slice(5, 7), mine = L.find(x => x.id === me.id);
   let h = `<div class="tb-ls">${L.map(x => { const r = rkOf(L, x); return `<div class="tb-r${x.id === me.id ? ' me' : ''}"><i class="${x.so && r <= 3 ? 'r' + r : 'r0'}">${r}</i><b>${esc(x.ten)}</b><small>${x.tre} nộp trễ · ${x.qh} quá hạn</small><em>${x.so}</em></div>`; }).join('')}</div>
     <p class="mut sm">Tính từ ${dm(treTu(t))} đến hôm nay · trễ = nộp sau hạn + quá hạn chưa nộp · ngày nghỉ, việc tắt không tính.</p>`;
   const sh = sheet(h + (mine ? '<div class="mut sm c">Đang tải việc trễ của bạn…</div>' : ''), { title: `⏰ Trễ việc tháng ${th}` });
   if (!mine) return;
-  const now = new Date(), js = (await api.jobsBy({ from: treTu(t) }).catch(() => []))
+  const now = new Date(), js = (await api.jobsBy({ from: treTu(t), staff: me.id }).catch(() => []))
     .filter(j => j.staff_id === me.id && j.day <= t && ((j.status === 'done' && j.late) || (j.status === 'todo' && new Date(j.due_at) < now))).sort((a, b) => b.day.localeCompare(a.day));
   const b = sh.el; if (!b) return;
-  b.innerHTML = h + `<div class="sec-t">Việc trễ của bạn (${js.length})</div>` + (js.length ? `<div class="tb-my">${js.map(j => `<div><span>${dm(j.day)}</span><b>${esc(j.icon || '')} ${esc(j.title)}</b><small class="${j.status === 'done' ? 'mid-t' : 'low-t'}">${j.status === 'done' ? 'nộp trễ' : 'quá hạn'}</small></div>`).join('')}</div>` : empty('Bạn không trễ việc nào tháng này 👍'));
+  b.innerHTML = h + `<div class="sec-t">Việc trễ của bạn (${js.length})</div>` + (js.length ? `<div class="tb-my">${js.map(j => `<div${j.status === 'done' || j.day === t ? ` data-tj="${j.id}"` : ''}><span>${dm(j.day)}</span><b>${esc(j.icon || '')} ${esc(j.title)}</b><small class="${j.status === 'done' ? 'mid-t' : 'low-t'}">${j.status === 'done' ? (j.xin_mien ? (j.xin_kq ? 'đã duyệt' : 'chờ duyệt') : 'nộp trễ · xin bỏ trễ ›') : j.day === t ? 'nộp ngay ›' : 'quá hạn'}</small></div>`).join('')}</div>` : empty('Bạn không trễ việc nào tháng này 👍'));
+  b.addEventListener('click', e => { const x = e.target.closest('[data-tj]'); if (x) openSubmit(js.find(j => j.id == x.dataset.tj), () => { sh.close(); after && after(); }); });
 }

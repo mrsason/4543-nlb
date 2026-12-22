@@ -139,11 +139,14 @@ export async function board(v) {
       ${ql ? `<button class="btn wide ${info.ended ? '' : 'ghost'}" data-sum="${r.id}">🖼️ Ảnh tổng kết kỳ${info.ended ? '' : ' (tạm tính)'}</button>` : ''}
       ${ql ? `<button class="btn wide ghost" data-bb="${r.id}">📄 Biên bản đánh giá từng nhân viên (Word / PDF in)${info.ended ? '' : ' · tạm tính'}</button>` : ''}
       ${ql ? `<div class="row2"><button class="btn ghost" data-er="${r.id}">✏️ Sửa kỳ</button><button class="btn ghost danger" data-dr="${r.id}">🗑️ Xoá kỳ</button></div>` : ''}`;
-    h += card(`${info.running ? '🟢' : info.upcoming ? '⏳' : '🏁'} ${label(r)}`, tbl, 'p', info.running ? `còn ${info.left} ngày` : info.upcoming ? 'sắp bắt đầu' : 'đã kết thúc');
+    const nut = !ql && !info.ended && inRound(r, S.me.id) ? `<button class="btn wide" data-cm="${r.id}">${cs.some(x => x.round_id === r.id && x.staff_id === S.me.id) ? '✏️ Sửa cam kết của tôi' : '🎯 Cam kết ngay'}</button>` : '';
+    const the = card(`${info.running ? '🟢' : info.upcoming ? '⏳' : '🏁'} ${label(r)}`, nut + tbl, 'p', info.running ? `còn ${info.left} ngày` : info.upcoming ? 'sắp bắt đầu' : 'đã kết thúc');
+    h += info.ended ? `<details class="kyxong"><summary>🏁 ${label(r)} <small>đã kết thúc · bấm xem</small></summary>${the}</details>` : the;
   }
   h += `<p class="mut c sm">Đã bán = cộng doanh thu QĐ từng ngày theo báo cáo cuối ngày (BCCN). Hôm nay chưa chốt thì lấy số realtime mới nhất.</p>`;
   v.innerHTML = h;
   v.onclick = async e => {
+    if (!ql && await commitClick(e, () => board(v))) return;
     if (e.target.closest('#newr')) return roundForm(null, () => board(v));
     const sm = e.target.closest('[data-sum]'); if (sm) { const r = rounds.find(x => x.id == sm.dataset.sum); return tongKet(r, cs.filter(c => c.round_id === r.id), all.filter(s => inRound(r, s.id))); }
     const bb = e.target.closest('[data-bb]'); if (bb) { const r = rounds.find(x => x.id == bb.dataset.bb); return import('../bienban.js').then(m => m.bienBan(r, rounds, cs)); }

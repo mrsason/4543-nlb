@@ -34,7 +34,7 @@ export function mine(c, me = myLK(c)) {
 const mon = (r, k) => `<div class="mon"><div class="mt"><b>${esc(short(r.n))}${(E.cfg().uuTien || []).slice(0, 4).includes(r.n) ? ' <span class="star">★</span>' : ''}</b> <span class="u">${r.u}</span><span class="pl ${k}">${pct(r.pdk)}</span></div>
   ${bar(r.pdk)}<div class="md">Đã bán ${n1(r.th, r.u)} / ${n1(r.t, r.u)}${r.pdk < 100 ? ` · cần <b>${n1(r.can, r.u)}</b>/ngày` : ''}</div></div>`;
 
-function store(c) {
+export function store(c) {
   const st = c.st;
   let h = card('Thi đua siêu thị', `<div class="kps k3">${kpi('✔ Đã hoàn thành', st.done, 'ok', 'lũy kế ≥ 100%')}${kpi('◆ Sắp hoàn thành', st.sap, 'mid', 'dự kiến 80–100%')}${kpi('✖ Dưới 80%', st.duoi, 'low')}</div>
     <div class="mut sm">${st.monDK}/${c.rows.length} môn dự kiến về đích</div>`, 'p');

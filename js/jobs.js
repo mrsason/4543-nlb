@@ -53,7 +53,9 @@ async function baiShare(el, fb) {
 
 /* ---------- hộp nộp việc ---------- */
 const hm60 = () => vnHM(new Date(Date.now() + 3600e3).toISOString());
-export async function openSubmit(j, after) {
+let DANGMO = false;
+export async function openSubmit(j, after) { if (DANGMO) return; DANGMO = true; try { return await moViec(j, after); } finally { DANGMO = false; } }   // chạm đúp chỉ mở 1 hộp
+async function moViec(j, after) {
   const st = stateOf(j), mine = j.staff_id === S.me.id, ql = isQL();
   let mates = [];
   if (j.grp) try { mates = (await api.jobs(j.day)).filter(x => x.grp === j.grp).map(x => nameOf(x.staff_id)); } catch (e) { }
@@ -98,18 +100,18 @@ export async function openSubmit(j, after) {
     catch (err) { toast(errMsg(err), 'err'); bl.disabled = false; bl.textContent = '🔁 Báo cáo lại · hạn 60 phút'; } });
   const xb = sh.el.querySelector('#xin'); xb && xb.addEventListener('click', async () => { const ly = sh.el.querySelector('#xly').value.trim(); if (!ly) return toast('Nhập lý do trước');
     xb.disabled = true; try { await api.xinMien(j.id, ly); toast('Đã gửi quản lý duyệt', 'ok'); sh.close(); after && after(); } catch (err) { toast(errMsg(err), 'err'); xb.disabled = false; } });
-  const files = []; const inp = sh.el.querySelector('input[type=file]'), go = sh.el.querySelector('#go');
-  const draw = () => { const pv = sh.el.querySelector('#pv'); if (!pv) return;
+  let gui = false; const files = []; const inp = sh.el.querySelector('input[type=file]'), go = sh.el.querySelector('#go');
+  const draw = () => { const pv = sh.el.querySelector('#pv'); if (!pv || gui) return;
     pv.innerHTML = files.map((f, i) => `<span class="th"><img src="${URL.createObjectURL(f)}" alt=""><b data-rm="${i}">✕</b></span>`).join('');
     go.disabled = files.length < j.min_photos; go.textContent = files.length ? `Nộp ${files.length} ảnh` : 'Nộp ảnh'; };
-  inp && inp.addEventListener('change', () => { for (const f of inp.files) if (files.length < j.max_photos) files.push(f);
-    if (inp.files.length + files.length > j.max_photos) toast('Tối đa ' + j.max_photos + ' ảnh'); inp.value = ''; draw(); });
-  sh.el.addEventListener('click', e => { const r = e.target.closest('[data-rm]'); if (r) { files.splice(+r.dataset.rm, 1); draw(); } });
+  inp && inp.addEventListener('change', () => { const du = files.length + inp.files.length > j.max_photos; for (const f of inp.files) if (files.length < j.max_photos) files.push(f);
+    if (du) toast('Tối đa ' + j.max_photos + ' ảnh'); inp.value = ''; draw(); });
+  sh.el.addEventListener('click', e => { const r = e.target.closest('[data-rm]'); if (r && !gui) { files.splice(+r.dataset.rm, 1); draw(); } });
   go && go.addEventListener('click', async () => {
-    go.disabled = true; go.textContent = 'Đang gửi…';
+    if (gui) return; gui = true; go.disabled = true; go.textContent = 'Đang gửi…';
     try { const r = await api.submit(j, files, sh.el.querySelector('#jn').value.trim(), (a, b) => { go.textContent = `Đang lưu ảnh ${a}/${b}…`; });
       toast(r?.late ? 'Đã nộp (trễ hạn)' : 'Đã nộp ✓', r?.late ? 'warn' : 'ok'); sh.close(); after && after(); }
-    catch (e) { toast(errMsg(e), 'err'); go.disabled = false; go.textContent = 'Thử lại'; }
+    catch (e) { gui = false; toast(errMsg(e), 'err'); go.disabled = false; go.textContent = 'Thử lại'; }
   });
   if (ql) manageButtons(j, sh, after);
 }
@@ -133,14 +135,15 @@ function manageButtons(j, sh, after) {
           ${j.template_id ? '<button class="btn ghost danger wide" data-h="tpl">Từ hôm nay về sau · tắt việc cố định này</button>'
             : `<button class="btn ghost danger wide" data-h="nv">Từ hôm nay về sau · chỉ ${esc(nameOf(j.staff_id))}</button><button class="btn ghost danger wide" data-h="all">Từ hôm nay về sau · tất cả NV có việc này</button>`}`;
         box.appendChild(row); row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        row.onclick = async ev => { const h = ev.target.closest('[data-h]')?.dataset.h; if (!h) return; ev.target.disabled = true;
+        row.onclick = async ev => { const h = ev.target.closest('[data-h]')?.dataset.h; if (!h) return; if (h !== '1' && !await confirmBox('Huỷ việc này từ hôm nay về sau?' + (h === 'tpl' ? ' Việc cố định sẽ tắt cho mọi người.' : ''), 'Huỷ việc')) return; ev.target.disabled = true;
           try { if (h === '1') { await api.updateJob(j.id, { status: 'off', off_reason: 'QL huỷ hôm nay' }, j.grp); toast('Đã huỷ việc hôm nay', 'ok'); }
             else { const n = await api.huyTuNay(j, h === 'all', 'QL huỷ từ ' + dm(j.day)); toast(`Đã huỷ ${n} việc từ ${dm(j.day)} về sau` + (h === 'tpl' ? ' · đã tắt việc cố định' : ''), 'ok'); }
             sh.close(); after && after(); } catch (err) { toast(errMsg(err), 'err'); ev.target.disabled = false; } };
         return; }
+      if (a === 'reopen' && j.status === 'done' && !await confirmBox(`Mở lại "${esc(j.title)}"? Ảnh đã nộp sẽ gỡ khỏi việc này.`, 'Mở lại')) return;
       if (a === 'reopen') await api.updateJob(j.id, { status: 'todo', off_reason: null, done_at: null, done_by: null, late: false, photos: [], remind_at: null, overdue_at: null, ai_status: null, ai_note: null, ai_tries: 0, ai_pushed_at: null }, j.grp);
-      if (a === 'due') { const row = document.createElement('div'); row.className = 'row2'; row.innerHTML = `<input type="time" value="${vnHM(j.due_at)}"><button class="btn">Lưu hạn mới</button>`;
-        box.appendChild(row); row.querySelector('button').onclick = async () => { const v = row.querySelector('input').value; if (!v) return;
+      if (a === 'due') { const cu = box.querySelector('.dh'); if (cu) return cu.scrollIntoView({ block: 'center' }); const row = document.createElement('div'); row.className = 'row2 dh'; row.innerHTML = `<input type="time" value="${vnHM(j.due_at)}"><button class="btn">Lưu hạn mới</button>`;
+        box.appendChild(row); row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.querySelector('button').onclick = async () => { const v = row.querySelector('input').value; if (!v) return;
           try { await api.updateJob(j.id, { due_at: new Date(j.day + 'T' + v + ':00+07:00').toISOString(), remind_at: null, overdue_at: null }, j.grp); toast('Đã đổi hạn', 'ok'); sh.close(); after && after(); } catch (err) { toast(errMsg(err), 'err'); } };
         return; }
       if (a === 'del') { if (!await confirmBox(`Xoá việc "${esc(j.title)}" của ${esc(nameOf(j.staff_id))}?`, 'Xoá')) return; await api.deleteJob(j.id); }
