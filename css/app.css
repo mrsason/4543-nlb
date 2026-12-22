@@ -666,3 +666,6 @@ body:has(.bg-bar) .toast{bottom:calc(var(--tab) + 98px + env(safe-area-inset-bot
 .job .jt b{-webkit-line-clamp:3}
 @media(max-width:350px){.seg button{padding:9px 4px;font-size:12.5px}.seg.gv5 button{font-size:11.5px;padding:9px 1px}}
 .btn[data-cm]{margin-bottom:12px}@media(max-width:350px){.pp-row .seg button{padding:8px 1px;font-size:11.5px}}
+.dta-ai{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0}.dta-ai label{font-size:14px;display:flex;gap:6px;align-items:center}
+.dta-kn{margin-top:10px;border-top:1px dashed var(--line,#dde3ea);padding-top:8px}.dta-kn summary{cursor:pointer;font-weight:600;font-size:14px}
+.dta-kn ol{padding-left:18px;margin:6px 0}.dta-kn input{display:block;width:100%;margin:6px 0;padding:10px;border:1px solid var(--line,#dde3ea);border-radius:10px;font-size:15px;box-sizing:border-box}

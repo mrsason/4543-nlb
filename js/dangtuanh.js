@@ -49,13 +49,26 @@ function vaNen(g, x, y, w, h, BG) {
     for (let c = 0; c < 3; c++) { const val = P[c][0] + P[c][1] * u + P[c][2] * v; d[k + c] = d[k + c] * (1 - t) + Math.max(0, Math.min(255, val)) * t; } }
   g.putImageData(im, X0, Y0);
 }
-function veGoc(cv, img, boxes, che) {
+/* khung xoá (thang 0–1) – nới viền vì AI hay khoanh hụt; dùng chung cho vá nền và AI */
+function lo(b, W, H) { const [y0, x0, y1, x1] = b.map(Number); if (![y0, x0, y1, x1].every(isFinite) || y1 <= y0 || x1 <= x0) return null;
+  const bw = (x1 - x0) / 1000 * W, bh = (y1 - y0) / 1000 * H, ex = Math.max(6, W * .012), ey = Math.max(6, W * .012) + bh * .08;
+  return { x: Math.max(0, x0 / 1000 * W - ex), y: Math.max(0, y0 / 1000 * H - ey), x2: Math.min(W, x1 / 1000 * W + ex), y2: Math.min(H, y1 / 1000 * H + ey) }; }
+/* mảnh cắt gửi AI: khung xoá + phần nền xung quanh để AI hiểu ngữ cảnh (thang 0–1 của ảnh) */
+function manh(b, W, H) { const h = lo(b, W, H); if (!h) return null; const m = Math.max(h.x2 - h.x, h.y2 - h.y) * .6 + Math.min(W, H) * .06;
+  const c = { x: Math.max(0, h.x - m), y: Math.max(0, h.y - m), x2: Math.min(W, h.x2 + m), y2: Math.min(H, h.y2 + m) };
+  return { c: { x: c.x / W, y: c.y / H, w: (c.x2 - c.x) / W, h: (c.y2 - c.y) / H }, khung: [(h.y - c.y) / (c.y2 - c.y), (h.x - c.x) / (c.x2 - c.x), (h.y2 - c.y) / (c.y2 - c.y), (h.x2 - c.x) / (c.x2 - c.x)].map(v => Math.round(v * 1000)) }; }
+/* dán mảnh AI: CHỈ trong khung xoá (viền mềm) → phần còn lại của ảnh giữ nguyên từng điểm ảnh, chữ / giá không thể bị đổi */
+function danAi(g, p, W, H) { const cx = p.c.x * W, cy = p.c.y * H, cw = p.c.w * W, ch = p.c.h * H, [ky0, kx0, ky1, kx1] = p.khung.map(v => v / 1000);
+  const hx = cx + kx0 * cw, hy = cy + ky0 * ch, hw = (kx1 - kx0) * cw, hh = (ky1 - ky0) * ch, fe = Math.max(3, Math.min(hw, hh) * .06);
+  const t = document.createElement('canvas'); t.width = Math.ceil(cw); t.height = Math.ceil(ch); const tg = t.getContext('2d'); tg.drawImage(p.img, 0, 0, cw, ch);
+  const m = document.createElement('canvas'); m.width = t.width; m.height = t.height; const mg = m.getContext('2d'); mg.filter = `blur(${fe / 2}px)`; mg.fillStyle = '#000';
+  mg.fillRect(hx - cx + fe / 2, hy - cy + fe / 2, hw - fe, hh - fe); tg.globalCompositeOperation = 'destination-in'; tg.drawImage(m, 0, 0); g.drawImage(t, cx, cy); }
+function veGoc(cv, img, boxes, che, ai) {
   const k = Math.min(1, W_MAX / img.width), w = Math.round(img.width * k), h = Math.round(img.height * k);
   cv.width = w; cv.height = h; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
   const BG = che && (boxes || []).length ? nenChinh(g) : null;
-  if (che) for (const b of boxes || []) { const [y0, x0, y1, x1] = b.map(Number); if (![y0, x0, y1, x1].every(isFinite) || y1 <= y0 || x1 <= x0) continue;
-    const bw = (x1 - x0) / 1000 * w, bh = (y1 - y0) / 1000 * h, ex = Math.max(6, w * .012), ey = Math.max(6, w * .012) + bh * .08; // nới viền: AI hay khoanh hụt
-    vaNen(g, x0 / 1000 * w - ex, y0 / 1000 * h - ey, bw + 2 * ex, bh + 2 * ey, BG); }
+  if (che) (boxes || []).forEach((b, i) => { const q = lo(b, w, h); if (!q) return;
+    if (ai && ai[i]) danAi(g, ai[i], w, h); else vaNen(g, q.x, q.y, q.x2 - q.x, q.y2 - q.y, BG); });
   return { w, h };
 }
 const tren = (b, w, h) => ({ x: b[1] / 1000 * w, y: b[0] / 1000 * h, w: (b[3] - b[1]) / 1000 * w, h: (b[2] - b[0]) / 1000 * h });
@@ -88,11 +101,11 @@ function veDai(cv, L, tren1) {
   cv.width = W; cv.height = H + bh; cv.getContext('2d').drawImage(t, 0, 0);
 }
 /* gan = gắn logo; ảnh sạch & không gắn logo → giữ NGUYÊN ảnh gốc */
-export async function veAnh(cv, img, r, che = true, vt = 'top', gan = true) {
+export async function veAnh(cv, img, r, che = true, vt = 'top', gan = true, ai = null) {
   const coChe = che && (r?.che || []).length; vt = VT_CU[vt] || vt;
   if (!gan && !coChe) { const k = Math.min(1, 2048 / Math.max(img.width, img.height)); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
     cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); return 'goc'; }
-  veGoc(cv, img, r?.che, che); if (!gan) return 'khong';
+  veGoc(cv, img, r?.che, che, ai); if (!gan) return 'khong';
   const L = await logo();
   if (vt === 'top' || vt === 'bot') { veDai(cv, L, vt === 'top'); return vt; }
   const ds = chonGoc(cv, r?.giu, L), p = ds.find(x => x.v === vt) || ds[0];
@@ -103,13 +116,25 @@ export async function veAnh(cv, img, r, che = true, vt = 'top', gan = true) {
 export function dangTuAnhCard() {
   return card('📸 Đăng bài từ ảnh nguồn', `<label class="pick"><input type="file" accept="image/*" id="dtaf" hidden><b>📷 Chọn ảnh nguồn</b><small>Ảnh sạch giữ nguyên · ảnh có tên / địa chỉ shop khác thì che + gắn logo shop · AI viết bài · anh duyệt rồi đăng</small></label>
     <input id="dtag" class="dta-g" placeholder="Ghi chú thêm cho AI (không bắt buộc): giá, quà, thời gian…">
-    <div id="dtab" class="dta"></div>`, 'b', 'Quản lý');
+    <div id="dtab" class="dta"></div>
+    <details class="dta-kn" id="dtakn"><summary>⚙️ Kết nối AI sửa ảnh (miễn phí) <span id="dtakst" class="mut"></span></summary>
+      <ol class="mut sm"><li>Mở <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">dash.cloudflare.com</a> → tạo tài khoản miễn phí (không cần thẻ).</li>
+        <li>Vào <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener">API Tokens</a> → Create Token → mẫu <b>Workers AI</b> → Create → chép token.</li>
+        <li>Account ID: ở trang chủ tài khoản (cột phải, dòng "Account ID") hoặc trên thanh địa chỉ dash.cloudflare.com/<b>xxxxxxxx</b>.</li></ol>
+      <input id="dtaacc" placeholder="Account ID (32 ký tự)" autocomplete="off"><input id="dtatok" type="password" placeholder="API Token" autocomplete="off">
+      <button class="btn sm" id="dtaluu">💾 Lưu & kiểm khoá</button><p class="mut sm">Khoá lưu trên máy chủ, không hiện lại, nhân viên không xem được.</p></details>`, 'b', 'Quản lý');
 }
 
 export function dangTuAnhBind(root, after) {
   const f = root.querySelector('#dtaf'), box = root.querySelector('#dtab'); if (!f) return;
-  let img = null, r = null, che = true, vt = 'top', gan = false, b64 = '';
-  const ve = async () => { const cv = box.querySelector('#dtac'); if (!cv) return; const v = await veAnh(cv, img, r, che, vt, gan);
+  const kst = root.querySelector('#dtakst'), kn = () => api.fn('anh_ai_co').then(x => { if (kst) kst.textContent = x.co ? '· ✅ đã kết nối' : '· chưa kết nối'; }).catch(() => { });
+  kn();
+  root.querySelector('#dtaluu')?.addEventListener('click', async e => { const b = e.currentTarget, acc = root.querySelector('#dtaacc').value.trim(), tok = root.querySelector('#dtatok').value.trim();
+    if (!acc || !tok) return toast('Nhập đủ Account ID và API Token', 'err'); b.disabled = true; b.textContent = '⏳ Đang kiểm khoá…';
+    try { await api.fn('khoa_cf', { acc, tok }); root.querySelector('#dtatok').value = ''; toast('Đã kết nối AI sửa ảnh', 'ok'); kn(); root.querySelector('#dtakn').open = false; }
+    catch (er) { toast(errMsg(er), 'err'); } b.disabled = false; b.textContent = '💾 Lưu & kiểm khoá'; });
+  let img = null, r = null, che = true, vt = 'top', gan = false, b64 = '', ai = {}, dungAi = true;
+  const ve = async () => { const cv = box.querySelector('#dtac'); if (!cv) return; const v = await veAnh(cv, img, r, che, vt, gan, dungAi ? ai : null);
     box.querySelectorAll('[data-vt]').forEach(b => b.classList.toggle('on', !gan ? b.dataset.vt === 'no' : b.dataset.vt === v));
         const cap = box.querySelector('#dtacap'); if (cap) cap.textContent = v === 'goc' ? 'Giữ nguyên ảnh gốc' : `Ảnh sẽ đăng · ${cv.width}×${cv.height}`; };
   const viet = async (lai) => {
@@ -121,7 +146,8 @@ export function dangTuAnhBind(root, after) {
     box.innerHTML = `<div class="dta-two"><figure><img src="${esc(img.src)}"><figcaption>Ảnh nguồn</figcaption></figure><figure><canvas id="dtac"></canvas><figcaption id="dtacap">Ảnh sẽ đăng</figcaption></figure></div>
       <div class="chips">${(r.che || []).length ? `<span class="w">✂️ Che ${(r.che || []).length} chỗ: ${esc((r.che_gi || []).join(', ').slice(0, 80) || 'tên / địa chỉ shop khác')}</span>` : '<span class="ok">✓ Ảnh sạch – không có tên / địa chỉ shop khác</span>'}
         ${(r.canh_bao || []).map(c => `<span class="w">⚠️ ${esc(c)}</span>`).join('')}${r.tra_loi ? `<span class="ok">🤖 ${esc(r.tra_loi)}</span>` : ''}</div>
-      ${(r.che || []).length ? `<label class="dta-tg"><input type="checkbox" id="dtache" ${che ? 'checked' : ''}> Che chỗ shop khác</label>` : ''}
+      ${(r.che || []).length ? `<label class="dta-tg"><input type="checkbox" id="dtache" ${che ? 'checked' : ''}> Che chỗ shop khác</label>
+        <div class="dta-ai"><button class="btn sm" id="dtaai">✨ Xoá đẹp bằng AI</button>${Object.keys(ai).length ? `<label><input type="checkbox" id="dtaaid" ${dungAi ? 'checked' : ''}> Dùng bản AI (${Object.keys(ai).length}/${r.che.length} chỗ)</label>` : '<small class="mut">AI vẽ lại nền chỗ cần xoá · chữ, giá ngoài khung giữ nguyên</small>'}</div>` : ''}
       <div class="dta-vt"><span>Logo:</span><button data-vt="no">Không gắn</button>${VT.map(([k, t]) => `<button data-vt="${k}">${t}</button>`).join('')}</div>
       <div class="dta-yc"><input id="dtay" placeholder="Ảnh / bài sai? Gõ yêu cầu sửa (vd: che thêm SĐT góc dưới, logo sang góc phải, giá là 6.990.000đ)"><button class="btn sm" id="dtas">✏️ Sửa</button></div>
       <textarea id="dtat" rows="12">${esc(bai)}</textarea><div class="mut sm" id="dtan"></div>
@@ -135,15 +161,31 @@ export function dangTuAnhBind(root, after) {
     const fl = f.files[0]; f.value = ''; if (!fl) return;
     box.innerHTML = '<div class="dta-st note">🤖 AI đang đọc ảnh, viết bài… (khoảng 20–40 giây)</div>';
     let buoc = 'mở ảnh';
-    try { img = await fileImg(fl); b64 = nho(img); che = true; vt = 'top'; buoc = 'AI đọc ảnh'; await viet(); buoc = 'vẽ ảnh'; await show(); }
+    try { img = await fileImg(fl); b64 = nho(img); che = true; vt = 'top'; ai = {}; buoc = 'AI đọc ảnh'; await viet(); buoc = 'vẽ ảnh'; await show(); }
     catch (e) { const m = 'Lỗi khi ' + buoc + ': ' + errMsg(e); api.anhLog('anh_viet', m + ` · ${fl.type || '?'} ${Math.round(fl.size / 1024)}KB`, Math.round(b64.length * .75 / 1024));
       box.innerHTML = `<div class="note bad">${esc(m)}<br><small>Anh chọn lại ảnh hoặc chụp màn hình ảnh rồi chọn ảnh chụp.</small></div>`; }
   });
-  box.addEventListener('change', e => { if (e.target.id === 'dtache') { che = e.target.checked; ve(); } });
+  box.addEventListener('change', e => { if (e.target.id === 'dtache') { che = e.target.checked; ve(); } if (e.target.id === 'dtaaid') { dungAi = e.target.checked; ve(); } });
   box.addEventListener('keydown', e => { if (e.target.id === 'dtay' && e.key === 'Enter') { e.preventDefault(); box.querySelector('#dtas')?.click(); } });
   box.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.vt) { if (b.dataset.vt === 'no') gan = false; else { gan = true; vt = b.dataset.vt; } ve(); return; }
+    if (b.id === 'dtaai') { b.disabled = true; const bai = box.querySelector('#dtat').value; let ok = 0, loi = [];
+      const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+      for (let i = 0; i < (r.che || []).length; i++) { b.textContent = `⏳ AI đang xoá ${i + 1}/${r.che.length}…`;
+        const p = manh(r.che[i], W, H); if (!p) continue;
+        const sx = p.c.x * W, sy = p.c.y * H, sw = p.c.w * W, sh = p.c.h * H, k = Math.min(1, 512 / Math.max(sw, sh)), c = document.createElement('canvas');
+        c.width = Math.max(16, Math.round(sw * k)); c.height = Math.max(16, Math.round(sh * k)); c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+        const ko = 1024 / Math.max(sw, sh);
+        try { const o = await api.fn('anh_ai', { img: c.toDataURL('image/jpeg', .92).split(',')[1], yc: (r.che_gi || [])[i] || 'nhãn quảng cáo', khung: p.khung, w: Math.round(sw * ko), h: Math.round(sh * ko) });
+          if (!o.sach) { loi.push(`chỗ ${i + 1}: AI xoá chưa sạch${o.ly_do ? ' (' + o.ly_do + ')' : ''}`); api.anhLog('anh_ai', 'không sạch: ' + (o.ly_do || '') + ' ' + (o.chu || []).join('|')); continue; }
+          ai[i] = { ...p, img: await loadImg(`data:${o.mime || 'image/png'};base64,${o.anh}`) }; ok++; }
+        catch (er) { loi.push(errMsg(er)); api.anhLog('anh_ai', errMsg(er)); if (/Chưa kết nối|Hết lượt/.test(errMsg(er))) break; } }
+      dungAi = true; await show(bai);
+      if (ok) toast(`✨ AI đã xoá đẹp ${ok}/${r.che.length} chỗ` + (loi.length ? ' · chỗ còn lại giữ vá nền' : ''), 'ok');
+      if (loi.length) toast(loi[0] + (ok ? '' : ' – giữ bản vá nền'), 'err');
+      if (loi.some(x => /Chưa kết nối/.test(x))) { const d = root.querySelector('#dtakn'); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth' }); } }
+      return; }
     if (b.id === 'dtax') { box.innerHTML = ''; img = r = null; return; }
     if (b.id === 'dtav') { b.disabled = true; b.textContent = '⏳ Đang viết…'; try { const g0 = gan; await viet(true); gan = g0; await show(); } catch (er) { toast(errMsg(er), 'err'); b.disabled = false; b.textContent = '🔁 Viết lại bài'; } return; }
     if (b.id === 'dtas') { // ✏️ QL gõ yêu cầu sửa → AI sửa vùng che / logo / bài
@@ -151,7 +193,7 @@ export function dangTuAnhBind(root, after) {
       const bai = box.querySelector('#dtat').value; b.disabled = true; b.textContent = '⏳';
       try { const o = await api.fn('anh_sua', { img: { m: 'image/jpeg', b: b64 }, yc, bai, che: r.che || [], che_gi: r.che_gi || [], giu: r.giu || [], logo: gan, vt });
         r = { ...r, che: o.che ?? r.che, che_gi: o.che_gi ?? r.che_gi, giu: o.giu ?? r.giu, tra_loi: o.tra_loi || 'Đã sửa theo yêu cầu' };
-        if (typeof o.logo === 'boolean') gan = o.logo; if (o.vt) vt = o.vt; if ((r.che || []).length) che = true;
+        if (typeof o.logo === 'boolean') gan = o.logo; if (o.vt) vt = o.vt; if ((r.che || []).length) che = true; if (o.che) ai = {};
         await show(o.bai || bai); toast('Đã sửa theo yêu cầu', 'ok'); }
       catch (er) { api.anhLog('anh_sua', errMsg(er)); toast(errMsg(er), 'err'); b.disabled = false; b.textContent = '✏️ Sửa'; } return; }
     if (b.id === 'dtad') {
