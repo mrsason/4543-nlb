@@ -129,7 +129,9 @@ export function dangTuAnhBind(root, after) {
   const f = root.querySelector('#dtaf'), box = root.querySelector('#dtab'); if (!f) return;
   const kst = root.querySelector('#dtakst'), kn = () => api.fn('anh_ai_co').then(x => { if (kst) kst.textContent = x.co ? '· ✅ đã kết nối' : '· chưa kết nối'; }).catch(() => { });
   kn();
-  root.querySelector('#dtaluu')?.addEventListener('click', async e => { const b = e.currentTarget, acc = root.querySelector('#dtaacc').value.trim(), tok = root.querySelector('#dtatok').value.trim();
+  root.querySelector('#dtaluu')?.addEventListener('click', async e => { const b = e.currentTarget, rawA = root.querySelector('#dtaacc').value, rawT = root.querySelector('#dtatok').value;
+    // dán nhầm cả câu lệnh curl / có dấu cách, xuống dòng, ngoặc → tự lọc ra đúng khoá
+    const acc = (rawA.match(/[0-9a-f]{32}/i) || [rawA.trim()])[0], tok = (rawT.match(/Bearer\s+([A-Za-z0-9_\-.]{30,})/) || [])[1] || (rawT.match(/[A-Za-z0-9_\-.]{30,}/g) || [rawT.trim()]).sort((x, y) => y.length - x.length)[0];
     if (!acc || !tok) return toast('Nhập đủ Account ID và API Token', 'err'); b.disabled = true; b.textContent = '⏳ Đang kiểm khoá…';
     try { await api.fn('khoa_cf', { acc, tok }); root.querySelector('#dtatok').value = ''; toast('Đã kết nối AI sửa ảnh', 'ok'); kn(); root.querySelector('#dtakn').open = false; }
     catch (er) { toast(errMsg(er), 'err'); } b.disabled = false; b.textContent = '💾 Lưu & kiểm khoá'; });
