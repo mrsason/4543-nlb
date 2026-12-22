@@ -28,6 +28,12 @@ const vdMini = c => { const nv = (c?.nv || []).filter(n => !n.thieu); if (!nv.le
   return `<button class="mn vd" data-go="dt/hang/tong">${VOTAY}<span><b>👑 Vinh Danh</b><small>${L.map(([k, n]) => `${k} <b>${esc(n)}</b>`).join(' · ')} ›</small></span></button>`; };
 const treMini = (L, t) => { if (!L) return ''; const top = L.filter(x => x.so > 0).slice(0, 3);
   return `<button class="mn tre" data-tre><span><b>⏰ Trễ nhiều nhất</b><small>${top.length ? top.map(x => `${esc(x.ngan)} <b>${x.so}</b>`).join(' · ') + ' ›' : '🎉 Tháng này chưa ai trễ'}</small></span></button>`; };
+/* 💰 công nợ kho mình (máy chủ đọc file công nợ 14h45 mỗi ngày): NV shop → đã nhắc + giao việc nộp; ngoài shop → QL xử lý */
+const tien = n => (+n || 0).toLocaleString('vi-VN') + 'đ';
+const congNoCard = (c, t) => { if (!c || c.ngay !== t || !(c.ds || []).length) return '';
+  const tong = c.ds.reduce((a, x) => a + (+x.so || 0), 0);
+  return card(`💰 Công nợ chưa thu · ${vnHM(c.luc)}`, c.ds.map(x => `<div class="cn-it"><b>${x.nv.length ? esc(x.nv.map(id => { const n = nameOf(id); return n !== id ? n : ([x.thu, x.gh].find(v => String(v).startsWith(id + ' ')) || id).split(' - ').pop(); }).join(', ')) : 'Không phải NV shop'}</b><span class="tag ${x.nv.length ? 'own' : 'ql'}">${x.nv.length ? 'NV shop · nộp hôm nay' : 'Quản lý xử lý'}</span>${x.lan > 1 ? `<span class="tag ql">nhắc lần ${x.lan}</span>` : ''}
+    <div>${esc(x.ma)} · ${esc(x.loai)} · ${esc(x.ngay)}</div><div>${esc(x.kh)} · <b class="cn-tien">${tien(x.so)}</b></div><small class="mut">Giao: ${esc(x.gh || '–')} · Thu: ${esc(x.thu || '–')}</small></div>`).join(''), 'p', `${c.ds.length} phiếu · ${tien(tong)}`); };
 let XEM = null, THEO = 'viec';   // THEO: xem theo việc / theo người · XEM null: việc đang diễn ra · 'over': chỉ việc quá hạn · 'all': tất cả việc
 export async function render(v) {
   const dv = sessionStorage.getItem('dmx-duyet'); sessionStorage.removeItem('dmx-duyet');
@@ -42,6 +48,7 @@ export async function render(v) {
   const c = lk();
   // việc lặp lại giao cho chính quản lý (vd 🗓️ Đồng bộ lịch làm việc tuần sau – CN 17h)
   const cuaToi = sortJobs(jobs.filter(j => j.staff_id === S.me.id && j.status === 'todo' && new Date(j.open_at) <= Date.now()));
+  h += congNoCard(S.kv.congno, t);
   if (cuaToi.length) h += card('Việc của anh', `<div class="jobs">${cuaToi.map(j => jobCard(j)).join('')}</div>`, 'g', `Còn ${cuaToi.length}`);
   // thứ tự: số nóng → cần duyệt → việc đang mở → trợ lý AI → bài share, vinh danh, trễ, sinh nhật
   h += `<div class="hot"><button class="h1 ${over.length ? 'low' : 'ok'} ${XEM === 'over' ? 'on' : ''}" data-xem="over"><b>${over.length}</b><span>Việc quá hạn</span></button>
