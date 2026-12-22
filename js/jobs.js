@@ -52,6 +52,7 @@ async function baiShare(el, fb) {
 }
 
 /* ---------- hộp nộp việc ---------- */
+const hm60 = () => vnHM(new Date(Date.now() + 3600e3).toISOString());
 export async function openSubmit(j, after) {
   const st = stateOf(j), mine = j.staff_id === S.me.id, ql = isQL();
   let mates = [];
@@ -73,7 +74,11 @@ export async function openSubmit(j, after) {
     const toi = mine || j.done_by === S.me.id;
     if (toi && !ql && j.late) body += j.xin_mien ? `<div class="note">🙏 Đã xin bỏ trễ: "${esc(j.xin_mien)}" · ${j.xin_kq === 'ok' ? '<b class="ok-t">QL đã đồng ý</b>' : j.xin_kq === 'no' ? '<b class="low-t">QL không đồng ý</b>' : 'chờ quản lý duyệt'}</div>`
       : `<div class="xin"><textarea id="xly" rows="2" placeholder="Lý do nộp trễ (vd: kẹt khách, hàng về muộn…)"></textarea><button class="btn ghost wide" id="xin">🙏 Xin bỏ trễ</button></div>`;
-    if (mine && !ql) body += `<p class="mut c">Nộp nhầm? Báo quản lý mở lại để nộp lại.</p>`;
+    // 🔁 NV tự báo cáo lại: khi AI / QL báo bất thường, hoặc trong 60 phút sau khi nộp (nộp nhầm)
+    const canBL = toi && !ql && (j.ai_status === 'bad' || j.ai_status === 'ql_sai' || (j.done_at && Date.now() - new Date(j.done_at).getTime() < 3600e3));
+    if (canBL) body += `<div class="bl"><button class="btn wide bl-b" id="bl">🔁 Báo cáo lại · hạn 60 phút</button>
+      <small>${j.ai_status === 'bad' || j.ai_status === 'ql_sai' ? 'Sửa đúng chỗ bị báo rồi nộp lại.' : 'Nộp nhầm ảnh / ghi chú? Bấm để nộp lại.'} Việc mở lại ngay, hạn nộp ${hm60()}. Quá hạn chưa nộp sẽ tính trễ.</small></div>`;
+    else if (mine && !ql) body += `<p class="mut c">Đã quá 60 phút sau khi nộp. Cần nộp lại thì báo quản lý mở lại.</p>`;
   } else if (j.status === 'off') {
     body += `<div class="note">Việc này đã được miễn (${esc(j.off_reason || '')}).</div>`;
   } else if (st.k === 'wait' && !ql) {
@@ -88,6 +93,9 @@ export async function openSubmit(j, after) {
   if (j.cat === 'share') baiShare(sh.el.querySelector('#ddp'), j.link);
   ycCu(j, sh.el.querySelector('#ycc'));
   sh.el.addEventListener('click', e => { const z = e.target.closest('[data-z]'); if (z) zoom(z.dataset.z); });
+  const bl = sh.el.querySelector('#bl'); bl && bl.addEventListener('click', async () => { bl.disabled = true; bl.textContent = 'Đang mở lại…';
+    try { const r = await api.baoLai(j.id); toast('Đã mở lại · nộp lại trước ' + vnHM(r?.due_at || new Date(Date.now() + 3600e3).toISOString()), 'ok'); sh.close(); after && after(); }
+    catch (err) { toast(errMsg(err), 'err'); bl.disabled = false; bl.textContent = '🔁 Báo cáo lại · hạn 60 phút'; } });
   const xb = sh.el.querySelector('#xin'); xb && xb.addEventListener('click', async () => { const ly = sh.el.querySelector('#xly').value.trim(); if (!ly) return toast('Nhập lý do trước');
     xb.disabled = true; try { await api.xinMien(j.id, ly); toast('Đã gửi quản lý duyệt', 'ok'); sh.close(); after && after(); } catch (err) { toast(errMsg(err), 'err'); xb.disabled = false; } });
   const files = []; const inp = sh.el.querySelector('input[type=file]'), go = sh.el.querySelector('#go');

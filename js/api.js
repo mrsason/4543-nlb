@@ -216,6 +216,7 @@ async function real() {
     async canDuyet() { return chk(await sb.from('jobs').select('*').gte('day', addDays(vnDate(), -7)).or('and(ai_status.eq.bad,status.eq.done),and(xin_mien.not.is.null,xin_kq.is.null)').order('day', { ascending: false }).limit(60)); },
     async xinMien(id, ly) { chk(await sb.rpc('job_xin_mien', { p_id: id, p_ly: ly })); },
     async yeuCau(id, note, lai) { return chk(await sb.rpc('job_yeu_cau', { p_id: id, p_note: note, p_lai: !!lai })); },
+    async baoLai(id) { return chk(await sb.rpc('job_bao_lai', { p_id: id })); },
     async ycCu(tpl, cat) { const r = await sb.rpc('yc_cu', { p_template: tpl || null, p_cat: cat || null }); return r.error ? [] : r.data || []; },
     async mienDuyet(id, ok) { chk(await sb.rpc('job_mien_duyet', { p_id: id, p_ok: ok })); },
     async rounds() { return chk(await sb.from('commit_rounds').select('*').gte('to_d', addDays(vnDate(), -45)).order('from_d', { ascending: false })); },
@@ -413,6 +414,7 @@ async function demo() {
     async nhacAdd() { },
     async canDuyet() { const t = vnDate(); return J.filter(j => j.day >= addDays(t, -7) && ((j.ai_status === 'bad' && j.status === 'done') || (j.xin_mien && !j.xin_kq))); },
     async xinMien(id, ly) { J.filter(j => j.id === id).forEach(j => { j.xin_mien = ly; j.xin_kq = null; }); },
+    async baoLai(id) { const j = J.find(x => x.id === id); const due = new Date(Date.now() + 3600e3).toISOString(); Object.assign(j, { status: 'todo', due_at: due, photos: [], done_at: null, late: false, ai_status: null }); return { due_at: due }; },
     async yeuCau(id, note, lai) { const j0 = J.find(j => j.id === id); const who = j0.done_by || j0.staff_id; YC.unshift({ t: j0.template_id, c: j0.cat, n: note });
       J.filter(j => j0.grp ? j.grp === j0.grp : j.id === id).forEach(j => Object.assign(j, lai ? { status: 'todo', done_at: null, done_by: null, late: false, photos: [], ai_status: null, ai_note: null, due_at: new Date(Math.max(Date.now() + 3600e3, new Date(j.due_at).getTime())).toISOString() } : { ai_status: 'ql_sai', ai_note: note }, { ql_yc: note, ql_yc_at: new Date().toISOString() })); return { who }; },
     async ycCu(tpl, cat) { return YC.filter(x => tpl ? x.t === tpl : x.c === cat).slice(0, 3).map(x => x.n); },
