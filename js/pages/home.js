@@ -3,7 +3,7 @@ import { api, treTu } from '../api.js';
 import { snLoad, snCard, snShow } from '../sinhnhat.js';
 import { S, isPG, lk, myLK, ranking, shiftOf, weekDays, today as todayDT, roundInfo, soldIn } from '../state.js';
 import { esc, fmt, pct, vnDate, vnHM, addDays, dayLabel, DOWL, dowOf, dm, kpi, card, bar, cls, toast, errMsg, avatar, empty, sheet, confirmBox } from '../ui.js';
-import { jobCard, openSubmit, sortJobs, stateOf, isPending } from '../jobs.js';
+import { jobCard, openSubmit, openPhieu, nhomPhieu, sortJobs, stateOf, isPending } from '../jobs.js';
 import { pushCard } from '../push.js';
 import { commitCard, commitClick } from './commit.js';
 import { go } from '../app.js';
@@ -15,7 +15,7 @@ export async function render(v) {
   const mine = sortJobs(jobs.filter(j => j.staff_id === me.id));
   api.seen(mine.filter(j => !j.seen_at).map(j => j.id)).catch(() => {});
   const sh = shiftOf(me, t), mai = shiftOf(me, addDays(t, 1));
-  const next = mine.find(isPending);
+  const next = mine.find(isPending), PH = nhomPhieu(mine), phN = next && PH[next.nhom] ? next.nhom : null;
   const doneN = mine.filter(j => j.status === 'done').length, needN = mine.filter(j => j.status !== 'off').length;
   const c = lk(), my = isPG() ? null : myLK(c);
   const rk = my ? ranking(c).find(x => x.ten === my.ten) : null;
@@ -29,7 +29,7 @@ export async function render(v) {
 
   if (next) { const st = stateOf(next);
     h += `<section class="next ${st.k}"><div class="nx-l"><span class="nx-tag">Việc tiếp theo</span><b>${esc(next.icon)} ${esc(next.title)}</b><small>${esc(st.t)}</small></div>
-      <button class="btn" data-job="${next.id}">${next.proof === 'photo' ? '📷 Nộp ngay' : '✅ Xong'}</button></section>`; }
+      <button class="btn" data-job="${next.id}">${next.proof === 'photo' ? '📷 Nộp ngay' : '✅ Xong'}</button>${phN ? `<button class="btn ghost ph-n" data-ph="${esc(phN)}">📋 Nộp chung ${PH[phN].length} việc ${esc(phN.toLowerCase())}</button>` : ''}</section>`; }
 
   const NH = ['Vào ca', 'Đầu ca sáng', 'Hằng ngày', 'Đầu ca chiều', 'Định kỳ tuần', 'Cuối ngày'];
   const todo = mine.filter(j => j.status !== 'done' && j.status !== 'off'), khac = todo.filter(j => j !== next), rest = khac.filter(j => stateOf(j).k !== 'wait'), cho = khac.filter(j => stateOf(j).k === 'wait');
@@ -37,7 +37,7 @@ export async function render(v) {
   const groups = {}; rest.forEach(j => (groups[j.nhom || (j.template_id ? 'Hằng ngày' : 'Việc được giao')] ||= []).push(j));
   const keys = Object.keys(groups).sort((a, b) => ((NH.indexOf(a) + 1 || 9) - (NH.indexOf(b) + 1 || 9)));
   if (loi.length) h += `<details class="canxem"><summary>⚠️ <b>${loi.length} báo cáo cần làm lại</b> · bấm để xem</summary><div class="jobs">${loi.map(j => jobCard(j)).join('')}</div></details>`;
-  h += card(next ? 'Việc còn lại' : 'Việc hôm nay', (rest.length ? keys.map(k => `<div class="jg"><div class="jg-h">${esc(k)}<small>Còn ${groups[k].length}</small></div><div class="jobs">${groups[k].map(j => jobCard(j)).join('')}</div></div>`).join('') : empty(next ? 'Hiện chỉ có 1 việc ở trên.' : needN ? 'Đã xong hết việc hôm nay 👍' : 'Hôm nay chưa có việc.'))
+  h += card(next ? 'Việc còn lại' : 'Việc hôm nay', (rest.length ? keys.map(k => `<div class="jg"><div class="jg-h">${esc(k)}${PH[k] && k !== phN ? `<button class="ph-b" data-ph="${esc(k)}">📋 Nộp chung ${PH[k].length} việc</button>` : `<small>Còn ${groups[k].length}</small>`}</div><div class="jobs">${groups[k].map(j => jobCard(j)).join('')}</div></div>`).join('') : empty(next ? 'Hiện chỉ có 1 việc ở trên.' : needN ? 'Đã xong hết việc hôm nay 👍' : 'Hôm nay chưa có việc.'))
     + (cho.length ? `<details class="da-nop"><summary>🔒 Chưa tới giờ · ${cho.length} việc <small>mở sớm nhất ${vnHM(cho.map(j => j.open_at).sort()[0])}</small></summary><div class="jobs">${cho.map(j => jobCard(j)).join('')}</div></details>` : '')
     + (xong.length ? `<details class="da-nop"><summary>✅ Đã nộp hôm nay · ${xong.length} <small>xem lại · nộp lại · xin bỏ trễ</small></summary><div class="jobs">${xong.map(j => jobCard(j)).join('')}</div></details>` : '')
     + `<button class="link-btn" id="off">${off ? '↩️ Bỏ "Hôm nay nghỉ"' : '🌙 Hôm nay nghỉ (không tính trễ)'}</button>`, 'g', `Tổng còn ${todo.length} việc`);
@@ -58,6 +58,7 @@ export async function render(v) {
   v.onclick = async e => {
     if (e.target.closest('[data-sn]')) return snShow(sn.L, sn.chuc, () => render(v));
     if (await commitClick(e, () => render(v))) return;
+    const ph = e.target.closest('[data-ph]'); if (ph) return openPhieu(ph.dataset.ph, t, () => render(v));
     const j = e.target.closest('[data-job]'); if (j) { const job = jobs.find(x => x.id == j.dataset.job); return openSubmit(job, () => render(v)); }
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
     if (e.target.closest('[data-tre]') && tre) return treSheet(tre, t, () => render(v));

@@ -20,7 +20,7 @@ export async function render(v) {
   else { const o = (u, i, t) => u ? `<a href="${esc(u)}"${u.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}><span>${i}</span><b>${t}</b></a>` : '', nh = (t, a) => `<section class="card"><div class="band g"><span>${t}</span></div><div class="cc">${a.join('')}</div></section>`;
     h += nh('👥 Nhân sự', [o('#lich', '🗓️', 'Lịch làm việc'), o('#nv', '🪪', 'Hồ sơ NV'), o('#tthoc', '🎓', 'Huấn luyện'), o('#so/cm', '🎯', 'Cam kết số'), o('#dt/hang/tong', '🏅', 'Xếp hạng'), o('#giao/tk', '📊', 'Thống kê việc')])
       + nh('🧰 Bán hàng', [o('#baogia', '🧾', 'Báo giá'), o('#popup', '🏷️', 'In Popup'), o(L.pmh, '🎟️', 'Phiếu mua hàng'), o('#kd/kh', '🗺️', 'Khách theo khu'), o('#kd/ch', '📅', 'Cơ hội tháng'), o('#kd/qd', '📈', 'DT quy đổi')])
-      + nh('📣 Truyền thông · Hệ thống', [o('#bai', '📣', 'Bài share'), o('#giao/toroi', '📄', 'Giao tờ rơi'), o(L.toRoi, '🌐', 'Web tờ rơi'), o('#giao/mau', '🔁', 'Việc lặp lại'), o('#caidat', '⚙️', 'Cài đặt')]); }
+      + nh('📣 Truyền thông · Hệ thống', [o('#bai', '📣', 'Bài share'), o(L.toRoi || '#giao/toroi', '📄', 'Tờ rơi'), o('#caidat', '⚙️', 'Cài đặt')]); }
   if (!isQL() && (me.role !== 'tt' || ttAdmin())) h += `<details class="card dmk"><summary>🔑 Đổi mật khẩu</summary><div class="cb">
     <p class="mut sm">${me.role === 'tt' ? 'Mật khẩu chung của tài khoản Thực tập (đang vào bằng mật khẩu quản lý).' : 'Mật khẩu mặc định là 4543. Đổi hay không tuỳ bạn.'}</p>
     <input id="p1" type="password" autocomplete="new-password" placeholder="Mật khẩu mới (ít nhất 3 ký tự)">

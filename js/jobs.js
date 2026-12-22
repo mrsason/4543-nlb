@@ -18,6 +18,7 @@ export function stateOf(j, now = Date.now()) {
   if (d - now < 60 * 60e3) return { k: 'soon', t: 'Còn ' + minsTxt((d - now) / 60e3), c: 'mid' };
   return { k: 'open', t: 'Hạn ' + when(j.due_at), c: 'open' };
 }
+let DANGMO = false;
 const ORDER = { over: 0, soon: 1, open: 2, wait: 3, late: 4, done: 5, off: 6 };
 export const sortJobs = list => [...list].sort((a, b) => (ORDER[stateOf(a).k] - ORDER[stateOf(b).k]) || a.due_at.localeCompare(b.due_at));
 export const isPending = j => ['over', 'soon', 'open'].includes(stateOf(j).k);
@@ -51,9 +52,45 @@ async function baiShare(el, fb) {
   el.onclick = e => { const c = e.target.closest('[data-copy]'); if (!c) return; navigator.clipboard?.writeText(c.dataset.copy).then(() => toast('Đã chép link', 'ok'), () => toast('Không chép được, bấm Mở Facebook', 'err')); };
 }
 
+/* ---------- 📋 phiếu nộp chung: các việc chung ca cùng nhóm nằm trên 1 màn, mỗi việc vẫn nộp + tính hạn + AI soát riêng ---------- */
+export const chungCa = L => L.filter(j => j.grp && j.status === 'todo' && j.proof === 'photo' && j.min_photos > 0 && isPending(j));
+export const nhomPhieu = L => { const g = {}; chungCa(L).forEach(j => (g[j.nhom || 'Việc chung ca'] ||= []).push(j)); return Object.fromEntries(Object.entries(g).filter(([, x]) => x.length > 1)); };
+export async function openPhieu(nhom, day, after) {
+  if (DANGMO) return; DANGMO = true;
+  try {
+    const all = await api.jobs(day), L = nhomPhieu(all.filter(j => j.staff_id === S.me.id))[nhom];
+    if (!L) { toast('Các việc này vừa có người nộp rồi', 'ok'); return after && after(); }
+    const F = new Map(L.map(j => [j.id, []])), xong = new Set(); let gui = false, daNop = 0;
+    const o = j => { const st = stateOf(j); return `<section class="ph-o" data-o="${j.id}"><div class="ph-h"><span class="ji">${esc(j.icon || '📌')}</span><div><b>${esc(j.title)}</b><small>Hạn ${vnHM(j.due_at)}</small></div><span class="chip ${st.c}">${esc(st.t)}</span></div>
+      ${j.ql_yc ? `<div class="note yc">✍️ <b>Quản lý nhận xét:</b> ${esc(j.ql_yc)}</div>` : ''}${j.note ? `<div class="mut sm">${esc(j.note)}</div>` : ''}<div class="ph-y"></div>
+      <div class="ph-a"><div class="thumbs"></div><label class="ph-p">📷 <span>Thêm ảnh</span><input type="file" accept="image/*" multiple hidden></label></div><div class="ph-e low-t sm"></div></section>`; };
+    const sh = sheet(`<p class="mut sm">Chụp ảnh vào từng ô rồi bấm nộp 1 lần. Ô chưa có ảnh thì để lại, bạn khác trong ca nộp sau vẫn được.</p>${L.map(o).join('')}<div class="sticky-act"><button class="btn wide" id="phn" disabled>Chưa có ảnh</button></div>`,
+      { title: `📋 ${esc(nhom)} · ${L.length} việc`, onClose: () => { if (daNop) after && after(); } });
+    const nut = sh.el.querySelector('#phn'), oo = id => sh.el.querySelector(`[data-o="${id}"]`), san = () => L.filter(j => !xong.has(j.id) && F.get(j.id).length >= j.min_photos);
+    const ve = j => { const x = oo(j.id), f = F.get(j.id); x.querySelector('.thumbs').innerHTML = f.map((y, i) => `<span class="th"><img src="${URL.createObjectURL(y)}" alt=""><b data-rm="${i}">✕</b></span>`).join('');
+      x.classList.toggle('co', f.length > 0); x.querySelector('.ph-p span').textContent = f.length ? 'Thêm' : 'Thêm ảnh'; dem(); };
+    const dem = () => { const n = san().length; nut.disabled = gui || !n; nut.textContent = n ? `Nộp ${n} việc` : 'Chưa có ảnh'; };
+    L.forEach(j => ycCu(j, oo(j.id).querySelector('.ph-y')));
+    sh.el.addEventListener('change', e => { const x = e.target.closest('[data-o]'); if (!x || gui || e.target.type !== 'file') return; const j = L.find(y => y.id == x.dataset.o), f = F.get(j.id);
+      if (f.length + e.target.files.length > j.max_photos) toast('Tối đa ' + j.max_photos + ' ảnh mỗi việc'); for (const y of e.target.files) if (f.length < j.max_photos) f.push(y); e.target.value = ''; ve(j); });
+    sh.el.addEventListener('click', e => { const r = e.target.closest('[data-rm]'); if (!r || gui) return; const j = L.find(y => y.id == r.closest('[data-o]').dataset.o); F.get(j.id).splice(+r.dataset.rm, 1); ve(j); });
+    nut.onclick = async () => { if (gui) return; const N = san(); gui = true; nut.disabled = true; let loi = 0;
+      for (const [i, j] of N.entries()) { const x = oo(j.id); x.querySelector('.ph-e').textContent = ''; nut.textContent = `Đang nộp ${i + 1}/${N.length}…`;
+        try { const r = await api.submit(j, F.get(j.id), ''); xong.add(j.id); daNop++; x.classList.add('xong'); x.querySelector('.chip').className = 'chip ' + (r?.late ? 'mid' : 'ok'); x.querySelector('.chip').textContent = r?.late ? 'Đã nộp (trễ)' : 'Đã nộp ✓'; }
+        catch (err) { loi++; x.querySelector('.ph-e').textContent = '✖ ' + errMsg(err); } }
+      gui = false; dem();
+      if (loi) return toast(`Còn ${loi} việc chưa nộp được, ảnh vẫn giữ. Bấm nộp lại`, 'err');
+      if (![...F].some(([id, f]) => f.length && !xong.has(id))) sh.clean();
+      toast(`Đã nộp ${N.length} việc ✓`, 'ok'); sh.close(); };
+  } catch (e) { toast(errMsg(e), 'err'); } finally { DANGMO = false; }
+}
+/* ⚠️ tên việc giao tay gần giống việc cố định đang chạy (so chữ, bỏ dấu) */
+const tu = s => new Set(String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 1 && !/^(ca|sang|chieu|cuoi|ngay|dau|khung|viec|va|lam|\d+h?\d*)$/.test(w)));
+export function trungMau(title, tpls) { const a = tu(title); if (!a.size) return [];
+  return (tpls || []).filter(t => { if (!t.active) return false; const b = tu(t.title); if (!b.size) return false; const n = [...a].filter(w => b.has(w)).length; return n >= Math.min(2, a.size, b.size) && n / Math.min(a.size, b.size) >= .7; }); }
+
 /* ---------- hộp nộp việc ---------- */
 const hm60 = () => vnHM(new Date(Date.now() + 3600e3).toISOString());
-let DANGMO = false;
 export async function openSubmit(j, after) { if (DANGMO) return; DANGMO = true; try { return await moViec(j, after); } finally { DANGMO = false; } }   // chạm đúp chỉ mở 1 hộp
 async function moViec(j, after) {
   const st = stateOf(j), mine = j.staff_id === S.me.id, ql = isQL();

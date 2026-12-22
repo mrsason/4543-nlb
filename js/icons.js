@@ -6,6 +6,7 @@ export const ICON = {
   chat: s('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/><path d="M9.6 9.4a2.4 2.4 0 1 1 3.2 2.3c-.5.2-.8.6-.8 1.1v.4M12 16.2h.01"/>'),
   home: s('<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>'),
   money: s('<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>'),
+  check: s('<path d="M4.5 12.5l5 5L20 6.5"/>'),
   plus: s('<path d="M12 5v14M5 12h14"/>'),
   flag: s('<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>'),
   trophy: s('<path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M16 5h3a3 3 0 0 1-3 4M8 5H5a3 3 0 0 0 3 4"/><path d="M12 13v4M8.5 20h7"/>'),

@@ -2,6 +2,7 @@
 import { api } from '../api.js';
 import { S, lk, workers, nameOf } from '../state.js';
 import { esc, sheet, toast, errMsg, compress } from '../ui.js';
+import { trungMau } from '../jobs.js';
 
 let HIST = [];   // hội thoại trong phiên
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -16,6 +17,7 @@ export function aiBox() {
 
 /* gắn sự kiện cho ô trên Bàn điều hành */
 export function aiBind(root, after) {
+  api.templates().then(t => { S.tpls = t; }).catch(() => {});
   const box = root.querySelector('.aib'); if (!box) return;
   const x = box.querySelector('.aib-x');
   const grow = () => { x.style.height = 'auto'; x.style.height = Math.min(140, x.scrollHeight) + 'px'; }; x.addEventListener('input', grow); x.addEventListener('focus', () => box.classList.add('open'));
@@ -80,7 +82,7 @@ function show(r, after) {
   HIST.push({ r: 'bot', t: tx + (A.length ? ' [đề xuất: ' + JSON.stringify(A.map(a => a.v)).slice(0, 1200) + ']' : ''), html: '' });
   const item = (a, i) => { const v = a.v;
     if (a.k === 'viec') return `<label class="pv"><input type="checkbox" checked data-i="${i}"><span><b>${esc(v.icon || '📌')} ${esc(v.title)}</b>
-      <small>👥 ${esc(who(v.ai))} · ${ngay(v.day)} · ${esc(v.open_hm || '00:00')}–${esc(v.due_hm || '')} · ${v.proof === 'tick' ? 'bấm xong' : 'nộp ảnh'}</small>${v.note ? `<small>📝 ${esc(v.note)}</small>` : ''}</span></label>`;
+      <small>👥 ${esc(who(v.ai))} · ${ngay(v.day)} · ${esc(v.open_hm || '00:00')}–${esc(v.due_hm || '')} · ${v.proof === 'tick' ? 'bấm xong' : 'nộp ảnh'}</small>${v.note ? `<small>📝 ${esc(v.note)}</small>` : ''}${(x => x.length ? `<small class="low-t">⚠️ Gần giống việc cố định: ${x.map(y => esc(y.title)).join(', ')}. Bỏ tick nếu trùng.</small>` : '')(trungMau(v.title, S.tpls))}</span></label>`;
     if (a.k === 'nhac') return `<label class="pv nh"><input type="checkbox" checked data-i="${i}"><span><b>🔔 ${esc(luc(v.at))}</b><small>${esc(who(v.ai))}: ${esc(v.title)}${v.body ? ' – ' + esc(v.body) : ''}</small></span></label>`;
     if (a.k === 'sua') { const t = (S.tpls || []).find(x => x.id === v.id); return `<label class="pv"><input type="checkbox" checked data-i="${i}"><span><b>⚙️ Sửa việc cố định #${v.id}${t ? ' · ' + esc(t.title) : ''}</b>
       <small>${[v.title && 'tên → ' + esc(v.title), v.open_hm && 'mở ' + esc(v.open_hm), v.due_hm && 'hạn ' + esc(v.due_hm), v.active === false && 'TẮT', v.active === true && 'BẬT'].filter(Boolean).join(' · ')}${v.ly_do ? ' · ' + esc(v.ly_do) : ''}</small></span></label>`; }
