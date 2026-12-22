@@ -48,7 +48,12 @@ function choLogo(cv, d, giu, che, L, band) {
     const r = { x, y, w: lw, h: lh }; let d0 = roi(r); for (const q of G) d0 += 150 * giao(r, q); for (const q of C) d0 -= 15 * giao(r, q); return { v, ...r, d: d0 };
   }).sort((a, b) => a.d - b.d);
 }
-export async function veAnh(cv, img, r, che = true, vt = 'auto') {
+/* gan = gắn logo; ảnh sạch (không có chỗ shop khác) & không gắn logo → giữ NGUYÊN ảnh gốc */
+export async function veAnh(cv, img, r, che = true, vt = 'auto', gan = true) {
+  const coChe = che && (r?.che || []).length;
+  if (!gan && !coChe) { const k = Math.min(1, 2048 / Math.max(img.width, img.height)); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); return 'goc'; }
+  if (!gan) { nen(cv, img, r?.che, che, false); return 'khong'; }
   const L = await logo(); let band = vt === 'band', d = nen(cv, img, r?.che, che, band), ds = choLogo(cv, d, r?.giu, che ? r?.che : [], L, band);
   if (vt === 'auto' && ds[0].d > 38) { band = true; d = nen(cv, img, r?.che, che, true); ds = choLogo(cv, d, null, null, L, true); }   // ảnh kín chữ → dải dưới
   const p = vt === 'auto' || band ? ds[0] : (ds.find(x => x.v === vt) || ds[0]);
@@ -57,29 +62,32 @@ export async function veAnh(cv, img, r, che = true, vt = 'auto') {
 }
 
 export function dangTuAnhCard() {
-  return card('📸 Đăng bài từ ảnh nguồn', `<label class="pick"><input type="file" accept="image/*" id="dtaf" hidden><b>📷 Chọn ảnh nguồn</b><small>AI che tên / địa chỉ shop khác, gắn logo shop, viết bài · anh duyệt rồi đăng</small></label>
+  return card('📸 Đăng bài từ ảnh nguồn', `<label class="pick"><input type="file" accept="image/*" id="dtaf" hidden><b>📷 Chọn ảnh nguồn</b><small>Ảnh sạch giữ nguyên · ảnh có tên / địa chỉ shop khác thì che + gắn logo shop · AI viết bài · anh duyệt rồi đăng</small></label>
     <input id="dtag" class="dta-g" placeholder="Ghi chú thêm cho AI (không bắt buộc): giá, quà, thời gian…">
     <div id="dtab" class="dta"></div>`, 'b', 'Quản lý');
 }
 
 export function dangTuAnhBind(root, after) {
   const f = root.querySelector('#dtaf'), box = root.querySelector('#dtab'); if (!f) return;
-  let img = null, r = null, che = true, vt = 'auto';
-  const ve = async () => { const cv = box.querySelector('#dtac'); if (!cv) return; const v = await veAnh(cv, img, r, che, vt);
-    box.querySelectorAll('[data-vt]').forEach(b => b.classList.toggle('on', vt === 'auto' ? b.dataset.vt === 'auto' : b.dataset.vt === v)); const s = box.querySelector('#dtavt'); if (s) s.textContent = vt === 'auto' ? '(tự chọn: ' + (VT.find(x => x[0] === v) || [, v])[1] + ')' : ''; };
+  let img = null, r = null, che = true, vt = 'auto', gan = false, b64 = '';
+  const ve = async () => { const cv = box.querySelector('#dtac'); if (!cv) return; const v = await veAnh(cv, img, r, che, vt, gan);
+    box.querySelectorAll('[data-vt]').forEach(b => b.classList.toggle('on', !gan ? b.dataset.vt === 'no' : vt === 'auto' ? b.dataset.vt === 'auto' : b.dataset.vt === v));
+    const s = box.querySelector('#dtavt'); if (s) s.textContent = gan && vt === 'auto' ? '(tự chọn: ' + (VT.find(x => x[0] === v) || [, v])[1] + ')' : '';
+    const cap = box.querySelector('#dtacap'); if (cap) cap.textContent = v === 'goc' ? 'Giữ nguyên ảnh gốc' : 'Ảnh sẽ đăng · 1080×1080'; };
   const viet = async (lai) => {
-    box.querySelector('.dta-st') && (box.querySelector('.dta-st').textContent = '🤖 AI đang đọc ảnh, viết bài…');
-    r = await api.fn('anh_viet', { img: { m: 'image/jpeg', b: nho(img) }, ghi: root.querySelector('#dtag').value.trim().slice(0, 500), lai: !!lai });
-    return r;
+    r = await api.fn('anh_viet', { img: { m: 'image/jpeg', b: b64 }, ghi: root.querySelector('#dtag').value.trim().slice(0, 500), lai: !!lai });
+    gan = (r.che || []).length > 0; return r;
   };
-  const show = async () => {
-    box.innerHTML = `<div class="dta-two"><figure><img src="${esc(img.src)}"><figcaption>Ảnh nguồn</figcaption></figure><figure><canvas id="dtac"></canvas><figcaption>Ảnh sẽ đăng · 1080×1080</figcaption></figure></div>
-      <div class="chips">${(r.che || []).length ? `<span class="ok">✓ Che ${(r.che || []).length} chỗ: ${esc((r.che_gi || []).join(', ').slice(0, 80) || 'tên / địa chỉ shop khác')}</span>` : '<span class="ok">✓ Không thấy tên / địa chỉ shop khác</span>'}
-        <span class="ok">✓ Logo đặt chỗ trống</span>${(r.canh_bao || []).map(c => `<span class="w">⚠️ ${esc(c)}</span>`).join('')}</div>
+  const show = async (giuBai) => {
+    const bai = giuBai ?? r.bai ?? '';
+    box.innerHTML = `<div class="dta-two"><figure><img src="${esc(img.src)}"><figcaption>Ảnh nguồn</figcaption></figure><figure><canvas id="dtac"></canvas><figcaption id="dtacap">Ảnh sẽ đăng</figcaption></figure></div>
+      <div class="chips">${(r.che || []).length ? `<span class="w">✂️ Che ${(r.che || []).length} chỗ: ${esc((r.che_gi || []).join(', ').slice(0, 80) || 'tên / địa chỉ shop khác')}</span>` : '<span class="ok">✓ Ảnh sạch – không có tên / địa chỉ shop khác</span>'}
+        ${(r.canh_bao || []).map(c => `<span class="w">⚠️ ${esc(c)}</span>`).join('')}${r.tra_loi ? `<span class="ok">🤖 ${esc(r.tra_loi)}</span>` : ''}</div>
       ${(r.che || []).length ? `<label class="dta-tg"><input type="checkbox" id="dtache" ${che ? 'checked' : ''}> Che chỗ shop khác</label>` : ''}
-      <div class="dta-vt"><span>Logo:</span><button data-vt="auto">Tự động</button>${VT.map(([k, t]) => `<button data-vt="${k}">${t}</button>`).join('')}<small id="dtavt" class="mut"></small></div>
-      <textarea id="dtat" rows="12">${esc(r.bai || '')}</textarea><div class="mut sm" id="dtan"></div>
-      <div class="row2"><button class="btn ghost" id="dtav">🔁 Viết lại</button><button class="btn ghost" id="dtax">✖ Bỏ</button></div>
+      <div class="dta-vt"><span>Logo:</span><button data-vt="no">Không gắn</button><button data-vt="auto">Tự động</button>${VT.map(([k, t]) => `<button data-vt="${k}">${t}</button>`).join('')}<small id="dtavt" class="mut"></small></div>
+      <div class="dta-yc"><input id="dtay" placeholder="Ảnh / bài sai? Gõ yêu cầu sửa (vd: che thêm SĐT góc dưới, logo sang góc phải, giá là 6.990.000đ)"><button class="btn sm" id="dtas">✏️ Sửa</button></div>
+      <textarea id="dtat" rows="12">${esc(bai)}</textarea><div class="mut sm" id="dtan"></div>
+      <div class="row2"><button class="btn ghost" id="dtav">🔁 Viết lại bài</button><button class="btn ghost" id="dtax">✖ Bỏ</button></div>
       <button class="btn wide" id="dtad">✅ Đăng fanpage + giao NV share</button>
       <p class="mut sm">Bấm 1 lần: đăng ảnh + bài lên fanpage shop, rồi tự đưa bài vào việc Share bài của nhân viên.</p>`;
     const dem = () => { const t = box.querySelector('#dtat').value, n = t.split('\n').filter(l => l.trim()).length; box.querySelector('#dtan').textContent = `${n}/10 dòng · ${t.length} ký tự` + (n > 10 ? ' – quá 10 dòng' : ''); };
@@ -88,20 +96,29 @@ export function dangTuAnhBind(root, after) {
   f.addEventListener('change', async () => {
     const fl = f.files[0]; f.value = ''; if (!fl) return;
     box.innerHTML = '<div class="dta-st note">🤖 AI đang đọc ảnh, viết bài… (khoảng 20–40 giây)</div>';
-    try { img = await fileImg(fl); che = true; vt = 'auto'; await viet(); await show(); }
+    try { img = await fileImg(fl); b64 = nho(img); che = true; vt = 'auto'; await viet(); await show(); }
     catch (e) { box.innerHTML = `<div class="note bad">${esc(errMsg(e))}</div>`; }
   });
   box.addEventListener('change', e => { if (e.target.id === 'dtache') { che = e.target.checked; ve(); } });
+  box.addEventListener('keydown', e => { if (e.target.id === 'dtay' && e.key === 'Enter') { e.preventDefault(); box.querySelector('#dtas')?.click(); } });
   box.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.vt) { vt = b.dataset.vt; ve(); return; }
+    if (b.dataset.vt) { if (b.dataset.vt === 'no') gan = false; else { gan = true; vt = b.dataset.vt; } ve(); return; }
     if (b.id === 'dtax') { box.innerHTML = ''; img = r = null; return; }
-    if (b.id === 'dtav') { b.disabled = true; b.textContent = '⏳ Đang viết…'; try { await viet(true); await show(); } catch (er) { toast(errMsg(er), 'err'); b.disabled = false; b.textContent = '🔁 Viết lại'; } return; }
+    if (b.id === 'dtav') { b.disabled = true; b.textContent = '⏳ Đang viết…'; try { const g0 = gan; await viet(true); gan = g0; await show(); } catch (er) { toast(errMsg(er), 'err'); b.disabled = false; b.textContent = '🔁 Viết lại bài'; } return; }
+    if (b.id === 'dtas') { // ✏️ QL gõ yêu cầu sửa → AI sửa vùng che / logo / bài
+      const yc = box.querySelector('#dtay').value.trim(); if (!yc) return toast('Gõ yêu cầu sửa trước', 'err');
+      const bai = box.querySelector('#dtat').value; b.disabled = true; b.textContent = '⏳';
+      try { const o = await api.fn('anh_sua', { img: { m: 'image/jpeg', b: b64 }, yc, bai, che: r.che || [], che_gi: r.che_gi || [], giu: r.giu || [], logo: gan, vt });
+        r = { ...r, che: o.che ?? r.che, che_gi: o.che_gi ?? r.che_gi, giu: o.giu ?? r.giu, tra_loi: o.tra_loi || 'Đã sửa theo yêu cầu' };
+        if (typeof o.logo === 'boolean') gan = o.logo; if (o.vt) vt = o.vt; if ((r.che || []).length) che = true;
+        await show(o.bai || bai); toast('Đã sửa theo yêu cầu', 'ok'); }
+      catch (er) { toast(errMsg(er), 'err'); b.disabled = false; b.textContent = '✏️ Sửa'; } return; }
     if (b.id === 'dtad') {
       const bai = box.querySelector('#dtat').value.trim(); if (!bai) return toast('Bài chưa có nội dung', 'err');
       if (bai.split('\n').filter(l => l.trim()).length > 10) return toast('Bài quá 10 dòng – anh rút gọn giúp em', 'err');
       b.disabled = true; b.textContent = '⏳ Đang đăng fanpage…';
-      try { const jpg = box.querySelector('#dtac').toDataURL('image/jpeg', 0.9).split(',')[1];
+      try { const jpg = box.querySelector('#dtac').toDataURL('image/jpeg', 0.92).split(',')[1];
         const o = await api.fn('anh_dang', { jpg, bai }); toast('Đã đăng fanpage + giao NV share', 'ok'); box.innerHTML = o?.url ? `<div class="note">✅ Đã đăng: <a href="${esc(o.url)}" target="_blank" rel="noopener">mở bài</a></div>` : ''; after && after(); }
       catch (er) { toast(errMsg(er), 'err'); b.disabled = false; b.textContent = '✅ Đăng fanpage + giao NV share'; }
     }
