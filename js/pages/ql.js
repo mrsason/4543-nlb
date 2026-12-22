@@ -51,8 +51,9 @@ export async function render(v) {
   h += congNoCard(S.kv.congno, t);
   if (cuaToi.length) h += card('Việc của anh', `<div class="jobs">${cuaToi.map(j => jobCard(j)).join('')}</div>`, 'g', `Còn ${cuaToi.length}`);
   // thứ tự: số nóng → cần duyệt → việc đang mở → trợ lý AI → bài share, vinh danh, trễ, sinh nhật
-  h += `<div class="hot k2"><button class="h1 ${over.length ? 'low' : 'ok'} ${XEM === 'over' ? 'on' : ''}" data-xem="over"><b>${over.length}</b><span>Việc quá hạn</span></button>
-    <button class="h2 ${XEM === 'all' ? 'on' : ''}" data-xem="all"><b>${done.length}/${live.length}</b><span>Việc đã xong</span></button></div>` + (hong ? '<div class="note">⚠️ Chưa tải đủ mục cần duyệt (mạng yếu). <button class="link-btn" data-lai>Tải lại</button></div>' : '') + (hong && !IT.length ? '' : inboxHTML(IT, jobs));
+  h += `<div class="hot"><button class="h1 ${over.length ? 'low' : 'ok'} ${XEM === 'over' ? 'on' : ''}" data-xem="over"><b>${over.length}</b><span>Việc quá hạn</span></button>
+    <button class="h2 ${XEM === 'all' ? 'on' : ''}" data-xem="all"><b>${done.length}/${live.length}</b><span>Việc đã xong</span></button>
+    <button class="h3 ${IT.length ? 'mid' : 'ok'}" data-cd><b>${IT.length}</b><span>Cần duyệt</span></button></div>` + (hong ? '<div class="note">⚠️ Chưa tải đủ mục cần duyệt (mạng yếu). <button class="link-btn" data-lai>Tải lại</button></div>' : '') + (hong && !IT.length ? '' : inboxHTML(IT, jobs));
 
   // bảng việc lặp lại theo nhóm: việc mỗi người (tên tô màu) · việc chung ca (ai đã nộp)
   const NH = ['Vào ca', 'Đầu ca sáng', 'Hằng ngày', 'Đầu ca chiều', 'Định kỳ tuần', 'Cuối ngày'];
@@ -89,6 +90,7 @@ export async function render(v) {
     const x = e.target.closest('[data-xem]'); if (x) { const n = x.dataset.xem || null; XEM = XEM === n ? null : n; return render(v).then(() => v.querySelector('[data-theo]')?.closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }
     const th = e.target.closest('[data-theo] [data-v]'); if (th) { THEO = th.dataset.v; return render(v); }
     if (e.target.closest('[data-lai]')) return render(v);
+    if (e.target.closest('[data-cd]')) return v.querySelector('.inbox')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);
     if (e.target.closest('[data-tre]') && tre) return treSheet(tre, t);
     const bk = e.target.closest('[data-bulk]'); if (bk) return bulk(bk.dataset.bulk, IT, jobs, () => render(v));
