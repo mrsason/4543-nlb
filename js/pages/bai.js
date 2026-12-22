@@ -51,7 +51,16 @@ export async function render(v) {
     const x = e.target.closest('[data-x]');
     if (x) { x.disabled = true; try { await api.baiXet(x.dataset.k, x.dataset.x); toast({ dang: 'Đã đăng cho NV share', bo: 'Đã bỏ bài', go: 'Đã gỡ bài' }[x.dataset.x], 'ok'); render(v); } catch (er) { x.disabled = false; toast(errMsg(er), 'err'); } return; }
     if (e.target.closest('#bsg')) { const u = v.querySelector('#bsu').value.trim(); if (!u) return toast('Dán link bài Facebook trước', 'err');
-      try { await api.baiGhim(u); toast('Đã ghim, NV thấy ngay', 'ok'); render(v); } catch (er) { toast(errMsg(er), 'err'); } return; }
+      // lọc trùng: link / số bài đã có trong danh sách đang hiện → không ghim thêm
+      const pid = s => (String(s || '').match(/(\d{10,})(?!.*\d{10,})/) || [])[1] || '', p0 = pid(u), nu = s => String(s || '').replace(/[?#].*$/, '').replace(/\/$/, '');
+      const co = L.find(b => b.hien !== false && b.status !== 'go' && b.status !== 'bo' && (nu(b.u) === nu(u) || (p0 && (pid(b.k) === p0 || pid(b.u) === p0))));
+      if (co) return toast('Bài này đã có trong danh sách share: ' + String(co.t || '').slice(0, 60), 'err');
+      const g = e.target.closest('#bsg'); g.disabled = true;
+      try { await api.baiGhim(u); toast('Đã ghim · đang lấy tiêu đề, ảnh bài…', 'ok');
+        const k = (await api.baiList().catch(() => [])).find(b => b.src === 'ghim' && b.u === u)?.k;
+        const r = await api.fn('ghim_meta', k ? { k } : {}).catch(() => null);
+        if (r?.trung) toast('Link ghim trùng bài đang có (' + String(r.trung).slice(0, 50) + ') – đã ẩn bản ghim', 'warn');
+        render(v); } catch (er) { g.disabled = false; toast(errMsg(er), 'err'); } return; }
     const l = e.target.closest('#bsl');
     if (l) { l.disabled = true; l.textContent = '⏳ Đang gửi lệnh lấy bài…';
       try { const r = await api.baiLay(); const ap = String(r?.apify || '');
