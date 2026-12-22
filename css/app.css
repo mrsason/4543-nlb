@@ -647,3 +647,6 @@ body:has(.bg-bar) .toast{bottom:calc(var(--tab) + 98px + env(safe-area-inset-bot
 .dta .chips .ok{background:#e9f7ef;color:#0f7a3d}.dta .chips .w{background:#fff4e5;color:#a35a00}
 .dta-tg{display:flex;gap:6px;align-items:center;font-size:13px;margin:4px 0 8px}
 .dta textarea{width:100%;font-size:14px;line-height:1.5}
+.dta-vt{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:2px 0 8px;font-size:13px}
+.dta-vt button{border:1px solid #d5dee9;background:#fff;border-radius:9px;padding:5px 9px;font:600 13px Inter,sans-serif;color:var(--ink)}
+.dta-vt button.on{background:var(--navy);color:#fff;border-color:var(--navy)}

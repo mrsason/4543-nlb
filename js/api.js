@@ -357,7 +357,7 @@ async function demo() {
         { loai: 'nganh', capNhat: cap, rows: r.nganh.map(([ten, sl, dt]) => ({ ten, sl, dt })), tong: { sl: r.nganh.reduce((a, g) => a + (g[1] || 0), 0), dt: r.stDT } },
         { loai: 'nv_ngay', capNhat: cap, nv: Object.entries(r.nv).map(([ten, x]) => ({ ten, sl: x.sl, dt: x.dt, vay: x.vay, tt: x.tt, nganh: [] })) }]), 1500);
     },
-    async soLuu(key, val) { KV[key] = val; return wait({ ok: true, key, luc: 'vừa xong' }); }, async fn(mode) { await wait(0); if (mode === 'anh_viet') return { che: [[0, 0, 86, 1000]], che_gi: ['Điện Thắng Bắc'], canh_bao: ['Giá đọc trên ảnh: 41.490.000đ – anh soát lại'],
+    async soLuu(key, val) { KV[key] = val; return wait({ ok: true, key, luc: 'vừa xong' }); }, async fn(mode) { await wait(0); if (mode === 'anh_viet') return { che: [[0, 0, 86, 1000]], che_gi: ['Điện Thắng Bắc'], giu: [[160, 130, 560, 870], [560, 400, 1000, 600]], canh_bao: ['Giá đọc trên ảnh: 41.490.000đ – anh soát lại'],
       bai: '🎄🔥 GIÁNG SINH LÊN ĐỜI IPHONE 18 PRO MAX!\n📱 iPhone 18 Pro Max – giá chỉ 41.490.000đ\n💰 Trả trước 8,3 triệu – trả 18 tháng chỉ 1.857 triệu/tháng\n👉 Inbox hoặc bình luận "18PM" để nhận báo giá ngay!\n\n💳 Trả chậm 0% lãi suất*\n📍 Điện Máy Xanh 251 Nguyễn Lương Bằng (Ngã 3 Nguyễn Chánh), P. Liên Chiểu, Đà Nẵng\n🗺️ Dẫn đường: https://maps.app.goo.gl/44cs4Fyzo4LKq88q6\n\n#DienMayXanhLienChieu #iPhone18ProMax #DienMayXanh #DaNang' };
       if (mode === 'anh_dang') return { ok: true, url: 'https://www.facebook.com/' }; return { ok: true }; }, async heSoGs() { return { ok: true }; },
     async soGs() { return wait({ ok: true, data: 1, kho: 4 }); }, async soAnh(p) { window.__soAnh = p; return wait({ ok: true, nv: (p.nv || []).length, sent: '' }); }, async gsNoiLai() { },
