@@ -220,6 +220,18 @@ async function real() {
     async ycAdd(hoi, mo_ta) { chk(await sb.from('ai_yc').insert({ hoi, mo_ta })); }, async ycSet(id, p) { chk(await sb.from('ai_yc').update(p).eq('id', id)); },
     async huyViec(v) { let q = sb.from('jobs').update({ status: 'off', off_reason: 'QL huỷ (Trợ lý AI): ' + (v.ly_do || '') }).eq('status', 'todo').ilike('title', '%' + String(v.tim || '').replace(/[%_]/g, '') + '%').gte('day', v.tu).lte('day', v.den || v.tu);
       if (Array.isArray(v.ai) && v.ai.length) q = q.in('staff_id', v.ai); return chk(await q.select('id')).length; },
+    /* 💬 Fanpage Chat: đọc thẳng bảng fp_* (chỉ NV + QL), mọi thao tác qua máy chủ fanpage */
+    async fp(mode, body = {}) { const { data: ss } = await sb.auth.getSession(); let r;
+      try { r = await fetch(SUPABASE_URL + '/functions/v1/fanpage', { method: 'POST', signal: AbortSignal.timeout ? AbortSignal.timeout(120e3) : undefined, headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON, Authorization: 'Bearer ' + (ss.session?.access_token || SUPABASE_ANON) }, body: JSON.stringify({ mode, ...body }) }); } catch (e) { throw new Error('Mạng chập chờn, chưa gửi được. Bấm lại giúp em'); }
+      const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || 'Máy chủ lỗi ' + r.status); return j; },
+    async fpDoc(k, id) { const T = t => sb.from('fp_' + t), cfg = async () => (chk(await T('cfg').select('v').eq('k', 'cfg').maybeSingle()))?.v || {}, tu = addDays(vnDate(), -6);
+      if (k === 'mo') { const [a, b] = await Promise.all([T('khach').select('*').eq('id', id).maybeSingle(), T('tin').select('*').eq('kh', id).order('at', { ascending: false }).limit(80)]); return { k: chk(a), tin: chk(b).reverse() }; }
+      const [c, g] = await Promise.all([cfg(), T('gia').select('*').gte('d', tu).order('d', { ascending: false })]), gia = chk(g), o = { cfg: c, giaCho: gia.filter(x => !x.ok && !x.bad && (!x.t || x.t >= vnDate())).length };
+      if (k === 'tin') { o.khach = chk(await T('khach').select('id,ten,st,boss,nguy,why,phone,cho_tu,by,by_ten,unr,nhap,last_at,last_txt').eq('thu', false).order('last_at', { ascending: false }).limit(80)); o.cho = o.khach.filter(x => x.st === 'wait' || x.st === 'call' || x.unr || x.nhap).length; }
+      if (k === 'gia') { o.gia = gia; o.ts = chk(await T('ts').select('*').order('at', { ascending: false })); }
+      if (k === 'xuka') { const [b, d, t] = await Promise.all([T('bc').select('*').order('day', { ascending: false }).limit(1).maybeSingle(), T('day').select('*').order('id', { ascending: false }), ME.role === 'ql' ? T('tin').select('mid,vai,txt').eq('kh', 'thu_' + ME.id).order('at').limit(200) : { data: [] }]); o.bc = chk(b); o.day = chk(d); o.thu = chk(t); }
+      return o; },
+    async fpCho() { return chk(await sb.from('fp_khach').select('id').eq('thu', false).or('st.in.(wait,call),unr.gt.0,nhap.not.is.null')).length; },
     async nhan(to, title, body, url) { return api.fn('nhan', { to, title, body, url }); },
     async nhacAdd(rows) { chk(await sb.from('nhac').insert(rows)); },
     async canDuyet() { return chk(await sb.from('jobs').select('*').gte('day', addDays(vnDate(), -7)).or('and(ai_status.eq.bad,status.eq.done),and(xin_mien.not.is.null,xin_kq.is.null)').order('day', { ascending: false }).limit(60)); },
@@ -252,6 +264,13 @@ async function real() {
   };
   return api;
 }
+
+const FPD = (() => { const n = Date.now(), at = m => new Date(n - m * 60e3).toISOString(), t = vnDate(); return { cfg: { noi: true, che_do: 'nhap', ten_trang: 'Fanpage mẫu' },
+  khach: [{ id: 'a', ten: 'Trần Thanh Tâm', st: 'wait', why: 'KHÁCH MUỐN MUA: máy giặt LG 9 kg; Địa chỉ: k12 Âu Cơ', phone: '0900 000 456', cho_tu: at(1), tt: { ph: { mua: [{ t: 'máy giặt LG 9 kg', sl: 1 }], dc: 'k12 Âu Cơ', khac: ['Hỏi quà máy giặt'] } }, last_txt: 'lấy 1 cái' }, { id: 'b', ten: 'Minh Tuấn', st: 'ai', nhap: 'Dạ chào anh Tuấn. Shop mở từ 7h30 tới 22h ạ.', last_txt: 'mấy giờ mở cửa', why: '' }, { id: 'c', ten: 'Ngọc Lan', st: 'call', why: 'Hỏi giá máy sấy', phone: '0900 000 128', last_txt: '0900 000 128' }, { id: 'd', ten: 'Thu Hà', st: 'ai', why: '', last_txt: 'Ok em' }],
+  tin: [{ mid: '1', kh: 'a', vai: 'k', txt: 'máy giặt lg 9kg bn em', at: at(6) }, { mid: '2', kh: 'a', vai: 'ai', ten: 'Xuka', txt: 'Dạ chào anh/chị Tâm. Máy giặt LG 9 kg giá 7.490.000đ, áp dụng tới hết 25/12.', at: at(5) }, { mid: '3', kh: 'a', vai: 'k', txt: 'lấy 1 cái, k12 âu cơ 0900000456', at: at(1) }, { mid: '4', kh: 'b', vai: 'k', txt: 'mấy giờ mở cửa', at: at(1) }],
+  gia: [{ id: 1, n: 'Máy giặt LG 9 kg', m: 'FV1409S4W', v: 7490000, f: t, t: addDays(t, 3), d: t, ok: true, url: 'https://www.facebook.com/' }, { id: 2, n: 'iPhone 18 Pro Max 256GB', v: 41490000, f: t, t: null, d: t, ok: false, trich: 'Giá chỉ 41.490.000đ' }, { id: 3, n: 'Robot hút bụi Ecovacs T30C Prime Omni', v: 7990000, f: t, t: addDays(t, 5), d: t, ok: false }],
+  ts: [{ ma: 'FV1409S4W', ten: 'Máy giặt LG 9 kg FV1409S4W', url: 'https://www.dienmayxanh.com/may-giat/lg-fv1409s4w', ok: false, muc: [{ t: 'Cân nặng', v: '62 kg' }, { t: 'Kích thước', v: 'cao 85 cm, ngang 60 cm, sâu 63 cm' }] }],
+  bc: { day: t, so: { khach: 18, xuka: 41, nhanh: 22, tre: 2, muon_mua: 4, con_cho: 1, bao_sai: 1, sua: 2 }, hoi: [{ id: 'h1', ten: 'Minh Tuấn', khach: 'shop có chỗ đậu ô tô ko', xuka: 'Dạ em kiểm tra và báo nhân viên phản hồi anh liền nha.', cau: 'Lần sau khách hỏi chỗ đậu xe thì em trả lời sao ạ?' }] }, day: [{ id: 1, khi: 'chủ nhật có mở không', tra: 'Dạ chủ nhật shop vẫn mở {p} nha.', active: true }], thu: [] }; })();
 
 /* =====================================================================
    Bản xem thử: dữ liệu trong máy (không lưu), số liệu mẫu từ kho số
@@ -421,6 +440,11 @@ async function demo() {
           { title: 'Kiểm kê toàn bộ hàng', icon: '🧾', ai: 'all', day: d, open_hm: '07:30', due_hm: '09:30', proof: 'tick', note: '' }],
         nhac: [{ at: addDays(t, 2) + 'T17:00', ai: 'all', title: 'Kiểm kê ' + d.slice(8) + '/' + d.slice(5, 7), body: 'Chuẩn bị trưng bày, niêm phong kho' }, { at: d0 + 'T17:00', ai: 'all', title: 'Mai 7h30 kiểm kê', body: 'Có mặt đúng giờ' }, { at: d + 'T06:30', ai: ['ql'], title: 'Nộp biên bản kiểm kê trước 12h', body: '' }],
         sua_mau: [], mau_moi: [] }; },
+    async fp(mode, b = {}) { await wait(0, 300); const F = FPD, k = F.khach.find(x => x.id === b.kh);
+      if (mode === 'nhan') Object.assign(k, { st: 'take', by: ME.id, by_ten: ME.ngan, unr: 0, nhap: null }); if (mode === 'xong') Object.assign(k, { st: 'done', by: null, unr: 0, why: '' }); if (mode === 'gui') { F.tin.push({ mid: 'm' + F.tin.length, kh: b.kh, vai: b.nhap ? 'ai' : 'nv', ten: b.nhap ? 'Xuka' : ME.ngan, txt: b.txt, at: new Date().toISOString() }); k.nhap = null; }
+      if (mode === 'gia') Object.assign(F.gia.find(g => g.id === b.id), b.viec === 'sai' ? { bad: true, ok: false } : { v: b.v, f: b.f, t: b.t, ok: true }); if (mode === 'cai') Object.assign(F.cfg, b.p); if (mode === 'danh') F.tin.find(t => t.mid === b.mid).danh = b.d; if (mode === 'ts') { const t = F.ts.find(t => t.ma === b.ma); if (b.xoa) F.ts = F.ts.filter(x => x !== t); else if (t) t.ok = true; else F.ts.unshift({ ...b, ok: true }); }
+      if (mode === 'day') { if (b.tra) F.day.unshift({ id: F.day.length + 1, khi: b.khi, tra: b.tra, active: true }); if (b.id) F.day.find(d => d.id === b.id).active = b.active; if (b.hid) F.bc.hoi.find(h => h.id === b.hid).xong = 1; } if (mode === 'thu') { if (b.moi) F.thu = []; else F.thu.push({ vai: 'k', txt: b.txt }, { vai: 'ai', txt: 'Dạ em kiểm tra và báo nhân viên phản hồi anh/chị liền nha.' }); } return { bai: 5, moi: 0 }; },
+    async fpDoc(k, id) { const F = JSON.parse(JSON.stringify(FPD)); return k === 'mo' ? { k: F.khach.find(x => x.id === id), tin: F.tin.filter(t => t.kh === id) } : { ...F, giaCho: F.gia.filter(g => !g.ok && !g.bad).length, cho: 3 }; }, async fpCho() { return 3; },
     async nhan(to) { return { people: to === 'all' ? 7 : to.length }; },
     async nhacAdd() { },
     async canDuyet() { const t = vnDate(); return J.filter(j => j.day >= addDays(t, -7) && ((j.ai_status === 'bad' && j.status === 'done') || (j.xin_mien && !j.xin_kq))); },
