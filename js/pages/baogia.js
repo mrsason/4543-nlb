@@ -1,0 +1,157 @@
+/* 🧾 Báo giá: file / chữ dán → kiểm lại → PDF + Excel theo mẫu của shop. Nháp và danh sách khách lưu trên máy này. */
+import { api, isDemo } from '../api.js';
+import { S, isQL } from '../state.js';
+import { esc, seg, toast, errMsg, confirmBox, sheet } from '../ui.js';
+import * as G from '../baogia.js';
+
+const LS = 'dmx4543-baogia', LK = 'dmx4543-baogia-kh';
+const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* đầy bộ nhớ: bỏ qua */ } };
+const RONG = () => ({ items: [], mode: null, cust: { n: '', t: '', a: '' }, warn: [], notes: [] });
+const MAU = () => ({ mau: true, mode: 'total', warn: [], notes: [], cust: { n: 'CÔNG TY TNHH KHÁCH HÀNG MẪU', t: '0100000000', a: 'Khu công nghiệp Hòa Khánh, Phường Liên Chiểu, TP Đà Nẵng' },
+  items: [{ n: 'Google Tivi 4K 55 inch (mẫu)', q: 1, p: 8500000, g: 'Máy hút bụi' }, { n: 'Nồi cơm điện tử 1.5 lít (mẫu)', q: 2, p: 3900000, g: 'Bếp điện từ đơn (2 cái)' }, { n: 'Tai nghe Bluetooth chụp tai (mẫu)', q: 3, p: 1650000, g: '' }] });
+/* Thông tin bên bán: phần riêng (điện thoại, tài khoản, người liên hệ) lấy từ Cài đặt máy chủ settings.BAO_GIA, không để trong mã nguồn */
+const CFG = () => ({ ten: 'CHI NHÁNH CÔNG TY CỔ PHẦN ĐẦU TƯ ĐIỆN MÁY XANH', dt: '', mst: '0303217354', lh: 'BP Quản lý', tk: '', nh: '',
+  dk1: 'Giá trên đã bao gồm VAT, chưa bao gồm vật tư phát sinh (nếu có)', dk2: 'Thanh toán bằng chuyển khoản khi nhận hàng', dk3: 'Hàng hóa được bảo hành theo tiêu chuẩn nhà sản xuất và phân phối',
+  dk4: 'Hàng hóa được giao tại 34 tỉnh thành, thời gian sau khi khách hàng thanh toán 8h làm việc của Điện Máy Xanh', ...(S.settings.BAO_GIA || {}) });
+
+const O = [['dt', 'Điện thoại'], ['lh', 'Người liên hệ'], ['mst', 'Mã số thuế bên bán'], ['tk', 'Số tài khoản'], ['nh', 'Ngân hàng'], ['dk1', 'Điều khoản 1'], ['dk2', 'Điều khoản 2'], ['dk3', 'Điều khoản 3'], ['dk4', 'Điều khoản 4']];
+let B = null, TAB = 'file', HIST = [], KQ = null, V = null;
+const luu = () => { if (!B.mau) put(LS, B); };
+const nho = () => { HIST.push(structuredClone(B)); if (HIST.length > 20) HIST.shift(); KQ = null; };
+const q = s => V.querySelector(s);
+
+export async function render(v) {
+  v.innerHTML = ''; V = document.createElement('div'); V.className = 'bg'; v.append(V);   // khung riêng: nút bấm không dính sang trang khác
+  if (!B) { B = get(LS) || (isDemo ? MAU() : RONG()); B.items.forEach(i => { i.q ??= NaN; i.p ??= NaN; }); }
+  ve(); bind(V);
+}
+
+/* ---------------- vẽ ---------------- */
+function ve() {
+  const co = B.items.length;
+  V.innerHTML = `  <section class="card" id="bg-nhap"><div class="band b"><span>1 · Sản phẩm và giá</span></div><div class="cb">
+    ${seg('bg', [['file', 'Từ file Excel'], ['chu', 'Dán chữ']], TAB)}
+    ${TAB === 'file' ? `<label class="pick" id="bg-drop">📄 Chọn file Excel<small>Tự nhận tên, số lượng, giá, khuyến mãi và hình · .xlsx .xls .csv</small><input type="file" id="bg-f" accept=".xlsx,.xls,.xlsm,.csv" hidden></label>
+      <button class="link-btn" id="bg-tai">Tải file nhập mẫu</button>`
+    : `<textarea id="bg-t" rows="4" placeholder="Mỗi dòng 1 món:&#10;Nồi cơm Sunhouse SHD8823 | 2 | 1955000 | Bếp từ"></textarea><p class="mut sm bg-h">Thứ tự: tên | số lượng | giá | quà tặng. Chép thẳng từ bảng Excel cũng được.</p><button class="btn wide" id="bg-dua">Đưa vào danh sách</button>`}
+  </div></section>
+  ${co ? `<section class="card"><div class="band p"><span>2 · Kiểm tra lại · ${co} món</span><button class="bg-ht" id="bg-ht" hidden>↶ Hoàn tác</button></div><div class="cb">
+    ${B.mau ? '<p class="bg-note">Đang hiện 3 món mẫu, tự thay khi nhập file.</p>' : ''}
+    <div id="bg-mode"></div>
+    ${B.notes.length ? `<details class="bg-gc"><summary>💬 File có ${B.notes.length} ghi chú của khách / shop</summary>${B.notes.map(n => `<div><b>${esc(n.sp || 'Ô ' + n.o)}</b>${esc(n.t)}</div>`).join('')}</details>` : ''}
+    <div id="bg-w"></div></div>
+    <div class="bg-ls">${B.items.map(mon).join('')}</div>
+    <div class="cb pp-act"><button class="btn ghost" id="bg-them">+ Thêm món</button><button class="btn ghost danger" id="bg-moi">Làm mới</button></div></section>` : ''}
+  <section class="card"><div class="band g"><span>${co ? 3 : 2} · Công ty khách</span></div><div class="cb">
+    ${(get(LK) || []).length ? `<div class="chips bg-kh">${get(LK).slice(0, 6).map((c, i) => `<button class="chip-b" data-kh="${i}">${esc(gon(c.n))}</button>`).join('')}</div>` : ''}
+    <textarea id="bg-kd" rows="2" placeholder="Dán cả khối: tên công ty, mã số thuế, địa chỉ. App tự tách xuống dưới"></textarea>
+    <label class="fld">Tên công ty<textarea id="bg-cn" data-c="n" rows="1">${esc(B.cust.n)}</textarea></label>
+    <label class="fld">Mã số thuế<input id="bg-ct" data-c="t" inputmode="numeric" autocomplete="off" value="${esc(B.cust.t)}"></label>
+    <label class="fld">Địa chỉ<textarea id="bg-ca" data-c="a" rows="1">${esc(B.cust.a)}</textarea></label></div></section>
+  ${co ? `<section class="card pp-proof"><div class="band g"><span>4 · Xem trước</span><small>Bấm để phóng to</small></div><button class="bg-pv" id="bg-pv" aria-label="Phóng to báo giá"><span class="bg-a4"></span></button></section>` : ''}
+  ${isQL() ? `<details class="card bg-cf"${CFG().dt ? '' : ' open'}><summary>⚙️ Thông tin in trên báo giá</summary><div class="cb"><p class="mut sm">Chỉ quản lý sửa được. Lưu xong áp dụng cho mọi tài khoản.</p>
+    ${O.map(([k, l]) => `<label class="fld">${l}<input data-cf="${k}" value="${esc(CFG()[k])}"></label>`).join('')}<button class="btn wide" id="bg-cfl">Lưu thông tin</button></div></details>` : ''}
+  <div id="bg-kq"></div>
+  ${co ? '<div class="bg-bar" id="bg-bar"></div>' : ''}
+  <input type="file" id="bg-img" accept="image/*" hidden>`;
+  V.querySelectorAll('textarea[rows="1"]').forEach(cao); capNhat();
+}
+const gon = n => n.replace(/^công ty\s*(tnhh|cổ phần|cp)?\s*(mtv|một thành viên)?\s*/i, '') || n;
+const cao = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 3 + 'px'; };
+const mon = (i, k) => `<div class="bg-it" data-i="${k}"><button class="bg-im" data-a="img" aria-label="Hình món ${k + 1}"${i.img ? ` style="background-image:url(${i.img.d})"` : ''}>${i.img ? '' : '+ Hình'}</button>
+  <div class="bg-m"><textarea data-k="n" rows="1" aria-label="Tên món ${k + 1}" placeholder="Tên sản phẩm">${esc(i.n)}</textarea></div><button class="x" data-a="xoa" aria-label="Xoá món ${k + 1}">×</button>
+  <div class="bg-2"><label>Số lượng<input data-k="q" inputmode="numeric" value="${Number.isFinite(i.q) ? i.q : ''}"></label><label><span class="bg-lb"></span><input data-k="p" inputmode="numeric" value="${G.tien(i.p)}"></label></div>
+  <label class="bg-g">Quà tặng<textarea data-k="g" rows="1" placeholder="Không có">${esc(i.g)}</textarea></label><div class="bg-tt"></div></div>`;
+
+/* cập nhật phần tính toán, không vẽ lại ô đang gõ */
+function capNhat() {
+  luu(); if (!B.items.length || !q('#bg-mode')) return; q('#bg-ht').hidden = !HIST.length;
+  const { e, w } = G.kiem(B); if (!CFG().dt || !CFG().tk) e.push({ t: isQL() ? 'Điền thông tin cửa hàng' : 'Quản lý chưa điền thông tin cửa hàng', s: isQL() ? '.bg-cf' : '#bg-bar' });
+  const nhieu = B.items.some(i => i.q > 1), biet = B.mode || !nhieu;
+  const x = B.items.find(i => i.q > 1 && G.dung.p(i));
+  q('#bg-mode').innerHTML = !nhieu ? '' : `<div class="bg-md${B.mode ? '' : ' can'}"><b>Giá đang ghi là giá gì?</b><div class="bg-2">
+    <button data-md="unit" aria-pressed="${B.mode === 'unit'}"><b>Giá 1 cái</b>${x ? `<small>${x.q} cái thành ${G.tien(x.p * x.q)}đ</small>` : ''}</button>
+    <button data-md="total" aria-pressed="${B.mode === 'total'}"><b>Giá tổng</b>${x ? `<small>mỗi cái ${G.tien(x.p / x.q)}đ</small>` : ''}</button></div>
+    ${x ? `<small class="mut">Ví dụ: ${esc(x.n)}, số lượng ${x.q}, giá ghi ${G.tien(x.p)}đ</small>` : ''}</div>`;
+  q('#bg-w').innerHTML = [...(B.warn || []), ...w].map(t => `<p class="bg-wn">${esc(t)}</p>`).join('');
+  V.querySelectorAll('.bg-it').forEach((d, k) => { const i = B.items[k], ok = G.dung.q(i) && G.dung.p(i);
+    d.querySelector('.bg-lb').textContent = B.mode === 'total' && i.q > 1 ? `Giá tổng ${i.q} cái` : !biet && i.q > 1 ? 'Giá' : 'Giá 1 cái';
+    d.querySelector('[data-k=q]').classList.toggle('loi', !G.dung.q(i)); d.querySelector('[data-k=p]').classList.toggle('loi', !G.dung.p(i)); d.querySelector('[data-k=n]').classList.toggle('loi', !G.clean(i.n));
+    d.querySelector('.bg-tt').textContent = ok && biet && i.q > 1 ? `${i.q} × ${G.tien(G.donGia(B, i))}đ = ${G.tien(G.thanhTien(B, i))}đ` : ''; });
+  q('#bg-pv .bg-a4').innerHTML = to(biet); tiLe(q('#bg-pv'));
+  q('#bg-bar').innerHTML = `<div><small>${biet && !e.length ? `${B.items.reduce((a, i) => a + i.q, 0)} sản phẩm · Tổng cộng` : biet ? 'Tạm tính' : 'Tổng cộng'}</small><b>${biet && Number.isFinite(G.tong(B)) ? G.tien(G.tong(B)) + 'đ' : '…'}</b></div>
+    ${e.length ? `<button class="btn bg-loi" data-toi="${esc(e[0].s)}"><span>${esc(e[0].t)}</span>${e.length > 1 ? `<small>và ${e.length - 1} chỗ nữa</small>` : ''}</button>` : `<button class="btn ghost" data-x="xlsx">Excel</button><button class="btn" data-x="pdf">Xuất PDF</button>`}`;
+  if (!KQ) q('#bg-kq').innerHTML = '';
+}
+/* tờ báo giá, dựng ở bề rộng A4 thật rồi thu nhỏ */
+function to(biet) {
+  const c = CFG(), k = B.cust, pic = B.items.some(i => i.img), m = v => biet && Number.isFinite(v) ? G.tien(v) : '';
+  return `<span class="t"><span class="h"><span><b class="l">${esc(c.ten)}</b>Điện thoại: ${esc(c.dt)}<br>Mã số thuế: ${esc(c.mst)}</span><img src="${G.LOGO_URL}" alt=""></span>
+  <span class="bgb w">Kính gửi Quý khách:</span><span class="kh"><i>Đơn vị:</i><b>${esc(k.n)}</b><i>Ngày báo giá:</i><i>Địa chỉ:</i><b>${esc(k.a)}</b><i>Hiệu lực đến:</i><i>Mã số thuế:</i><b>${esc(k.t)}</b></span>
+  <span class="r bgh"><b>STT</b><b>TÊN SẢN PHẨM</b><b>SỐ LƯỢNG</b><b>ĐƠN GIÁ (VNĐ)</b><b>THÀNH TIỀN (VNĐ)</b></span>
+  ${B.items.map((i, n) => `<span class="r${pic ? ' p' : ''}"><b>${n + 1}</b><b class="n">${pic ? `<span class="im">${i.img ? `<img src="${i.img.d}" alt="">` : ''}</span>` : ''}<span>${esc(i.n)}${i.g ? `<em>Quà tặng: ${esc(i.g)}</em>` : ''}</span></b><b>${Number.isFinite(i.q) ? i.q : ''}</b><b>${m(G.donGia(B, i))}</b><b class="e">${m(G.thanhTien(B, i))}</b></span>`).join('')}
+  <span class="r tg"><b>TỔNG CỘNG:</b><b class="e">${m(G.tong(B))}</b></span><span class="bgb">Các điều khoản lưu ý:</span><span class="dk">${[1, 2, 3, 4].map(n => `${n}. ${esc(c['dk' + n])}`).join('<br>')}</span>
+  <span class="lh">Nếu quý khách cần hỗ trợ thêm thông tin, vui lòng liên hệ với ${esc(c.lh)}<br>Số điện thoại: ${esc(c.dt)}<br>Số tài khoản Công Ty Cổ Phần Đầu Tư Điện Máy Xanh: ${esc(c.tk)}<br>Ngân hàng: ${esc(c.nh)}</span>
+  <span class="lh"><b><em>Cảm ơn Quý Khách đã cộng tác với Điện Máy Xanh.</em></b><br>Đại diện cửa hàng ký đóng dấu:</span></span>`;
+}
+function tiLe(o) { const a = o?.querySelector('.bg-a4'); if (!a) return; const s = getComputedStyle(o), k = (o.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)) / 794; a.style.transform = `scale(${k})`; a.style.marginBottom = `${a.offsetHeight * (k - 1)}px`; }
+addEventListener('resize', () => V?.isConnected && tiLe(V.querySelector('#bg-pv')));
+
+/* ---------------- nhập ---------------- */
+function nhan(r, tu) { nho(); const kh = B.mau ? RONG().cust : B.cust;
+  B = { items: r.items.map(({ row, ...x }) => x), mode: r.mode, cust: kh, warn: r.warn, notes: r.notes }; ve(); toast(`Đã đọc ${B.items.length} món từ ${tu}`, 'ok');
+  q('#bg-mode').closest('.card').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
+async function docF(f) { if (!f) return; const p = q('#bg-drop'); if (p) p.firstChild.textContent = '⏳ Đang đọc file…';
+  try { nhan(await G.docFile(f), 'file'); } catch (e) { toast(errMsg(e), 'err'); if (p?.isConnected) p.firstChild.textContent = '📄 Chọn file Excel'; } }
+
+/* ---------------- xuất ---------------- */
+function ketQua(f) {
+  if (KQ?.url) URL.revokeObjectURL(KQ.url); const url = URL.createObjectURL(f); KQ = { f, url };
+  const share = navigator.canShare && navigator.canShare({ files: [f] }), o = q('#bg-kq');
+  o.innerHTML = `<div class="pp-ok bg-ok"><b>✅ ${esc(f.name)}</b><div class="pp-2b">${share ? '<button class="btn" data-share>📤 Gửi / In / Lưu</button>' : ''}<a class="btn ${share ? 'ghost' : ''}" href="${url}" download="${esc(f.name)}">⬇️ Tải về</a>${f.type.includes('pdf') ? `<a class="btn ghost bg-mo" href="${url}" target="_blank" rel="noopener">👁️ Mở xem</a>` : ''}</div></div>`;
+  o.scrollIntoView({ block: 'center' });
+}
+async function xuat(kieu, b) {
+  const t = b.textContent; b.disabled = true; b.textContent = 'Đang tạo…';
+  try {
+    const bl = await (kieu === 'pdf' ? G.taoPdf : G.taoExcel)(B, CFG());
+    if (!B.mau) put(LK, [{ ...B.cust }, ...(get(LK) || []).filter(c => G.plain(c.n) !== G.plain(B.cust.n))].slice(0, 60));
+    ketQua(new File([bl], G.tenFile(B) + '.' + kieu, { type: bl.type || 'application/pdf' }));
+  } catch (e) { console.error(e); toast(errMsg(e), 'err'); }
+  b.disabled = false; b.textContent = t;
+}
+
+let anhCho = 0;
+function bind(v) {
+  v.onclick = async e => { const T = s => e.target.closest(s); let t;
+    if (t = T('[data-seg] button')) { TAB = t.dataset.v; return ve(); }
+    if (T('#bg-dua')) { try { return nhan(G.docChu(q('#bg-t').value), 'chữ dán'); } catch (x) { return toast(q('#bg-t').value.trim() ? errMsg(x) : 'Chưa dán nội dung', 'err'); } }
+    if (T('#bg-tai')) { try { return ketQua(new File([await G.fileMau()], 'Mau_nhap_san_pham.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); } catch (x) { return toast(errMsg(x), 'err'); } }
+    if (t = T('[data-md]')) { nho(); B.mode = t.dataset.md; return capNhat(); }
+    if (T('#bg-ht')) { B = HIST.pop(); KQ = null; ve(); return toast('Đã hoàn tác'); }
+    if (T('#bg-them')) { nho(); B.mau = false; B.items.push({ n: '', q: 1, p: NaN, g: '' }); ve(); return q('.bg-it:last-child [data-k=n]').focus(); }
+    if (T('#bg-moi')) { if (await confirmBox('Xoá danh sách và khách đang nhập để làm báo giá mới?', 'Làm mới')) { nho(); B = RONG(); put(LS, B); ve(); scrollTo(0, 0); } return; }
+    if (t = T('[data-a=xoa]')) { nho(); B.mau = false; B.items.splice(+t.closest('[data-i]').dataset.i, 1); ve(); return toast('Đã xoá 1 món. Bấm Hoàn tác nếu lỡ tay'); }
+    if (t = T('[data-a=img]')) { anhCho = +t.closest('[data-i]').dataset.i; return q('#bg-img').click(); }
+    if (t = T('[data-kh]')) { B.cust = { ...get(LK)[+t.dataset.kh] }; KQ = null; return ve(); }
+    if (t = T('#bg-cfl')) { const c = { ...(S.settings.BAO_GIA || {}) }; V.querySelectorAll('[data-cf]').forEach(i => c[i.dataset.cf] = G.clean(i.value)); t.disabled = true;
+      try { await api.setSetting('BAO_GIA', c); S.settings.BAO_GIA = c; KQ = null; ve(); toast('Đã lưu thông tin báo giá', 'ok'); } catch (x) { toast(errMsg(x), 'err'); t.disabled = false; } return; }
+    if (t = T('[data-toi]')) { const o = q(t.dataset.toi); if (!o) return; if (o.matches('details')) o.open = true; o.scrollIntoView({ block: 'center' }); if (o.matches('input,textarea')) o.focus({ preventScroll: true }); o.classList.remove('nhay'); void o.offsetWidth; o.classList.add('nhay'); return; }
+    if (t = T('[data-x]')) return xuat(t.dataset.x, t);
+    if (T('[data-share]')) return navigator.share({ files: [KQ.f], title: KQ.f.name }).catch(() => {});
+    if (T('#bg-pv')) { const s = sheet(`<div class="scroll bg-to"><span class="bg-a4">${q('#bg-pv .bg-a4').innerHTML}</span></div>`, { title: 'Báo giá' }); return s; }
+  };
+  v.oninput = e => { const t = e.target, i = B.items[t.closest('[data-i]')?.dataset.i]; if (t.matches('textarea[rows="1"]')) cao(t); KQ = null;
+    if (t.id === 'bg-kd') { if (!/\n/.test(t.value.trim())) return; B.cust = G.parseCust(t.value); ['n', 't', 'a'].forEach(k => { const o = q(`[data-c=${k}]`); o.value = B.cust[k]; if (k !== 't') cao(o); }); t.value = ''; toast('Đã tách thông tin công ty', 'ok'); }
+    else if (t.dataset.c) B.cust[t.dataset.c] = t.dataset.c === 't' ? t.value.trim() : t.value.replace(/\n/g, ' ');
+    else if (i && t.dataset.k) i[t.dataset.k] = /[qp]/.test(t.dataset.k) ? G.num(t.value) : t.value.replace(/\n/g, ' '); else return;
+    if (B.mau && i) B.mau = false; capNhat(); };
+  v.onfocusin = e => { if (e.target.dataset?.k && e.target.dataset.moc !== '1') { e.target.dataset.moc = '1'; nho(); } };
+  v.addEventListener('focusin', v.onfocusin);
+  v.onchange = async e => { const t = e.target;
+    if (t.id === 'bg-f') { const f = t.files[0]; t.value = ''; return docF(f); }
+    if (t.id === 'bg-img') { const f = t.files[0]; t.value = ''; if (!f) return; const im = await G.shrink(f); if (!im) return toast('Không đọc được hình này', 'err'); nho(); B.items[anhCho].img = im; return ve(); }
+    if (t.dataset.k === 'p') { const i = B.items[t.closest('[data-i]').dataset.i]; if (G.dung.p(i)) t.value = G.tien(i.p); } };
+  v.ondragover = e => { if (q('#bg-nhap')) e.preventDefault(); }; v.ondrop = e => { if (!q('#bg-nhap') || !e.dataTransfer.files[0]) return; e.preventDefault(); docF(e.dataTransfer.files[0]); };
+}

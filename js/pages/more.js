@@ -13,11 +13,13 @@ export async function render(v) {
     ${item('#ttkh', '⭐', 'Trải nghiệm KH', 'Chính sách')}
     ${item('#tthoc', '📘', 'Học nghiệp vụ', 'Tiến độ')}
     ${item('#tthoi', '💬', 'Hỏi nghiệp vụ', 'Ôn lại')}
+    ${item('#baogia', '🧾', 'Báo giá', 'Khách công ty')}
     ${item('#notif', '🔔', 'Thông báo')}
   </div></section>`;
   else h += `<section class="card"><div class="mlist">
     ${item('#notif', '🔔', 'Thông báo', 'Xem lại 30 ngày, bật/tắt')}
     ${item('#popup', '🏷️', 'In Popup', 'In bảng giá, popup khuyến mãi')}
+    ${item('#baogia', '🧾', 'Báo giá', 'Khách công ty, xuất PDF + Excel')}
     ${item('#kd', '📈', 'Kinh doanh', 'Khách hàng theo khu, cơ hội tháng, DT quy đổi')}
     ${isQL() ? item('#lich', '🗓️', 'Lịch làm việc tuần', 'NV + PG') : ''}
     ${isPG() ? item('#dt', '💰', 'Doanh thu siêu thị') : item('#dt/hang/cm', '🎯', 'Cam kết doanh thu')}
