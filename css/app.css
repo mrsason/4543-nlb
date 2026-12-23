@@ -684,7 +684,7 @@ body:has(.bg-bar) .toast{bottom:calc(var(--tab) + 98px + env(safe-area-inset-bot
 .cn-tien{color:#c0392b;font-size:16px}
 
 /* 💬 Fanpage Chat */
-.fp-h{display:flex;align-items:center;gap:10px;margin:2px 0 12px}.fp-h>div{flex:1;min-width:0}.fp-h b{display:block;font-size:17px}.fp-h small{color:var(--mut);font-size:12.5px}.fp-xk{background:#a31f4b!important}.fp-xk b{font-size:.78em!important;color:#fff}
+.fp-h{display:flex;align-items:center;gap:10px;margin:2px 0 12px}.fp-h>div{flex:1;min-width:0}.fp-h b{display:block;font-size:17px}.fp-h small{color:var(--mut);font-size:12.5px}.fp-xk{width:46px;height:46px;border-radius:50%;flex:none;display:block}.fp-xs{width:20px;height:20px;border-radius:50%;vertical-align:-5px;margin-right:5px}
 .fp-t{display:inline-block;flex:none;max-width:46%;font-size:12.5px;font-weight:700;padding:4px 9px;border-radius:10px;background:var(--nabg);color:var(--na);text-align:center}.fp-t.ok{background:var(--okbg);color:var(--ok)}.fp-t.mid{background:var(--midbg);color:var(--mid)}.fp-t.low{background:var(--lowbg);color:var(--low)}
 .fp-s button{padding:9px 5px;font-size:13.5px}
 .fp-i{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;padding:11px 0;border-top:1px solid #edf1f6;color:inherit;font:inherit;min-height:56px}.fp-i:first-child{border-top:0}.fp-i>div{flex:1;min-width:0}.fp-i b{display:block;font-size:15px;overflow-wrap:anywhere}.fp-i small{color:var(--mut);font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.fp-i .av b{display:inline;font-size:inherit}
