@@ -27,7 +27,7 @@ export function jobCard(j, { who = false } = {}) {
   const st = stateOf(j);
   return `<button class="job ${st.k}" data-job="${j.id}">
     <span class="ji">${esc(j.icon || '📌')}</span>
-    <span class="jt"><b>${esc(j.title)}</b><small>${who ? esc(nameOf(j.staff_id)) + ' · ' : ''}${j.grp ? '👥 Cả ca · ' : ''}${j.proof === 'photo' ? '📷 Ảnh' : '☑️ Bấm xong'} · Hạn ${vnHM(j.due_at)}</small></span>
+    <span class="jt"><b>${esc(j.title)}</b><small>${who ? esc(nameOf(j.staff_id)) + ' · ' : ''}${j.grp ? (rieng(j) ? '👥 Làm chung · ' : '👥 Cả ca · ') : ''}${j.proof === 'photo' ? '📷 Ảnh' : '☑️ Bấm xong'} · Hạn ${vnHM(j.due_at)}</small></span>
     <span class="chip ${st.c}">${esc(st.t)}</span></button>`;
 }
 
@@ -53,6 +53,7 @@ async function baiShare(el, fb) {
 }
 
 /* ---------- 📋 phiếu nộp chung: các việc chung ca cùng nhóm nằm trên 1 màn, mỗi việc vẫn nộp + tính hạn + AI soát riêng ---------- */
+const rieng = j => String(j.grp || '').startsWith('rieng:');   // việc cố định có chỉ định người
 export const chungCa = L => L.filter(j => j.grp && j.status === 'todo' && j.proof === 'photo' && j.min_photos > 0 && isPending(j));
 export const nhomPhieu = L => { const g = {}; chungCa(L).forEach(j => (g[j.nhom || 'Việc chung ca'] ||= []).push(j)); return Object.fromEntries(Object.entries(g).filter(([, x]) => x.length > 1)); };
 export async function openPhieu(nhom, day, after) {
@@ -99,7 +100,7 @@ async function moViec(j, after) {
   const photos = (j.photos || []).map(p => `<img src="${esc(p.u)}" data-z="${esc(p.u)}" alt="ảnh">`).join('');
   const head = `<div class="jh"><span class="ji big">${esc(j.icon || '📌')}</span><div><b>${esc(j.title)}</b>
     <div class="mut">${esc(nameOf(j.staff_id))} · Mở ${vnHM(j.open_at)} · Hạn ${when(j.due_at)}</div></div><span class="chip ${st.c}">${esc(st.t)}</span></div>
-    ${j.grp ? `<div class="note grp">👥 <b>Việc chung của ca</b>${mates.length ? ': ' + mates.map(esc).join(', ') : ''}. Chỉ cần 1 người nộp ảnh là xong cho cả ca.</div>` : ''}
+    ${j.grp ? `<div class="note grp">👥 <b>${rieng(j) ? 'Việc chung' : 'Việc chung của ca'}</b>${mates.length ? ': ' + mates.map(esc).join(', ') : ''}. Chỉ cần 1 người ${j.proof === 'photo' ? 'nộp ảnh' : 'bấm xong'} là xong cho ${rieng(j) ? 'mọi người được giao' : 'cả ca'}.</div>` : ''}
     ${j.note ? `<div class="note">${esc(j.note).replace(/\n/g, '<br>')}</div>` : ''}
     ${j.ql_yc ? `<div class="note yc">✍️ <b>Quản lý nhận xét${j.ql_yc_at ? ' ' + vnHM(j.ql_yc_at) : ''}:</b> ${esc(j.ql_yc).replace(/\n/g, '<br>')}${j.status !== 'done' ? '<br><small>Sửa đúng theo nhận xét rồi nộp lại.</small>' : ''}</div>` : ''}
     ${j.status !== 'done' && j.status !== 'off' ? '<div id="ycc"></div>' : ''}
@@ -202,7 +203,7 @@ function yeuCauBox(j, box, sh, after) {
   f.innerHTML = `<textarea rows="3" placeholder="Chỗ nào sai, cần làm thế nào cho đúng… (vd: chưa lau sàn góc trái, ảnh phải thấy toàn quầy)"></textarea>
     <label class="yc-c"><input type="checkbox" checked> Bắt nộp lại (hạn thêm 1 giờ)</label>
     <button class="btn wide">📨 Gửi nhân viên</button>
-    <p class="mut sm">Nhận xét gửi thẳng tới ${j.grp ? 'các bạn trong ca' : esc(nameOf(j.done_by || j.staff_id))}. AI ghi nhớ để soát kỹ lỗi này ở việc này từ lần sau.</p>`;
+    <p class="mut sm">Nhận xét gửi thẳng tới ${j.grp ? (rieng(j) ? 'các bạn làm chung' : 'các bạn trong ca') : esc(nameOf(j.done_by || j.staff_id))}. AI ghi nhớ để soát kỹ lỗi này ở việc này từ lần sau.</p>`;
   box.querySelector('.yc-b').after(f); const ta = f.querySelector('textarea'); ta.focus();
   const bt = f.querySelector('button');
   bt.onclick = async () => { const t = ta.value.trim(); if (!t) return toast('Nhập nhận xét trước'); const lai = f.querySelector('input').checked;

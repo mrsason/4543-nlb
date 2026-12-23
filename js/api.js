@@ -415,7 +415,7 @@ async function demo() {
     async jobsBy(f) { return J.filter(j => j.day >= f.from && (!f.cat || [].concat(f.cat).includes(j.cat)) && (!f.staff || j.staff_id === f.staff)); },
     async bbLuu(staff, from, to, files, onStep) { const out = [...files].map((f, i) => ({ staff_id: staff, from_d: from, to_d: to, u: URL.createObjectURL(f), f: 'demo' + i, dir: 'demo', mt: f.type === 'application/pdf' ? 'pdf' : 'jpg' })); BBL.push(...out); onStep && onStep(files.length, files.length); return out; },
     async bbList(from) { return BBL.filter(x => x.from_d === from); },
-    async templates() { return T; }, async saveTemplate(t) { if (t.id) Object.assign(T.find(x => x.id === t.id), t); else T.push({ ...t, id: T.length + 1 }); }, async deleteTemplate(id) { T.splice(T.findIndex(t => t.id === id), 1); },
+    async templates() { return T; }, async saveTemplate(t) { if (t.id) Object.assign(T.find(x => x.id === t.id), t); else T.push({ ...t, id: Math.max(0, ...T.map(x => x.id)) + 1 }); }, async deleteTemplate(id) { T.splice(T.findIndex(t => t.id === id), 1); },
     async routes() { return routes; },
     async baiList() { return BAI; },
     async sinhNhat() { return [{ id: 'nv4', ten: 'Nhân viên D', ngan: 'Dũng', role: 'nv', dm: '19/12' }]; },
