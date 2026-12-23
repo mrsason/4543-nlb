@@ -170,10 +170,10 @@ const NHOM = ['Vào ca', 'Đầu ca sáng', 'Hằng ngày', 'Đầu ca chiều',
 async function mau(w) {
   const T = await api.templates();
   const by = {}; T.forEach(t => (by[t.nhom || 'Hằng ngày'] ||= []).push(t));
-  w.innerHTML = `<p class="mut sm">Tool tự giao các việc này đúng ngày. <b>👥 Cả ca</b> = giao cho người làm ca đó (theo lịch tuần), 1 người nộp ảnh là xong. <b>👤 Mỗi người</b> = ai đi làm cũng phải nộp (OFF tự miễn). Nhắc trước hạn 60 phút.</p>` +
+  w.innerHTML = `<p class="mut sm">Tool tự giao các việc này đúng ngày. <b>👥 Cả ca</b> = giao cho người làm ca đó (theo lịch tuần), 1 người nộp ảnh là xong. <b>👤 Mỗi người</b> = ai đi làm cũng phải nộp (OFF tự miễn). <b>🎯 Chỉ định</b> = chỉ giao cho người được chọn. Nhắc trước hạn 60 phút.</p>` +
     Object.keys(by).sort((a, b) => ((NHOM.indexOf(a) + 1 || 9) - (NHOM.indexOf(b) + 1 || 9))).map(k => `<div class="jg-h" style="margin-top:14px">${esc(k)}</div>` + by[k].map(t => `<button class="tpl ${t.active ? '' : 'dim'}" data-t="${t.id}"><span class="ji">${esc(t.icon)}</span><span><b>${esc(t.title)}</b>
       <small>${t.open_hm}–${t.due_hm} · ${t.dows.length === 7 ? 'Hằng ngày' : t.dows.map(d => DOW[d]).join(' ')}${t.active ? '' : ' · Đang tắt'}</small>
-      <span class="tchips"><span>${t.scope === 'shift' ? '👥 Cả ca' + (t.slots ? ' ' + t.slots.join(', ') : '') : '👤 Mỗi người'}</span><span>${t.who === 'all' ? 'NV + PG' : t.who === 'nv' ? 'NV' : t.who === 'ql' ? 'Quản lý' : 'PG'}</span>${t.ai_check ? '<span>🤖 AI xem ảnh</span>' : ''}</span></span><i>›</i></button>`).join('')).join('') +
+      <span class="tchips">${t.staff_ids?.length ? `<span class="cd">🎯 ${t.staff_ids.map(x => esc(nameOf(x))).join(', ')}</span><span>${t.scope === 'shift' && t.staff_ids.length > 1 ? '1 người nộp là xong' : 'Mỗi người nộp'}</span>` : `<span>${t.scope === 'shift' ? '👥 Cả ca' + (t.slots ? ' ' + t.slots.join(', ') : '') : '👤 Mỗi người'}</span><span>${t.who === 'all' ? 'NV + PG' : t.who === 'nv' ? 'NV' : t.who === 'ql' ? 'Quản lý' : 'PG'}</span>`}${t.ai_check ? '<span>🤖 AI xem ảnh</span>' : ''}</span></span><i>›</i></button>`).join('')).join('') +
     `<button class="btn wide" data-t="new">➕ Thêm việc cố định</button>`;
   w.onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; tplForm(b.dataset.t === 'new' ? null : T.find(x => x.id == b.dataset.t), () => mau(w)); };
 }
@@ -183,9 +183,11 @@ function tplForm(t, after) {
   const sh = sheet(`<label class="fl">Tên việc</label><input id="a1" value="${esc(t.title)}">
     <div class="icons">${ICONS.concat(['⛔', '🌙', '🚚', '🔧', '📋']).map(i => `<button class="${i === t.icon ? 'on' : ''}" data-ic="${i}">${i}</button>`).join('')}</div>
     <label class="fl">Nhóm</label><select id="a0">${NHOM.map(n => `<option ${n === (t.nhom || 'Hằng ngày') ? 'selected' : ''}>${n}</option>`).join('')}</select>
-    <label class="fl">Ai làm</label>${segB('a2', [['nv', 'Chỉ NV'], ['all', 'NV + PG'], ['pg', 'Chỉ PG'], ['ql', 'Quản lý']], t.who)}
+    <label class="fl">Ai làm</label>${segB('a2', [['nv', 'Chỉ NV'], ['all', 'NV + PG'], ['pg', 'Chỉ PG'], ['ql', 'Quản lý'], ['rieng', '🎯 Chọn người']], t.staff_ids?.length ? 'rieng' : t.who)}
+    <div id="arieng" ${t.staff_ids?.length ? '' : 'hidden'}><div class="pick-ppl">${workers().filter(s => s.role !== 'tt').map(s => `<label><input type="checkbox" value="${s.id}" ${(t.staff_ids || []).includes(s.id) ? 'checked' : ''}><span>${avatar(s.ngan, s.id)}${esc(s.ngan)}</span></label>`).join('')}</div>
+      <p class="mut sm">Chỉ những người được chọn nhận việc này, không xét ca. Ai có lịch OFF hôm đó thì được miễn.</p></div>
     <label class="fl">Cách hoàn tất</label>${segB('ascope', [['shift', '👥 1 người trong ca'], ['each', '👤 Mỗi người']], t.scope || 'each')}
-    <div id="aslots" ${t.scope === 'shift' ? '' : 'hidden'}><label class="fl">Giao cho người làm ca (HRM)</label><div class="dows">${[1, 2, 3, 4, 5, 6].map(d => `<label><input type="checkbox" value="${d}" ${(t.slots || []).includes(d) ? 'checked' : ''}><span>Ca ${d}</span></label>`).join('')}</div>
+    <div id="aslots" ${t.scope === 'shift' && !t.staff_ids?.length ? '' : 'hidden'}><label class="fl">Giao cho người làm ca (HRM)</label><div class="dows">${[1, 2, 3, 4, 5, 6].map(d => `<label><input type="checkbox" value="${d}" ${(t.slots || []).includes(d) ? 'checked' : ''}><span>Ca ${d}</span></label>`).join('')}</div>
       <p class="mut sm">Ca 1 7:30–9 · 2 9–12 · 3 12–15 · 4 15–18 · 5 18–21 · 6 21–22. Không ai khớp ca → giao mọi người đi làm hôm đó.</p></div>
     <label class="fl">Ngày trong tuần</label><div class="dows">${[1, 2, 3, 4, 5, 6, 7].map(d => `<label><input type="checkbox" value="${d}" ${t.dows.includes(d) ? 'checked' : ''}><span>${DOW[d]}</span></label>`).join('')}</div>
     <div class="row2"><div><label class="fl">Mở nộp / nhắc việc lúc</label><input id="a3" type="time" value="${t.open_hm}"></div><div><label class="fl">Hạn</label><input id="a4" type="time" value="${t.due_hm}"></div></div>
@@ -197,22 +199,25 @@ function tplForm(t, after) {
     <label class="fl">Link</label><input id="a8" value="${esc(t.link || '')}">
     <label class="sw"><input type="checkbox" id="a9" ${t.active ? 'checked' : ''}> Đang dùng</label>
     <div class="row2">${t.id ? '<button class="btn ghost danger" id="ad">Xoá</button>' : '<span></span>'}<button class="btn" id="as">Lưu</button></div>
-    <p class="mut sm">Đổi giờ áp dụng từ ngày mai (việc hôm nay đã tạo giữ nguyên).</p>`, { title: t.id ? 'Sửa việc cố định' : 'Việc cố định mới' });
-  let icon = t.icon, who = t.who, scope = t.scope || 'each', pf = t.proof === 'tick' ? 'tick' : 'photo';
+    <p class="mut sm" id="adoi"></p>`, { title: t.id ? 'Sửa việc cố định' : 'Việc cố định mới' });
+  let icon = t.icon, who = t.staff_ids?.length ? 'rieng' : t.who, scope = t.scope || 'each', pf = t.proof === 'tick' ? 'tick' : 'photo';
+  const doi = () => { const r = who === 'rieng'; sh.el.querySelector('#arieng').hidden = !r; sh.el.querySelector('#aslots').hidden = r || scope !== 'shift'; sh.el.querySelector('#ascope [data-v=shift]').textContent = r ? '👥 1 người nộp là xong' : '👥 1 người trong ca'; sh.el.querySelector('#adoi').textContent = r ? 'Đổi người áp dụng ngay hôm nay nếu chưa quá hạn. Đổi giờ áp dụng từ ngày mai.' : 'Đổi giờ áp dụng từ ngày mai (việc hôm nay đã tạo giữ nguyên).'; };
+  doi();
   sh.el.addEventListener('click', e => { if (e.target.closest('[data-ic],#a2 button,#apf button,#ascope button')) sh.dirty(); const ic = e.target.closest('[data-ic]'); if (ic) { icon = ic.dataset.ic; sh.el.querySelectorAll('[data-ic]').forEach(b => b.classList.toggle('on', b === ic)); }
-    const wv = e.target.closest('#a2 button'); if (wv) { who = wv.dataset.v; sh.el.querySelectorAll('#a2 button').forEach(b => b.classList.toggle('on', b === wv)); }
+    const wv = e.target.closest('#a2 button'); if (wv) { who = wv.dataset.v; sh.el.querySelectorAll('#a2 button').forEach(b => b.classList.toggle('on', b === wv)); doi(); }
     const pb = e.target.closest('#apf button'); if (pb) { pf = pb.dataset.v; sh.el.querySelectorAll('#apf button').forEach(b => b.classList.toggle('on', b === pb)); }
-    const sv = e.target.closest('#ascope button'); if (sv) { scope = sv.dataset.v; sh.el.querySelectorAll('#ascope button').forEach(b => b.classList.toggle('on', b === sv)); sh.el.querySelector('#aslots').hidden = scope !== 'shift'; } });
+    const sv = e.target.closest('#ascope button'); if (sv) { scope = sv.dataset.v; sh.el.querySelectorAll('#ascope button').forEach(b => b.classList.toggle('on', b === sv)); doi(); } });
   sh.el.querySelector('#as').onclick = async () => {
-    const mn = pf === 'photo' ? 1 : 0; const slots = [...sh.el.querySelectorAll('#aslots input:checked')].map(i => +i.value);
-    const x = { ...(t.id ? { id: t.id } : {}), title: sh.el.querySelector('#a1').value.trim(), icon, who, scope, slots: scope === 'shift' && slots.length ? slots : null, nhom: sh.el.querySelector('#a0').value,
+    const rieng = who === 'rieng', chon = [...sh.el.querySelectorAll('#arieng input:checked')].map(i => i.value); if (rieng && !chon.length) return toast('Chọn ít nhất 1 người', 'err');
+    const vai = chon.map(id => workers().find(s => s.id === id)?.role), mn = pf === 'photo' ? 1 : 0; const slots = [...sh.el.querySelectorAll('#aslots input:checked')].map(i => +i.value);
+    const x = { ...(t.id ? { id: t.id } : {}), title: sh.el.querySelector('#a1').value.trim(), icon, who: !rieng ? who : vai.every(v => v === 'pg') ? 'pg' : vai.includes('pg') ? 'all' : 'nv', staff_ids: rieng ? chon : null, scope, slots: !rieng && scope === 'shift' && slots.length ? slots : null, nhom: sh.el.querySelector('#a0').value,
       open_hm: sh.el.querySelector('#a3').value || '00:00', due_hm: sh.el.querySelector('#a4').value || '21:00', proof: pf, min_photos: mn, max_photos: mn ? (t.id && t.max_photos ? t.max_photos : 20) : 0,
       note: sh.el.querySelector('#a7').value.trim() || null, link: sh.el.querySelector('#a8').value.trim() || null, active: sh.el.querySelector('#a9').checked,
       ai_check: sh.el.querySelector('#aai').checked, ai_hint: sh.el.querySelector('#ah').value.trim() || null,
       cat: t.id ? t.cat : icon === '🧹' ? 'vesinh' : icon === '📣' ? 'share' : scope === 'shift' ? 'ca' : 'khac' };
     x.dows = [...new Set([...sh.el.querySelectorAll('.dows')].filter(d => !d.closest('#aslots')).flatMap(d => [...d.querySelectorAll('input:checked')].map(i => +i.value)))];
     if (!x.title || !x.dows.length) return toast('Nhập tên và chọn ngày', 'err');
-    try { await api.saveTemplate(x); toast('Đã lưu', 'ok'); sh.close(); after(); } catch (e) { toast(errMsg(e), 'err'); }
+    try { await api.saveTemplate(x); if (rieng || t.staff_ids?.length) await api.generate(vnDate()); toast(rieng ? 'Đã lưu, giao cho ' + chon.map(nameOf).join(', ') : 'Đã lưu', 'ok'); sh.close(); after(); } catch (e) { toast(errMsg(e), 'err'); }
   };
   const del = sh.el.querySelector('#ad'); if (del) del.onclick = async () => { if (!await confirmBox('Xoá việc cố định này? Việc đã giao giữ nguyên.', 'Xoá')) return; try { await api.deleteTemplate(t.id); sh.close(); after(); } catch (e) { toast(errMsg(e), 'err'); } };
 }
