@@ -30,10 +30,20 @@ const treMini = (L, t) => { if (!L) return ''; const top = L.filter(x => x.so > 
   return `<button class="mn tre" data-tre><span><b>⏰ Trễ nhiều nhất</b><small>${top.length ? top.map(x => `${esc(x.ngan)} <b>${x.so}</b>`).join(' · ') + ' ›' : '🎉 Tháng này chưa ai trễ'}</small></span></button>`; };
 /* 💰 công nợ kho mình (máy chủ đọc file công nợ 14h45 mỗi ngày): NV shop → đã nhắc + giao việc nộp; ngoài shop → QL xử lý */
 const tien = n => (+n || 0).toLocaleString('vi-VN') + 'đ';
-const congNoCard = (c, t) => { if (!c || c.ngay !== t || !(c.ds || []).length) return '';
+const congNoCard = (c, t, jobs = []) => { if (!c || c.ngay !== t || !(c.ds || []).length) return '';
   const tong = c.ds.reduce((a, x) => a + (+x.so || 0), 0);
-  return card(`💰 Công nợ chưa thu · ${vnHM(c.luc)}`, c.ds.map(x => `<div class="cn-it"><b>${x.nv.length ? esc(x.nv.map(id => { const n = nameOf(id); return n !== id ? n : ([x.thu, x.gh].find(v => String(v).startsWith(id + ' ')) || id).split(' - ').pop(); }).join(', ')) : 'Không phải NV shop'}</b><span class="tag ${x.nv.length ? 'own' : 'ql'}">${x.nv.length ? 'NV shop · nộp hôm nay' : 'Quản lý xử lý'}</span>${x.lan > 1 ? `<span class="tag ql">nhắc lần ${x.lan}</span>` : ''}
-    <div>${esc(x.ma)} · ${esc(x.loai)} · ${esc(x.ngay)}</div><div>${esc(x.kh)} · <b class="cn-tien">${tien(x.so)}</b></div><small class="mut">Giao: ${esc(x.gh || '–')} · Thu: ${esc(x.thu || '–')}</small></div>`).join(''), 'p', `${c.ds.length} phiếu · ${tien(tong)}`); };
+  const tenNV = x => x.nv.map(id => { const n = nameOf(id); return n !== id ? n : ([x.thu, x.gh].find(v => String(v).startsWith(id + ' ')) || id).split(' - ').pop(); }).join(', ');
+  // NV vừa bấm "Đã nộp" sau 14h45 → lấy theo việc hôm nay
+  const xongNay = x => jobs.find(j => j.cat === 'congno' && j.ref === x.ma && j.status === 'done');
+  const muc = x => { const j = xongNay(x), nop = x.nop || (j && t), anh = x.anh || (j?.photos || [])[0]?.u;
+    const tag = !x.nv.length ? '<span class="tag ql">Quản lý xử lý</span>'
+      : x.khan ? `<span class="tag hot">🚨 Báo nộp ${x.nopNgay} ngày vẫn còn nợ</span>`
+      : nop ? `<span class="tag wait">Đã nộp ${dm(nop)} · chờ kế toán${x.nopNgay != null ? ` (ngày ${x.nopNgay + 1}/4)` : ''}</span>`
+      : x.tre ? `<span class="tag hot">⛔ Quá 24h chưa nộp · lần ${x.lan}</span>` : '<span class="tag own">Chưa nộp · hạn 21h</span>';
+    return { w: !x.nv.length ? 2 : x.khan ? 0 : nop ? 3 : x.tre ? 1 : 2, h: `<div class="cn-it${x.khan || (x.tre && !nop) ? ' khan' : ''}"><b>${x.nv.length ? esc(tenNV(x)) : 'Không phải NV shop'}</b>${tag}
+    <div>${esc(x.ma)} · ${esc(x.loai)} · ${esc(x.ngay)}</div><div>${esc(x.kh)} · <b class="cn-tien">${tien(x.so)}</b></div><small class="mut">Giao: ${esc(x.gh || '–')} · Thu: ${esc(x.thu || '–')}${anh ? ` · <a href="${esc(anh)}" target="_blank" rel="noopener">ảnh đơn hết nợ ›</a>` : ''}</small></div>` }; };
+  const L = c.ds.map(muc).sort((a, b) => a.w - b.w), bat = c.ds.some(x => x.khan || (x.tre && !xongNay(x)));
+  return card(`${bat ? '🚨' : '💰'} Công nợ chưa thu · ${vnHM(c.luc)}`, L.map(x => x.h).join(''), bat ? 'r' : 'p', `${c.ds.length} phiếu · ${tien(tong)}`); };
 let XEM = null, THEO = 'viec';   // THEO: xem theo việc / theo người · XEM null: việc đang diễn ra · 'over': chỉ việc quá hạn · 'all': tất cả việc
 export async function render(v) {
   const dv = sessionStorage.getItem('dmx-duyet'); sessionStorage.removeItem('dmx-duyet');
@@ -48,7 +58,7 @@ export async function render(v) {
   const c = lk();
   // việc lặp lại giao cho chính quản lý (vd 🗓️ Đồng bộ lịch làm việc tuần sau – CN 17h)
   const cuaToi = sortJobs(jobs.filter(j => j.staff_id === S.me.id && j.status === 'todo' && new Date(j.open_at) <= Date.now()));
-  h += congNoCard(S.kv.congno, t);
+  h += congNoCard(S.kv.congno, t, jobs);
   if (cuaToi.length) h += card('Việc của anh', `<div class="jobs">${cuaToi.map(j => jobCard(j)).join('')}</div>`, 'g', `Còn ${cuaToi.length}`);
   // thứ tự: số nóng → cần duyệt → việc đang mở → trợ lý AI → bài share, vinh danh, trễ, sinh nhật
   h += `<div class="hot"><button class="h1 ${over.length ? 'low' : 'ok'} ${XEM === 'over' ? 'on' : ''}" data-xem="over"><b>${over.length}</b><span>Việc quá hạn</span></button>

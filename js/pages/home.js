@@ -15,7 +15,9 @@ export async function render(v) {
   const mine = sortJobs(jobs.filter(j => j.staff_id === me.id));
   api.seen(mine.filter(j => !j.seen_at).map(j => j.id)).catch(() => {});
   const sh = shiftOf(me, t), mai = shiftOf(me, addDays(t, 1));
-  const next = mine.find(isPending), PH = nhomPhieu(mine), phN = next && PH[next.nhom] ? next.nhom : null;
+  // việc công nợ đã hiện ở thẻ 💰 riêng → không lặp lại trong danh sách việc
+  const cnRef = new Set(S.kv.congno?.ngay === t ? (S.kv.congno.ds || []).filter(x => (x.nv || []).includes(me.id)).map(x => x.ma) : []), ngoaiCN = j => !(j.cat === 'congno' && cnRef.has(j.ref));
+  const next = mine.filter(ngoaiCN).find(isPending), PH = nhomPhieu(mine), phN = next && PH[next.nhom] ? next.nhom : null;
   const doneN = mine.filter(j => j.status === 'done').length, needN = mine.filter(j => j.status !== 'off').length;
   const c = lk(), my = isPG() ? null : myLK(c);
   const rk = my ? ranking(c).find(x => x.ten === my.ten) : null;
@@ -27,12 +29,13 @@ export async function render(v) {
       ${my ? `<div><b>${pct(my.p)}</b><span>DT dự kiến</span></div><div><b>${my.somon}/${c.rows.length}</b><span>môn về đích</span></div><div><b>#${rk?.hang ?? '–'}</b><span>hạng tổng</span></div>`
         : `<div><b>${mine.filter(j => stateOf(j).k === 'over').length}</b><span>Quá hạn</span></div>`}</div></section>`;
 
+  h += cnNV(S.kv.congno, t, me, mine);
   if (next) { const st = stateOf(next);
     h += `<section class="next ${st.k}"><div class="nx-l"><span class="nx-tag">Việc tiếp theo</span><b>${esc(next.icon)} ${esc(next.title)}</b><small>${esc(st.t)}</small></div>
       <button class="btn" data-job="${next.id}">${next.proof === 'photo' ? '📷 Nộp ngay' : '✅ Xong'}</button>${phN ? `<button class="btn ghost ph-n" data-ph="${esc(phN)}">📋 Nộp chung ${PH[phN].length} việc ${esc(phN.toLowerCase())}</button>` : ''}</section>`; }
 
   const NH = ['Vào ca', 'Đầu ca sáng', 'Hằng ngày', 'Đầu ca chiều', 'Định kỳ tuần', 'Cuối ngày'];
-  const todo = mine.filter(j => j.status !== 'done' && j.status !== 'off'), khac = todo.filter(j => j !== next), rest = khac.filter(j => stateOf(j).k !== 'wait'), cho = khac.filter(j => stateOf(j).k === 'wait');
+  const todo = mine.filter(j => j.status !== 'done' && j.status !== 'off' && ngoaiCN(j)), khac = todo.filter(j => j !== next), rest = khac.filter(j => stateOf(j).k !== 'wait'), cho = khac.filter(j => stateOf(j).k === 'wait');
   const done = mine.filter(j => j.status === 'done'), loi = done.filter(j => j.ai_status === 'bad' || j.ai_status === 'ql_sai'), xong = done.filter(j => !loi.includes(j));
   const groups = {}; rest.forEach(j => (groups[j.nhom || (j.template_id ? 'Hằng ngày' : 'Việc được giao')] ||= []).push(j));
   const keys = Object.keys(groups).sort((a, b) => ((NH.indexOf(a) + 1 || 9) - (NH.indexOf(b) + 1 || 9)));
@@ -118,4 +121,19 @@ export async function treSheet(L, t, after) {
   const b = sh.el; if (!b) return;
   b.innerHTML = h + `<div class="sec-t">Việc trễ của bạn (${js.length})</div>` + (js.length ? `<div class="tb-my">${js.map(j => `<div${j.status === 'done' || j.day === t ? ` data-tj="${j.id}"` : ''}><span>${dm(j.day)}</span><b>${esc(j.icon || '')} ${esc(j.title)}</b><small class="${j.status === 'done' ? 'mid-t' : 'low-t'}">${j.status === 'done' ? (j.xin_mien ? (j.xin_kq ? 'đã duyệt' : 'chờ duyệt') : 'nộp trễ · xin bỏ trễ ›') : j.day === t ? 'nộp ngay ›' : 'quá hạn'}</small></div>`).join('')}</div>` : empty('Bạn không trễ việc nào tháng này 👍'));
   b.addEventListener('click', e => { const x = e.target.closest('[data-tj]'); if (x) openSubmit(js.find(j => j.id == x.dataset.tj), () => { sh.close(); after && after(); }); });
+}
+
+/* 💰 công nợ của tôi (máy chủ kiểm 14h45): chưa nộp → nút Đã nộp (ảnh đơn hàng hết công nợ) · đã nộp → chờ kế toán · quá 4 ngày → khẩn */
+function cnNV(c, t, me, mine) {
+  if (!c || c.ngay !== t) return '';
+  const ds = (c.ds || []).filter(x => (x.nv || []).includes(me.id)); if (!ds.length) return '';
+  const tien = n => (+n || 0).toLocaleString('vi-VN') + 'đ';
+  const it = ds.map(x => { const j = mine.find(j => j.cat === 'congno' && j.ref === x.ma && j.status !== 'off'), xong = j?.status === 'done', nop = x.nop || (xong && t);
+    const tt = x.khan ? `<div class="cn-k">⚠️ Báo nộp ${dm(x.nop)} nhưng ${x.nopNgay} ngày file công nợ vẫn còn – kiểm tra lại với kế toán NGAY</div>`
+      : nop ? `<span class="tag wait">Đã nộp ${dm(nop)} · chờ kế toán cập nhật</span>`
+      : j ? `<button class="btn wide" data-job="${j.id}">✅ Đã nộp – hoàn tất</button><div class="mut sm" style="text-align:center;margin-top:4px">Bằng chứng: ảnh đơn hàng trên hệ thống đã hết công nợ</div>` : '';
+    return `<div class="cn-it${x.khan || (x.tre && !nop) ? ' khan' : ''}"><b>${esc(x.ma)}</b> · xuất ${esc(x.ngay)}${x.tre && !nop ? ' <span class="tag hot">Quá 24h</span>' : ''}
+      <div>${esc(x.kh)}</div><div><b class="cn-tien">${tien(x.so)}</b>${!nop ? ' <small class="mut">· nộp trong hôm nay, hạn 21h00</small>' : ''}</div>${tt}</div>`; }).join('');
+  const can = ds.filter(x => !x.nop && !mine.some(j => j.cat === 'congno' && j.ref === x.ma && j.status === 'done')).length;
+  return card(can ? '💰 Công nợ cần nộp hôm nay' : '💰 Công nợ đã nộp', it, can || ds.some(x => x.khan) ? 'r' : 'g', `${ds.length} phiếu`);
 }
