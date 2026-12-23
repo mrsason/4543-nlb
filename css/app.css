@@ -166,6 +166,7 @@ main{padding:12px 12px calc(var(--tab) + 24px + env(safe-area-inset-bottom))}
 .dnav button{border:0;background:#f1f5f8;width:42px;height:38px;border-radius:10px;font-size:20px;font-weight:700}
 .pr{padding:11px 12px}.pr-h{display:flex;align-items:center;gap:9px;margin-bottom:8px}.pr-h .av{width:32px;height:32px;font-size:12px}.pr-h b{flex:1}.pr-h small{color:var(--mut)}
 .icons{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.icons button{border:1.5px solid var(--line);background:#fff;border-radius:11px;width:42px;height:42px;font-size:20px}.icons button.on{border-color:var(--g);background:var(--g3)}
+.tchips .cd{background:var(--g3)!important;color:var(--g2)!important;font-weight:700}#a2{flex-wrap:wrap}#a2 button{flex:1 0 30%}#arieng{margin-top:9px}
 .pick-ppl{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
 .pick-ppl label,.dows label{cursor:pointer}.pick-ppl input,.dows input{display:none}
 .pick-ppl span{display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:12px;padding:6px 8px;font-weight:700;font-size:13.5px}.pick-ppl .av{width:26px;height:26px;font-size:9px;letter-spacing:0}
