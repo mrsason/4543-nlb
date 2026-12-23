@@ -42,8 +42,16 @@ const congNoCard = (c, t, jobs = []) => { if (!c || c.ngay !== t || !(c.ds || []
       : x.tre ? `<span class="tag hot">⛔ Quá 24h chưa nộp · lần ${x.lan}</span>` : '<span class="tag own">Chưa nộp · hạn 21h</span>';
     return { w: !x.nv.length ? 2 : x.khan ? 0 : nop ? 3 : x.tre ? 1 : 2, h: `<div class="cn-it${x.khan || (x.tre && !nop) ? ' khan' : ''}"><b>${x.nv.length ? esc(tenNV(x)) : 'Không phải NV shop'}</b>${tag}
     <div>${esc(x.ma)} · ${esc(x.loai)} · ${esc(x.ngay)}</div><div>${esc(x.kh)} · <b class="cn-tien">${tien(x.so)}</b></div><small class="mut">Giao: ${esc(x.gh || '–')} · Thu: ${esc(x.thu || '–')}${anh ? ` · <a href="${esc(anh)}" target="_blank" rel="noopener">ảnh đơn hết nợ ›</a>` : ''}</small></div>` }; };
-  const L = c.ds.map(muc).sort((a, b) => a.w - b.w), bat = c.ds.some(x => x.khan || (x.tre && !xongNay(x)));
-  return card(`${bat ? '🚨' : '💰'} Công nợ chưa thu · ${vnHM(c.luc)}`, L.map(x => x.h).join(''), bat ? 'r' : 'p', `${c.ds.length} phiếu · ${tien(tong)}`); };
+  // QL bấm "Đã xử lý" → ẩn phiếu (lưu settings CONGNO_XL, mọi máy QL cùng thấy); phiếu hết trên file thì tự mất
+  const XL = (S.settings && S.settings.CONGNO_XL) || {}, an = c.ds.filter(x => XL[x.ma]), hien = c.ds.filter(x => !XL[x.ma]);
+  const L = hien.map(x => { const m = muc(x); m.h = m.h.replace(/<\/div>$/, `<div class="cn-xl"><button class="btn sm ghost" data-cnxl="${esc(x.ma)}">✓ Đã xử lý · ẩn</button></div></div>`); return m; }).sort((a, b) => a.w - b.w);
+  const bat = hien.some(x => x.khan || (x.tre && !xongNay(x))), tongH = hien.reduce((a, x) => a + (+x.so || 0), 0);
+  const chan = an.length ? `<div class="cn-an mut">Đã ẩn ${an.length} phiếu đã xử lý · <button class="link-btn" data-cnhien>Hiện lại</button></div>` : '';
+  if (!hien.length) return an.length ? `<div class="cn-an-only mut">💰 Công nợ hôm nay: ${an.length} phiếu đã xử lý · <button class="link-btn" data-cnhien>Xem</button></div>` : '';
+  return card(`${bat ? '🚨' : '💰'} Công nợ chưa thu · ${vnHM(c.luc)}`, L.map(x => x.h).join('') + chan, bat ? 'r' : 'p', `${hien.length} phiếu · ${tien(tongH)}`); };
+async function cnXL(ma, bo) { const cur = { ...((S.settings && S.settings.CONGNO_XL) || {}) };
+  if (bo) { if (ma) delete cur[ma]; else for (const k of Object.keys(cur)) delete cur[k]; } else cur[ma] = { ngay: vnDate(), by: S.me?.id || 'ql' };
+  await api.setSetting('CONGNO_XL', cur); S.settings = { ...(S.settings || {}), CONGNO_XL: cur }; }
 let XEM = null, THEO = 'viec';   // THEO: xem theo việc / theo người · XEM null: việc đang diễn ra · 'over': chỉ việc quá hạn · 'all': tất cả việc
 export async function render(v) {
   const dv = sessionStorage.getItem('dmx-duyet'); sessionStorage.removeItem('dmx-duyet');
@@ -96,6 +104,8 @@ export async function render(v) {
 
   v.innerHTML = h; aiBind(v, () => render(v));
   v.onclick = e => {
+    const xl = e.target.closest('[data-cnxl]'); if (xl) { xl.disabled = true; cnXL(xl.dataset.cnxl).then(() => { toast('Đã ẩn phiếu công nợ', 'ok'); render(v); }).catch(er => { xl.disabled = false; toast(er.message || 'Lỗi lưu', 'err'); }); return; }
+    if (e.target.closest('[data-cnhien]')) { cnXL(null, true).then(() => render(v)).catch(er => toast(er.message || 'Lỗi lưu', 'err')); return; }
     if (e.target.closest('[data-sn]')) return snShow(sn.L, sn.chuc, () => render(v));
     const x = e.target.closest('[data-xem]'); if (x) { const n = x.dataset.xem || null; XEM = XEM === n ? null : n; return render(v).then(() => v.querySelector('[data-theo]')?.closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }
     const th = e.target.closest('[data-theo] [data-v]'); if (th) { THEO = th.dataset.v; return render(v); }

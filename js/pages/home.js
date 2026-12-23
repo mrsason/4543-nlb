@@ -126,7 +126,7 @@ export async function treSheet(L, t, after) {
 /* 💰 công nợ của tôi (máy chủ kiểm 14h45): chưa nộp → nút Đã nộp (ảnh đơn hàng hết công nợ) · đã nộp → chờ kế toán · quá 4 ngày → khẩn */
 function cnNV(c, t, me, mine) {
   if (!c || c.ngay !== t) return '';
-  const ds = (c.ds || []).filter(x => (x.nv || []).includes(me.id)); if (!ds.length) return '';
+  const XL = (S.settings && S.settings.CONGNO_XL) || {}, ds = (c.ds || []).filter(x => (x.nv || []).includes(me.id) && !XL[x.ma]); if (!ds.length) return '';
   const tien = n => (+n || 0).toLocaleString('vi-VN') + 'đ';
   const it = ds.map(x => { const j = mine.find(j => j.cat === 'congno' && j.ref === x.ma && j.status !== 'off'), xong = j?.status === 'done', nop = x.nop || (xong && t);
     const tt = x.khan ? `<div class="cn-k">⚠️ Báo nộp ${dm(x.nop)} nhưng ${x.nopNgay} ngày file công nợ vẫn còn – kiểm tra lại với kế toán NGAY</div>`
