@@ -269,10 +269,18 @@ async function act(a, btn, v) {
           try { const i2 = parseJ(await api.soDoc(prompt(nghi.join('; ')), b64, cho)), n2 = kiemAnh(i2); if (n2.length <= nghi.length) { items = i2; nghi = n2; } } catch (e) { /* lỗi lần soát lại → giữ kết quả lần đầu */ } }
         F.items = items; F.issues = nghi;
         F.st = (nghi.length ? `⚠ còn ${nghi.length} chỗ nghi sai · ` : '✔ ') + Math.round((Date.now() - t0) / 1000) + 's · ' + items.map(j => ({ td_luyke: 'Thi đua lũy kế', td_ngay: 'Thi đua ngày', nganh: 'Ngành hàng', nv_ngay: 'NV trong ngày', nv_luyke: 'Thẻ ' + (j.ten || 'NV'), khac: 'Ảnh khác' }[j.loai] || j.loai) + (j.rows ? ` ${j.rows.length} dòng` : '')).join(', ');
-      } catch (e) { F.err = 1; F.st = (QT.test(errMsg(e)) ? 'AI Google đang quá tải, đã tự thử lại 4 lần' : errMsg(e)) + ' · đợi 1–2 phút rồi bấm AI đọc số (chỉ đọc lại ảnh lỗi)'; }
+      } catch (e) { F.err = 1; F.st = (QT.test(errMsg(e)) ? 'AI Google đang quá tải' : errMsg(e)); }
       render(v, []);
     };
-    await Promise.all([0, 1].map(async () => { while (qi < todo.length) await one(todo[qi++]); }));   // 2 ảnh cùng lúc cho đỡ dồn yêu cầu
+    // Lỗi (mạng, AI quá tải, AI trả JSON hỏng…) → tự đọc lại ngầm, giãn dần, không chờ quản lý bấm
+    const CHO = [10, 20, 40, 60, 90, 120, 180, 240];
+    const ben = async F => { await one(F);
+      for (let k = 0; F.err && k < CHO.length; k++) {
+        if (!U.files.includes(F) || /Không mở được ảnh/.test(F.st)) return;
+        const ly = F.st; for (let s2 = CHO[k]; s2 > 0; s2--) { if (!U.files.includes(F)) return; F.st = `🔁 ${ly} · tự đọc lại sau ${s2}s (lần ${k + 1}/${CHO.length})`; render(v, []); await new Promise(r => setTimeout(r, 1000)); }
+        await one(F); }
+      if (F.err) { F.st += ' · đã tự thử lại nhiều lần, anh bấm AI đọc số để thử tiếp'; render(v, []); } };
+    await Promise.all([0, 1].map(async () => { while (qi < todo.length) await ben(todo[qi++]); }));   // 2 ảnh cùng lúc cho đỡ dồn yêu cầu
     U.busy = false; U.items = [].concat(...U.files.filter(f => f.items).map(f => f.items)).filter(i => i.loai !== 'khac');
     if (U.items.length) { U.kind = doanLoai(U.items); U.draft = ghep(); } else toast('Chưa đọc được bảng số nào', 'err');
     hẹnTựLưu(v);

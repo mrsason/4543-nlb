@@ -26,7 +26,10 @@ ${hint ? 'LẦN ĐỌC TRƯỚC NGHI SAI, đọc lại thật kỹ từng chữ 
 }
 export function parseJ(t) {
   t = String(t).trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''); let j;
-  try { j = JSON.parse(t); } catch (e) { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a < 0 || b <= a) throw new Error('AI trả kết quả hỏng / bị cắt'); j = JSON.parse(t.slice(a, b + 1)); }
+  // AI đôi khi viết dở mã \uXXXX (vd "\u1ecệ") hoặc dấu \ thừa → gỡ trước khi đọc JSON
+  const sua = x => x.replace(/\\u(?![0-9a-fA-F]{4})[0-9a-fA-F]{0,3}/g, '').replace(/\\(?!["\\\/bfnrtu])/g, '');
+  const doc = x => { try { return JSON.parse(x); } catch (e) { return JSON.parse(sua(x)); } };
+  try { j = doc(t); } catch (e) { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a < 0 || b <= a) throw new Error('AI trả kết quả hỏng / bị cắt'); j = doc(t.slice(a, b + 1)); }
   if (j && !Array.isArray(j) && Array.isArray(j.items)) j = j.items;
   j = (Array.isArray(j) ? j : [j]).filter(x => x && typeof x === 'object' && x.loai);
   if (!j.length) throw new Error('AI không đọc ra bảng nào'); return j;
