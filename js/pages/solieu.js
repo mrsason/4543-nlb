@@ -4,11 +4,15 @@
    3. Gửi số realtime — ảnh realtime mới nhất; quản lý up hình dữ liệu cho AI đọc, tự kiểm rồi lưu (+ ghi sang Google Sheet)
    4. Cam kết số — kỳ cam kết doanh thu: NV tự cam kết, tool cộng DT từng ngày */
 import { api, QT } from '../api.js';
-import { S, isQL, loadAll, staffById } from '../state.js';
+import { S, isQL, loadAll, staffById, shiftOf } from '../state.js';
 import { E, R } from '../engine.js';
 import { esc, seg, card, empty, toast, errMsg, vnDate, dm, sheet } from '../ui.js';
 import { prompt, parseJ, toB64, kiemAnh, doanLoai, buildDraft } from '../so-nhap.js';
 import { board as cmBoard } from './commit.js';
+// realtime / BCCN: NV hôm đó OFF theo lịch ca → ghi "OFF" thay vì 0% đỏ
+const cd = (r, k) => { const x = E.calcDay(r, k);
+  for (const n of x.nv || []) { try { const st = staffById(String(n.ma)), sh = st && shiftOf(st, r.ngay); if (sh && sh.off) n.off = true; } catch (e) { } }
+  return x; };
 
 let TAB = null, LKD = null, RTK = null;
 const U = { files: [], busy: false, kind: null, draft: null, items: null };   // phiên up hình của quản lý
@@ -102,9 +106,9 @@ async function guiBot(key) {
     for (const x of [...c.nv].sort((p, q) => p.hDT - q.hDT)) if (!x.thieu) nv.push(await jpg(R.nv(c, x), 1.6, 540));
     name = 'LKNV ' + d; text = `📊 LKNV · lũy kế hết ${dm(ngay)} (${c.dq}/${c.N} ngày)`;
   } else if (kind === 'rt') {
-    a = await jpg(R.rt(E.calcDay(kv, 'rt')), 1.8, 720); name = 'REALTIME ' + d + ' ' + hm.slice(0, 2) + 'h' + hm.slice(2); text = `⚡ Realtime ${kv.gio || ''} ngày ${dm(ngay)}`;
+    a = await jpg(R.rt(cd(kv, 'rt')), 1.8, 720); name = 'REALTIME ' + d + ' ' + hm.slice(0, 2) + 'h' + hm.slice(2); text = `⚡ Realtime ${kv.gio || ''} ngày ${dm(ngay)}`;
   } else {
-    const x = E.calcDay(kv, 'bccn'), prev = E.bccnOf(E.addDay(ngay, -1)); a = await jpg(R.bccn(x, prev, E.nhanXet(x, prev)), 1.6, 720);
+    const x = cd(kv, 'bccn'), prev = E.bccnOf(E.addDay(ngay, -1)); a = await jpg(R.bccn(x, prev, E.nhanXet(x, prev)), 1.6, 720);
     name = 'BCCN ' + d; text = `🌙 Báo cáo cuối ngày ${dm(ngay)}`;
   }
   return api.soAnh({ kind, ngay, name, text, a, nv });
@@ -168,10 +172,10 @@ function rtView() {
   let h = isQL() ? upCard() : '';
   const ks = E.keys('rt'); if (!ks.length) return h + empty('Chưa có số realtime.');
   const day = ks[ks.length - 1].split('|')[1], times = ks.filter(k => k.startsWith('rt|' + day + '|'));
-  const k = times.includes(RTK) ? RTK : times[times.length - 1], r = E.KV[k], x = E.calcDay(r, 'rt');
+  const k = times.includes(RTK) ? RTK : times[times.length - 1], r = E.KV[k], x = cd(r, 'rt');
   if (times.length > 1) h += seg('rtk', times.slice(-4).map(t => [t, t.slice(-4, -2) + 'h' + t.slice(-2)]), k);
   h += `<div class="upd">🕒 Realtime ${r.gio} ngày ${dm(r.ngay)}${r.ngay !== vnDate() ? ' (chưa có số hôm nay)' : ''}</div>` + pp(R.rt(x), 'Bấm ảnh để xem to', 'REALTIME ' + dm(r.ngay).replace('/', '-') + ' ' + String(r.gio || '').replace(':', 'h')) + botBtn(k);
-  const b = E.lastOf('bccn'); if (b && b.ngay >= r.ngay) { const xb = E.calcDay(b, 'bccn'), prev = E.bccnOf(E.addDay(b.ngay, -1)); h += `<div class="upd">🌙 Chốt cuối ngày ${dm(b.ngay)}</div>` + pp(R.bccn(xb, prev, E.nhanXet(xb, prev)), 'Bấm ảnh để xem to', 'BCCN ' + dm(b.ngay).replace('/', '-')) + botBtn('bccn|' + b.ngay); }
+  const b = E.lastOf('bccn'); if (b && b.ngay >= r.ngay) { const xb = cd(b, 'bccn'), prev = E.bccnOf(E.addDay(b.ngay, -1)); h += `<div class="upd">🌙 Chốt cuối ngày ${dm(b.ngay)}</div>` + pp(R.bccn(xb, prev, E.nhanXet(xb, prev)), 'Bấm ảnh để xem to', 'BCCN ' + dm(b.ngay).replace('/', '-')) + botBtn('bccn|' + b.ngay); }
   return h;
 }
 
@@ -230,7 +234,7 @@ function preview(D) {
   const kv = E.KV; E.load({ ...kv, [D.key]: D.value });
   try {
     if (D.kind === 'lk') return R.lk(E.calcLK(D.value));
-    const x = E.calcDay(D.value, D.kind);
+    const x = cd(D.value, D.kind);
     if (D.kind === 'rt') return R.rt(x);
     const prev = E.bccnOf(E.addDay(D.value.ngay, -1)); return R.bccn(x, prev, E.nhanXet(x, prev));
   } catch (e) { return `<div class="pp" style="width:600px;padding:20px">Không dựng được bản xem trước: ${esc(e.message)}</div>`; }
