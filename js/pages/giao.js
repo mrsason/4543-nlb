@@ -56,7 +56,7 @@ async function form(w, pre = {}) {
     <label class="fl">Hướng dẫn</label><textarea id="fn" rows="3" placeholder="Làm gì, ở đâu, chụp ảnh thế nào">${esc(pre.note || '')}</textarea>
     <label class="fl">Link (tuỳ chọn)</label><input id="fl" value="${esc(pre.link || '')}" placeholder="https://…">
     <button class="btn wide" id="fs">Giao việc & báo ngay</button>
-    <p class="mut sm c">NV được giao nhận thông báo ngay trên điện thoại, nhắc lại trước hạn 60 phút và khi quá hạn.</p></div></section>`;
+    <p class="mut sm c">NV được giao nhận thông báo ngay trên điện thoại, nhắc khi còn 30 phút và báo khi trễ hạn.</p></div></section>`;
   let icon = pre.icon || '📌', proof = 'photo';
   const box = w.querySelector('.pick-ppl');
   w.onclick = e => {
@@ -151,7 +151,7 @@ function rsForm(r, after) {
     <label class="fl">Người chạy (nhiều người cùng chạy được)</label>
     <div class="pick-ppl">${ppl.map(s => `<label><input type="checkbox" value="${s.id}"><span>${avatar(s.ngan, s.id)}${esc(s.ngan)}</span></label>`).join('')}</div>
     <label class="fl">Ghi chú</label><textarea id="rn" rows="2" placeholder="vd: mang loa + bảng siêu thị, phát phiếu mua hàng"></textarea>
-    <p class="mut sm">Mỗi người nhận 1 việc: chạy đúng tuyến rồi up ảnh Strava trong 2 giờ sau giờ chạy. Nhắc trước 60 phút.</p>
+    <p class="mut sm">Mỗi người nhận 1 việc: chạy đúng tuyến rồi up ảnh Strava trong 2 giờ sau giờ chạy. Nhắc khi còn 30 phút.</p>
     <button class="btn wide" id="rg">Lên lịch & báo ngay</button>`, { title: '🏃 Lên lịch roadshow' });
   sh.el.addEventListener('click', e => { const h = e.target.closest('[data-h]'); if (h) sh.el.querySelector('#rt').value = h.dataset.h; });
   sh.el.querySelector('#rg').onclick = async ev => { const nut = ev.currentTarget;
