@@ -38,7 +38,7 @@ const congNoCard = (c, t, jobs = []) => { if (!c || c.ngay !== t || !(c.ds || []
   const muc = x => { const j = xongNay(x), nop = x.nop || (j && t), anh = x.anh || (j?.photos || [])[0]?.u;
     const tag = !x.nv.length ? '<span class="tag ql">Quản lý xử lý</span>'
       : x.khan ? `<span class="tag hot">🚨 Báo nộp ${x.nopNgay} ngày vẫn còn nợ</span>`
-      : nop ? `<span class="tag wait">Đã nộp ${dm(nop)} · chờ kế toán${x.nopNgay != null ? ` (ngày ${x.nopNgay + 1}/4)` : ''}</span>`
+      : nop ? `<span class="tag wait">Đã nộp ${dm(nop)} · chờ kế toán${x.nopNgay != null ? ` (ngày ${x.nopNgay + 1}/2)` : ''}</span>`
       : x.tre ? `<span class="tag hot">⛔ Quá 24h chưa nộp · lần ${x.lan}</span>` : '<span class="tag own">Chưa nộp · hạn 21h</span>';
     return { w: !x.nv.length ? 2 : x.khan ? 0 : nop ? 3 : x.tre ? 1 : 2, h: `<div class="cn-it${x.khan || (x.tre && !nop) ? ' khan' : ''}"><b>${x.nv.length ? esc(tenNV(x)) : 'Không phải NV shop'}</b>${tag}
     <div>${esc(x.ma)} · ${esc(x.loai)} · ${esc(x.ngay)}</div><div>${esc(x.kh)} · <b class="cn-tien">${tien(x.so)}</b></div><small class="mut">Giao: ${esc(x.gh || '–')} · Thu: ${esc(x.thu || '–')}${anh ? ` · <a href="${esc(anh)}" target="_blank" rel="noopener">ảnh đơn hết nợ ›</a>` : ''}</small></div>` }; };
