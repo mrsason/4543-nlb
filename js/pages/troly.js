@@ -60,7 +60,7 @@ function nguoiCa(v) {
   const ds = Array.isArray(v.who) ? v.who.map(String).filter(id => S.staff.some(s => s.id === id && s.active !== false)) : [];
   const pg = ds.some(id => S.staff.find(s => s.id === id)?.role === 'pg');
   let sl = Array.isArray(v.slots) && v.slots.length ? v.slots.map(Number).filter(n => n >= 1 && n <= 6) : CA[v.ca] || null;
-  if (!sl) { const t = (v.title || '') + ' ' + (v.note || ''); sl = /ca s[aá]ng/i.test(t) ? CA.sang : /ca chi[eề]u/i.test(t) ? CA.chieu : null; }
+  if (!sl && v.ca !== 'moi') { const t = (v.title || '') + ' ' + (v.note || ''); sl = /ca s[aá]ng/i.test(t) ? CA.sang : /ca chi[eề]u/i.test(t) ? CA.chieu : null; }
   return { who: v.who === 'all' || pg ? 'all' : 'nv', staff_ids: ds.length ? ds : null, slots: sl && sl.length ? sl : null };
 }
 const caTxt = sl => !sl ? '' : sl.join() === '1,2' ? ' · chỉ ai có ca sáng' : sl.join() === '4,5,6' ? ' · chỉ ai có ca chiều' : ' · ca ' + sl.join(',');
@@ -100,7 +100,9 @@ function show(r, after) {
     if (a.k === 'viec') return `<label class="pv"><input type="checkbox" checked data-i="${i}"><span><b>${esc(v.icon || '📌')} ${esc(v.title)}</b>
       <small>👥 ${esc(who(v.ai))} · ${ngay(v.day)} · ${esc(v.open_hm || '00:00')}–${esc(v.due_hm || '')} · ${v.proof === 'tick' ? 'bấm xong' : 'nộp ảnh'}</small>${v.note ? `<small>📝 ${esc(v.note)}</small>` : ''}${(x => x.length ? `<small class="low-t">⚠️ Gần giống việc cố định: ${x.map(y => esc(y.title)).join(', ')}. Bỏ tick nếu trùng.</small>` : '')(trungMau(v.title, S.tpls))}</span></label>`;
     if (a.k === 'nhac') return `<label class="pv nh"><input type="checkbox" checked data-i="${i}"><span><b>🔔 ${esc(luc(v.at))}</b><small>${esc(who(v.ai))}: ${esc(v.title)}${v.body ? ' – ' + esc(v.body) : ''}</small></span></label>`;
-    if (a.k === 'sua') { const t = (S.tpls || []).find(x => x.id === v.id); return `<label class="pv"><input type="checkbox" checked data-i="${i}"><span><b>⚙️ Sửa việc cố định #${v.id}${t ? ' · ' + esc(t.title) : ''}</b>
+    if (a.k === 'sua') { const t = (S.tpls || []).find(x => x.id === v.id), doi = ['title', 'open_hm', 'due_hm', 'ca', 'slots'].some(k => v[k]) || typeof v.active === 'boolean' || Array.isArray(v.who) || v.who === 'all' || v.who === 'nv';
+      if (!t || v.khong_thay || !doi) return `<label class="pv low"><input type="checkbox" disabled data-i="${i}"><span><b>⚠️ ${!t || v.khong_thay ? `AI chọn sai việc cố định (#${esc(v.id)} không có)` : `Sửa #${v.id} · ${esc(t.title)}: AI chưa ghi thay đổi gì`}</b><small>Bấm ✏️ Sửa để chỉnh tay, hoặc nhắn lại rõ tên việc.</small></span></label>`;
+      return `<label class="pv"><input type="checkbox" checked data-i="${i}"><span><b>⚙️ Sửa việc cố định #${v.id}${t ? ' · ' + esc(t.title) : ''}</b>${v.sai_id ? `<small class="mut">AI ghi nhầm #${esc(v.sai_id)}, đã dò đúng theo tên việc</small>` : ''}
       <small>${[v.title && 'tên → ' + esc(v.title), v.open_hm && 'mở ' + esc(v.open_hm), v.due_hm && 'hạn ' + esc(v.due_hm), v.active === false && 'TẮT', v.active === true && 'BẬT', Array.isArray(v.who) && '👥 ' + esc(who(v.who)), (v.ca || v.slots) && caTxt(nguoiCa(v).slots).slice(3)].filter(Boolean).join(' · ')}${v.ly_do ? ' · ' + esc(v.ly_do) : ''}</small></span></label>`; }
     if (a.k === 'hs') return `<label class="pv"><input type="checkbox" checked data-i="${i}"><span><b>👤 Hồ sơ: ${esc(nameOf(v.staff_id) || v.staff_id)}</b>
       <small>${[v.ngay_sinh && '🎂 ' + esc(String(v.ngay_sinh).split('-').reverse().join('/')), v.sdt && '📞 ' + esc(v.sdt), v.email && '✉️ ' + esc(v.email)].filter(Boolean).join(' · ')}</small></span></label>`;
@@ -114,13 +116,15 @@ function show(r, after) {
       <small>${(v.dows || []).map(d => d === 7 ? 'CN' : 'T' + (d + 1)).join(', ')} · ${esc(v.open_hm || '')}–${esc(v.due_hm || '')} · ${(g => (g.staff_ids ? '👥 ' + esc(who(g.staff_ids)) : g.who === 'all' ? 'NV + PG' : 'Tất cả NV') + caTxt(g.slots))(nguoiCa(v))}</small></span></label>`; };
   const tuH = (tuNho.length || tuYc) ? `<div class="aic-tu">${tuNho.map(x => `<div class="tu-i" data-nid="${x.id}">🧠 <span><b>Đã tự nhớ${({ kiem_anh: ' (kiểm ảnh)', dang_bai: ' (đăng bài)', ten_cam: ' (tên shop khác – chặn tự đăng)' })[x.loai] || ''}:</b> ${esc(x.noi_dung)}</span><button class="btn ghost sm" data-bonho="${x.id}">Bỏ</button></div>`).join('')}${tuYc ? `<div class="tu-i">📮 <span><b>Đã gửi Claude nâng cấp:</b> ${esc(tuYc.mo_ta)}</span></div>` : ''}</div>` : '';
   const d = add('bot', `${tx ? `<div>${esc(tx).replace(/\n/g, '<br>')}</div>` : ''}${tuH}${A.length ? `<div class="pvs">${A.map(item).join('')}</div>
-    <div class="aic-a"><button class="btn sm" data-ok>✅ Làm ${A.length > 1 ? 'các mục đã chọn' : ''}</button><button class="btn ghost sm" data-ed>✏️ Sửa</button><button class="btn ghost sm danger" data-no>✖ Huỷ</button></div>` : ''}`);
+    <div class="aic-a"><button class="btn sm" data-ok ${A.some(a => !(a.k === 'sua' && (!(S.tpls || []).some(x => x.id === a.v.id) || a.v.khong_thay))) ? '' : 'disabled'}>✅ Làm ${A.length > 1 ? 'các mục đã chọn' : ''}</button><button class="btn ghost sm" data-ed>✏️ Sửa</button><button class="btn ghost sm danger" data-no>✖ Huỷ</button></div>` : ''}`);
   d.addEventListener('click', async e => {
     const bn = e.target.closest('[data-bonho]'); if (bn) { try { await api.nhoSet(+bn.dataset.bonho, { active: false }); bn.closest('.tu-i').innerHTML = '<span class="mut">Đã bỏ điều vừa nhớ.</span>'; api.aiLam(r._id, { bo_nho: true }).catch(() => {}); } catch (err) { toast(errMsg(err), 'err'); } return; }
     if (!A.length) return;
     if (e.target.closest('[data-no]')) { d.querySelector('.aic-a').outerHTML = '<div class="mut sm">Đã huỷ.</div>'; api.aiLam(r._id, { huy: true, de_xuat: A.map(a => a.k) }).catch(() => {}); return; }
-    if (e.target.closest('[data-ed]')) { api.aiLam(r._id, { sua: true }).catch(() => {}); const x = SH.el.querySelector('.aic-f textarea'); x.placeholder = 'Anh muốn sửa gì? (vd: đổi nhắc sang 16h, chỉ giao ca sáng…)'; x.focus(); return; }
+    if (e.target.closest('[data-ed]')) { api.aiLam(r._id, { sua: true }).catch(() => {}); suaTay(d, A); return; }
+    const pc = e.target.closest('[data-pc]'); if (pc) { e.preventDefault(); pc.classList.toggle('on'); return; }
     const ok = e.target.closest('[data-ok]'); if (!ok) return; ok.disabled = true; ok.textContent = 'Đang làm…';
+    layTay(d, A);
     const chon = [...d.querySelectorAll('input[data-i]')].filter(c => c.checked).map(c => A[+c.dataset.i]); const kq = [];
     for (const a of chon) { const v = a.v;
       try {
@@ -138,6 +142,7 @@ function show(r, after) {
         if (a.k === 'yc') { await api.ycAdd(LAST_HOI, v.mo_ta); kq.push('📮 Đã gửi yêu cầu nâng cấp – Claude sẽ làm thêm'); }
         if (a.k === 'huy') { const n = await api.huyViec(v); kq.push(`🚫 Đã huỷ ${n} việc "${v.tim}"`); }
         if (a.k === 'sua') { const p = { id: v.id }; ['title', 'open_hm', 'due_hm'].forEach(k => v[k] && (p[k] = v[k])); if (typeof v.active === 'boolean') p.active = v.active; if (v.who !== undefined || v.ca || v.slots) { const g = nguoiCa(v); if (Array.isArray(v.who) || v.who === 'all' || v.who === 'nv') { p.staff_ids = g.staff_ids; p.who = g.who; } if (v.ca || v.slots) p.slots = g.slots; }
+          if (Object.keys(p).length < 2) throw new Error('chưa có gì để sửa');
           await api.saveTemplate(p); kq.push('⚙️ Đã sửa việc cố định #' + v.id); }
         if (a.k === 'moi') { const ph = v.proof !== 'tick';
           await api.saveTemplate({ title: v.title, icon: v.icon || '📌', cat: 'ca', ...nguoiCa(v), scope: 'each', nhom: v.nhom || 'Định kỳ tuần', dows: v.dows, open_hm: v.open_hm, due_hm: v.due_hm, proof: ph ? 'photo' : 'tick', min_photos: ph ? 1 : 0, max_photos: ph ? 3 : 0, note: v.note || null, active: true, sort: 900 });
@@ -191,4 +196,40 @@ export async function lsSheet() {
       const h = (dd !== ng ? `<h4 class="ls-d">${esc(dd)}</h4>` : '') + `<div class="ls-i"><div class="ls-q"><small>${hh}</small> ${esc(x.hoi || '(ảnh)')}</div>
         <div class="ls-a">${esc(t.tra_loi || t.hoi_lai || (n ? '' : '…'))}${n ? `<small> · ${n} đề xuất</small>` : ''} ${n ? kq(x.lam) : ''}</div></div>`; ng = dd; return h; }).join('')}</div>`;
   } catch (e) { sh.el.innerHTML = '<p class="mut">' + esc(errMsg(e)) + '</p>'; }
+}
+
+/* ✏️ Sửa tay đề xuất: tên, giờ, người, ca – không cần nhắn lại AI */
+const NGUOI_K = ['viec', 'moi', 'sua'];
+function suaTay(d, A) {
+  if (d.querySelector('.st-f')) return;
+  const nv = workers();
+  A.forEach((a, i) => { if (!['viec', 'moi', 'sua', 'nhac'].includes(a.k)) return; const v = a.v, lb = d.querySelector(`input[data-i="${i}"]`)?.closest('.pv'); if (!lb) return;
+    const t = a.k === 'sua' ? (S.tpls || []).find(x => x.id === v.id) : null;
+    if (a.k === 'sua' && !t) { const sel = `<select class="st-id"><option value="">– chọn việc cần sửa –</option>${[...(S.tpls || [])].sort((x, y) => y.id - x.id).map(x => `<option value="${x.id}">${esc(x.title)}</option>`).join('')}</select>`; lb.insertAdjacentHTML('afterend', `<div class="st-f" data-for="${i}"><label>Việc cố định cần sửa ${sel}</label></div>`); }
+    const cur = Array.isArray(v.who) ? v.who.map(String) : Array.isArray(v.ai) ? v.ai.map(String) : (t?.staff_ids || []);
+    const ca = v.ca || (v.slots ? (v.slots.join() === '1,2' ? 'sang' : 'chieu') : t?.slots ? (t.slots.join() === '1,2' ? 'sang' : 'chieu') : '');
+    const f = `<div class="st-f" data-for="${i}">
+      <label>Tên <input class="st-t" value="${esc(v.title || t?.title || '')}"></label>
+      ${a.k === 'nhac' ? '' : `<div class="st-r"><label>Mở <input type="time" class="st-o" value="${esc(v.open_hm || t?.open_hm || '')}"></label><label>Hạn <input type="time" class="st-d" value="${esc(v.due_hm || t?.due_hm || '')}"></label>
+      ${a.k === 'viec' ? '' : `<label>Ca <select class="st-c"><option value="">Mọi ca</option><option value="sang" ${ca === 'sang' ? 'selected' : ''}>Ca sáng</option><option value="chieu" ${ca === 'chieu' ? 'selected' : ''}>Ca chiều</option></select></label>`}</div>`}
+      ${NGUOI_K.includes(a.k) || a.k === 'nhac' ? `<div class="st-p"><span class="mut sm">Người (không chọn = tất cả):</span>${nv.map(s => `<button class="st-pc ${cur.includes(s.id) ? 'on' : ''}" data-pc="${s.id}">${esc(String(s.ngan || s.ten).split(' ').pop())}</button>`).join('')}</div>` : ''}</div>`;
+    (d.querySelector(`.st-f[data-for="${i}"]`) || lb).insertAdjacentHTML('afterend', f);
+    const cb = d.querySelector(`input[data-i="${i}"]`); cb.disabled = false; cb.checked = true; lb.classList.remove('low'); });
+  d.querySelectorAll('.st-id').forEach(sel => sel.addEventListener('change', () => { const t = (S.tpls || []).find(x => x.id === +sel.value), f = sel.closest('.st-f').nextElementSibling; if (!t || !f) return;
+    f.querySelector('.st-t').value = t.title || ''; f.querySelector('.st-o').value = t.open_hm || ''; f.querySelector('.st-d').value = t.due_hm || '';
+    const c = f.querySelector('.st-c'); if (c) c.value = !t.slots ? '' : t.slots.join() === '1,2' ? 'sang' : 'chieu';
+    f.querySelectorAll('.st-pc').forEach(b => b.classList.toggle('on', (t.staff_ids || []).includes(b.dataset.pc))); }));
+  const ok = d.querySelector('[data-ok]'); if (ok) { ok.disabled = false; ok.textContent = '✅ Làm theo bản đã sửa'; }
+  d.querySelector('.st-f input')?.focus();
+}
+function layTay(d, A) {
+  d.querySelectorAll('.st-f[data-for]').forEach(f => { const a = A[+f.dataset.for]; if (!a) return; const v = a.v, q = c => f.querySelector(c);
+    if (q('.st-id')) { if (!q('.st-id').value) { const cb = d.querySelector(`input[data-i="${f.dataset.for}"]`); if (cb) cb.checked = false; return; } v.id = +q('.st-id').value; delete v.khong_thay; }
+    if (q('.st-t') && q('.st-t').value.trim()) v.title = q('.st-t').value.trim();
+    if (q('.st-o') && q('.st-o').value) v.open_hm = q('.st-o').value;
+    if (q('.st-d') && q('.st-d').value) v.due_hm = q('.st-d').value;
+    if (q('.st-c')) { v.ca = q('.st-c').value; v.slots = v.ca ? null : []; if (!v.ca) v.ca = 'moi'; }
+    const ps = [...f.querySelectorAll('.st-pc.on')].map(b => b.dataset.pc);
+    if (f.querySelector('.st-pc')) { if (a.k === 'viec' || a.k === 'nhac') v.ai = ps.length ? ps : 'all'; else v.who = ps.length ? ps : 'nv'; }
+  });
 }

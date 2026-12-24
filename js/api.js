@@ -178,7 +178,7 @@ async function real() {
       if (j.template_id) q = q.eq('template_id', j.template_id); else { q = q.is('template_id', null).eq('title', j.title); if (!all) q = q.eq('staff_id', j.staff_id); }
       const r = chk(await q.select('id')); if (j.template_id) chk(await sb.from('job_templates').update({ active: false }).eq('id', j.template_id)); return r.length; },
     async templates() { return chk(await sb.from('job_templates').select('*').order('sort')); },
-    async saveTemplate(t) { const { id, ...rest } = t; chk(id ? await sb.from('job_templates').update(rest).eq('id', id) : await sb.from('job_templates').insert(rest)); },
+    async saveTemplate(t) { const { id, ...rest } = t; if (id) { const r = chk(await sb.from('job_templates').update(rest).eq('id', id).select('id')); if (!r || !r.length) throw new Error('Không tìm thấy việc cố định #' + id); } else chk(await sb.from('job_templates').insert(rest)); },
     async deleteTemplate(id) { chk(await sb.from('job_templates').delete().eq('id', id)); },
     async routes() { return chk(await sb.from('routes').select('*').eq('active', true).order('km')); },
     async sinhNhat() { return chk(await sb.rpc('sinh_nhat')) || []; },
