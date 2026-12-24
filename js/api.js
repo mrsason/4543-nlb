@@ -213,6 +213,7 @@ async function real() {
     async nhoList() { return chk(await sb.from('ai_nho').select('*').order('id')); },
     async nhoAdd(t, loai) { chk(await sb.from('ai_nho').insert({ noi_dung: t, loai: ['kiem_anh', 'dang_bai', 'ten_cam'].includes(loai) ? loai : 'tro_ly' })); }, async nhoSet(id, p) { chk(await sb.from('ai_nho').update(p).eq('id', id)); },
     async aiLam(id, lam) { if (id) await sb.from('ai_log').update({ lam }).eq('id', id); },
+    async aiLog(n = 120) { return chk(await sb.from('ai_log').select('id,luc,hoi,tra,lam').order('id', { ascending: false }).limit(n)); },
     /* QL bảo AI: ảnh AI báo lỗi là đúng (cho qua, AI kiểm ảnh tự học) hoặc bắt nộp lại */
     async duyetAnh(v) { let q = sb.from('jobs').select('id,grp').eq('status', 'done').eq('ai_status', 'bad').ilike('title', '%' + String(v.tim || '').replace(/[%_]/g, '') + '%');
       if (v.ngay) q = q.eq('day', v.ngay); else q = q.gte('day', addDays(vnDate(), -7));
@@ -431,7 +432,7 @@ async function demo() {
     async repostList() { return RP; },
     async repostDang(id) { const x = RP.find(r => r.id === id); if (x) x.status = 'dang'; return { url: '#' }; },
     async repostBo(id) { const x = RP.find(r => r.id === id); if (x) x.status = 'xoa'; },
-    async giaHan() { return 1; }, async nhoList() { return NHO; }, async nhoAdd(t, loai) { NHO.push({ id: NHO.length + 1, noi_dung: t, active: true, loai: loai || 'tro_ly', nguon: 'anh' }); }, async aiLam() { }, async duyetAnh() { return 1; }, async nhoSet(id, p) { Object.assign(NHO.find(x => x.id === id) || {}, p); },
+    async giaHan() { return 1; }, async nhoList() { return NHO; }, async nhoAdd(t, loai) { NHO.push({ id: NHO.length + 1, noi_dung: t, active: true, loai: loai || 'tro_ly', nguon: 'anh' }); }, async aiLam() { }, async aiLog() { return [{ id: 2, luc: new Date().toISOString(), hoi: 'Tạo việc nộp tiền ngân hàng cho NV nữ ca sáng trước 10h', tra: { tra_loi: 'Em đề xuất việc cố định Nộp tiền ngân hàng', mau_moi: [{ title: 'Nộp tiền ngân hàng' }] }, lam: { lam: ['moi'] } }, { id: 1, luc: new Date(Date.now() - 864e5).toISOString(), hoi: 'Hôm nay ai ca sáng?', tra: { tra_loi: 'Ca sáng: Như, Sử, Cường' }, lam: null }]; }, async duyetAnh() { return 1; }, async nhoSet(id, p) { Object.assign(NHO.find(x => x.id === id) || {}, p); },
     async ycList() { return AYC; }, async ycAdd(hoi, mo_ta) { AYC.unshift({ id: AYC.length + 1, hoi, mo_ta, status: 'moi', at: new Date().toISOString() }); }, async ycSet(id, p) { Object.assign(AYC.find(x => x.id === id) || {}, p); },
     async huyViec(v) { const L = J.filter(j => j.status === 'todo' && j.title.toLowerCase().includes(String(v.tim || '').toLowerCase()) && j.day >= v.tu && j.day <= (v.den || v.tu)); L.forEach(j => { j.status = 'off'; }); return L.length; },
     async aiLenh(p) { await wait(0, 900); const t = vnDate(), d = addDays(t, 4), d0 = addDays(t, 3);
