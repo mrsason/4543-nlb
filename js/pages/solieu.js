@@ -127,7 +127,7 @@ export async function render(v, [sub]) {
   v.onclick = e => {
     const sb = e.target.closest('[data-seg] button');
     if (sb) { const g = sb.closest('[data-seg]').dataset.seg;
-      if (g === 'so') { TAB = sb.dataset.v; if (v.id !== 'qlSo') history.replaceState(null, '', '#so/' + TAB); stopAuto(); return loadAll().catch(() => 0).then(() => render(v, [])); }
+      if (g === 'so') { TAB = sb.dataset.v; if (v.id !== 'qlSo') history.replaceState(null, '', '#so/' + TAB); return loadAll().catch(() => 0).then(() => render(v, [])); }
       if (g === 'rtk') { RTK = sb.dataset.v; return render(v, []); }
       if (g === 'kind' && U.items) { stopAuto(); U.kind = sb.dataset.v; U.draft = ghep(); return render(v, []); }
     }
@@ -216,16 +216,22 @@ function bangSo(D) {
   h += `<details><summary>Xem ${nvs.length} nhân viên</summary><table class="tsm"><tr><th>Nhân viên</th><th>DT (tr)</th>${D.kind === 'lk' ? '<th>Số môn có %</th>' : ''}</tr>${nvs.map(([t, d, n]) => `<tr><td>${esc(t)}</td><td>${f1(d)}</td>${D.kind === 'lk' ? `<td>${n ?? '–'}</td>` : ''}</tr>`).join('')}</table></details></div>`;
   return h;
 }
-// không lỗi, không cảnh báo → tự lưu sau 10 giây (anh vẫn huỷ được)
+// Tự lưu: không lỗi, không còn tên môn chờ xác nhận → tự lưu (lũy kế: cảnh báo không chặn, chỉ báo anh nắm).
+// Rời trang vẫn lưu tiếp; có trục trặc thì báo.
 let AUTO_T = null;
 function stopAuto() { if (AUTO_T) clearInterval(AUTO_T); AUTO_T = null; U.auto = 0; }
 function hẹnTựLưu(v) {
-  stopAuto(); const D = U.draft; if (!D || D.warn.some(w => w[0] === 'LỖI' || w[0] === 'CẢNH BÁO')) return;
-  U.auto = 10;
+  stopAuto(); const D = U.draft; if (!D) return;
+  // lũy kế: cảnh báo thiếu / cũ số liệu vẫn chặn (chưa phải "đổ số thành công"); cảnh báo nhẹ (tên lạ đã bỏ qua, giờ chụp) không chặn
+  const CHAN = /Thiếu|Cũ hơn|ngày trước|Không thấy nhân viên|Đoán tên môn/;
+  const loi = D.warn.filter(w => w[0] === 'LỖI' || (D.kind === 'lk' && w[0] === 'CẢNH BÁO' && CHAN.test(w[1]))), cb = D.warn.filter(w => w[0] === 'CẢNH BÁO'), cho = (D.goiY || []).length;
+  if (loi.length || cho) { if (D.kind === 'lk') toast(`⚠️ Lũy kế chưa tự lưu – anh xem: ${[...new Set(loi.map(w => w[1]))].slice(0, 3).join(', ')}${cho ? (loi.length ? ' · ' : '') + cho + ' tên môn chờ xác nhận' : ''}`, 'err'); return; }
+  if (cb.length && D.kind !== 'lk') return;
+  U.auto = D.kind === 'lk' ? 3 : 10; D.tuLuu = true;
   AUTO_T = setInterval(() => {
-    if (!document.body.contains(v) || U.draft !== D) return stopAuto();
-    U.auto--; const b = v.querySelector('[data-act="luu"]');
-    if (U.auto <= 0) { stopAuto(); if (b) act('luu', b, v); return; }
+    if (U.draft !== D) return stopAuto();
+    U.auto--; const b = document.body.contains(v) ? v.querySelector('[data-act="luu"]') : null;
+    if (U.auto <= 0) { stopAuto(); act('luu', b || document.createElement('button'), v); return; }
     if (b) b.textContent = `💾 Lưu số vào app · tự lưu sau ${U.auto}s`;
   }, 1000);
 }
@@ -254,7 +260,7 @@ async function act(a, btn, v) {
     if (a === 'gyall') D.goiY.forEach(g => E.addAlias(g.doc, g.mon));
     else { const g = D.goiY[+btn.dataset.i]; if (!g) return; if (btn.dataset.ok) E.addAlias(g.doc, g.mon); else { (U.boQua ||= new Set()).add(g.doc); } }
     U.draft = ghep(); if (U.boQua) { U.draft.goiY = U.draft.goiY.filter(g => !U.boQua.has(g.doc)); U.draft.warn = U.draft.warn.filter(w => !(w[1] === 'Đoán tên môn' && [...U.boQua].some(x => w[2].includes('"' + x + '"')))); U.boQua.forEach(x => U.draft.warn.push(['CẢNH BÁO', 'Tên môn không khớp', x + ' – bỏ qua'])); }
-    toast(a === 'gyall' || btn.dataset.ok ? 'Đã sửa tên môn ✓' : 'Đã bỏ qua', 'ok'); return render(v, []); }
+    toast(a === 'gyall' || btn.dataset.ok ? 'Đã sửa tên môn ✓' : 'Đã bỏ qua', 'ok'); render(v, []); if (!(U.draft.goiY || []).length) { hẹnTựLưu(v); render(v, []); } return; }
   if (a === 'doc') {
     U.busy = true; U.draft = null; U.boQua = null; render(v, []);
     const todo = U.files.filter(f => !f.items); let qi = 0;
@@ -283,7 +289,8 @@ async function act(a, btn, v) {
     await Promise.all([0, 1].map(async () => { while (qi < todo.length) await ben(todo[qi++]); }));   // 2 ảnh cùng lúc cho đỡ dồn yêu cầu
     U.busy = false; U.items = [].concat(...U.files.filter(f => f.items).map(f => f.items)).filter(i => i.loai !== 'khac');
     if (U.items.length) { U.kind = doanLoai(U.items); U.draft = ghep(); } else toast('Chưa đọc được bảng số nào', 'err');
-    hẹnTựLưu(v);
+    const hong = U.files.filter(f => f.err).length;
+    if (hong && U.draft) toast(`⚠️ Chưa tự lưu: ${hong} ảnh đọc lỗi – anh bấm AI đọc số lại hoặc bỏ ảnh lỗi rồi bấm 💾 Lưu`, 'err'); else hẹnTựLưu(v);
     return render(v, []);
   }
   if (a === 'tgt') { const m = await import('./target.js'); return m.openTarget(() => render(v, [])); }
@@ -294,15 +301,16 @@ async function act(a, btn, v) {
     btn.disabled = true; btn.textContent = 'Đang lưu…';
     let r;
     try { r = await api.soLuu(D.key, D.value); }
-    catch (e) { toast(errMsg(e), 'err'); btn.disabled = false; btn.textContent = '💾 Lưu số vào app'; return; }
+    catch (e) { toast((D.tuLuu ? '⚠️ Tự lưu lũy kế lỗi: ' : '') + errMsg(e) + (D.tuLuu ? ' – anh bấm 💾 Lưu để thử lại' : ''), 'err'); btn.disabled = false; btn.textContent = '💾 Lưu số vào app'; return; }
     // 1) hiện ngay số vừa lưu, không chờ Google Sheet
     S.kv = { ...S.kv, [D.key]: { ...D.value, nguon: 'app', luuLuc: r.luc || '' } }; E.load(S.kv);
     const warn = D.warn.filter(w => w[0] !== 'THÔNG TIN').slice(0, 40), ten = `${KIND[D.kind]} ${D.key.split('|')[1].slice(8, 10)}/${D.key.split('|')[1].slice(5, 7)}`;
     U.files = []; U.draft = U.items = null; TAB = D.kind === 'lk' ? 'st' : 'rt';
     LKD = D.kind === 'lk' ? D.key.slice(3) : null; RTK = D.kind === 'rt' ? D.key : null;
-    const h = '#so/' + TAB; if (v.id !== 'qlSo' && location.hash !== h) history.replaceState(null, '', h);
-    render(v, [TAB]); window.scrollTo(0, 0);
-    toast(`Đã lưu ${ten}${r.cu ? ' (thay bản cũ, bản cũ vẫn cất lại)' : ''}`, 'ok');
+    if (document.body.contains(v)) { const h = '#so/' + TAB; if (v.id !== 'qlSo' && location.hash !== h) history.replaceState(null, '', h);
+    render(v, [TAB]); window.scrollTo(0, 0); }
+    const cbN = D.warn.filter(w => w[0] === 'CẢNH BÁO');
+    toast(`${D.tuLuu ? '🤖 Đã tự lưu' : 'Đã lưu'} ${ten}${r.cu ? ' (thay bản cũ, bản cũ vẫn cất lại)' : ''}${cbN.length ? ` · ⚠️ ${cbN.length} điểm cần xem: ${cbN.slice(0, 2).map(w => w[1]).join(', ')}${cbN.length > 2 ? '…' : ''}` : ''}`, cbN.length ? 'err' : 'ok');
     // 2) chạy nền: tải lại số từ máy chủ + ghi sang Dữ Liệu 4543 / Kho số 4543
     loadAll(true).then(() => { if (document.body.contains(v) && (v.id === 'qlSo' || location.hash.startsWith('#so'))) render(v, []); }).catch(() => 0);
     api.soGs(D.key, warn).then(g => {
