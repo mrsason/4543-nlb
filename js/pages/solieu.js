@@ -139,7 +139,7 @@ export async function render(v, [sub]) {
   v.onchange = e => {
     if (e.target.id === 'lkd') { LKD = e.target.value; return render(v, []); }
     if (e.target.id === 'upf') { const f = [...e.target.files]; if (U.files.length + f.length > 12) toast('Tối đa 12 ảnh một lần', 'err');
-      U.files.push(...f.slice(0, 12 - U.files.length).map(f => ({ f, name: f.name, st: 'Chờ đọc' }))); U.draft = U.items = null; return render(v, []); }
+      U.files.push(...f.slice(0, 12 - U.files.length).map(f => ({ f, name: f.name, st: 'Chờ đọc', luc: Date.now() }))); U.draft = U.items = null; return render(v, []); }
     if (e.target.id === 'force') { U.force = e.target.checked; const b = v.querySelector('[data-act="luu"]'); if (b) b.disabled = U.draft.warn.some(w => w[0] === 'LỖI') && !U.force; }
   };
 }
@@ -184,6 +184,7 @@ function upCard() {
   let b = `<p class="mut sm"><b>Sáng (lũy kế):</b> 7 thẻ sức khỏe nhân viên + bảng thi đua siêu thị (đủ các môn) + tab doanh thu ngành hàng (dòng Tổng).<br><b>Trong ngày (realtime):</b> bảng thi đua trong ngày + ngành hàng + nhân viên / ngành hàng. Chọn được nhiều ảnh cùng lúc.</p>
     <label class="pick">📷 Chọn ảnh dữ liệu <small>${U.files.length ? `Đã chọn ${U.files.length} ảnh · chọn thêm được` : 'Tối đa 12 ảnh'}</small><input id="upf" type="file" accept="image/*" multiple hidden></label>`;
   if (U.files.length) b += `<ol class="upl">${U.files.map((f, i) => `<li><span>${esc(f.name.slice(-28))}</span>${st(f)}${U.busy ? '' : `<button class="link-btn" data-act="bo" data-i="${i}" aria-label="Bỏ ảnh">✕</button>`}</li>`).join('')}</ol>
+    ${(c => c ? `<div class="wbox warn"><b>⏰ Có ảnh đã chọn từ ${new Date(c).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}${new Date(c).toDateString() !== new Date().toDateString() ? ' hôm trước' : ''}</b> – có thể là ảnh cũ. Muốn đổ số mới thì bấm Xoá hết rồi chọn ảnh vừa chụp.</div>` : '')(U.files.map(f => f.luc || 0).filter(t => t && Date.now() - t > 2 * 3600e3).sort()[0])}
     <div class="row2"><button class="btn ghost" data-act="xoa" ${U.busy ? 'disabled' : ''}>Xoá hết</button><button class="btn" data-act="doc" ${U.busy || !U.files.some(f => !f.items) ? 'disabled' : ''}>${U.busy ? '🤖 AI đang đọc…' : '🤖 AI đọc số'}</button></div>`;
   if (U.draft) {
     const D = U.draft, loi = D.warn.filter(w => w[0] === 'LỖI'), cb = D.warn.filter(w => w[0] !== 'LỖI');

@@ -105,6 +105,7 @@ export function buildDraft(kind, items) {
     E.check(d).forEach(w => warn.push(w));
     // kiểm thêm
     if (d.den >= now.ngay) warn.push(['LỖI', 'Ngày số liệu chưa qua', `Lũy kế tới hết ${dm(d.den)} nhưng hôm nay mới ${dm(now.ngay)}`]);
+    if (d.den < E.addDay(cap.ngay, -1)) warn.push(['CẢNH BÁO', 'Thiếu ngày – số chưa tới hôm qua', `Ảnh chụp lúc ${cap.gio} ${dm(cap.ngay)} nhưng thẻ ghi số tới hết ${dm(d.den)} (thiếu ngày ${dm(E.addDay(cap.ngay, -1))}). App công ty chưa cập nhật lúc chụp – anh chụp lại ảnh mới rồi đọc lại.`]);
     const last = E.lastLK(); if (last && d.den < last.den) warn.push(['CẢNH BÁO', 'Cũ hơn số đang có', `Đang có lũy kế hết ${dm(last.den)}, ảnh này hết ${dm(d.den)}`]);
     const s7 = Object.values(d.nv).reduce((a, x) => a + (x.dt || 0), 0); if (d.stDT != null && s7 > d.stDT + 0.5) warn.push(['LỖI', 'Tổng 7 NV > siêu thị', `7 NV ${fmt(s7, 1)} tr > siêu thị ${fmt(d.stDT, 1)} tr`]);
     Object.entries(d.nv).forEach(([t, x]) => { if (x.dt == null) warn.push(['LỖI', 'Thiếu doanh thu NV', t]); if (!Object.keys(x.td || {}).length) warn.push(['CẢNH BÁO', 'Thiếu thi đua NV', t + ': chưa có % thi đua nào']); });
