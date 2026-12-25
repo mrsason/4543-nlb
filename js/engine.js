@@ -173,7 +173,7 @@ const R = (() => {
   const cl = p => p==null?'':(p>=100-1e-9?'ok':p>=80?'mid':'low');
   const cl70 = p => p==null?'':(p>=100-1e-9?'ok':p>=70?'mid':'low');
   const num = (x,u) => u==='SL'?fmt(x,0):fmt(x,2);
-  const pill = (p,f=cl) => `<span class="pl ${f(p)}">${p!=null&&p>300?'&gt;300%':pct(p)}</span>`;   // target quá nhỏ → % vọt hàng nghìn, gọn lại cho dễ đọc
+  const pill = (p,f=cl) => `<span class="pl ${f(p)}">${pct(p)}</span>`;   // ghi đúng số %, không rút gọn
   const head = (t,s) => `<div class="hd"><h1>${t}</h1><div class="sb">${s}</div></div>`;
   const card = (band,c,title,small,body) => `<div class="cd"><div class="bd ${c}">${title}${small?`<small>${small}</small>`:''}</div>${body}</div>`;
   const kpi = (l,v,c='',s='') => `<div class="kp ${c}"><div class="l">${l}</div><div class="v">${v}</div>${s?`<div class="s">${s}</div>`:''}</div>`;
