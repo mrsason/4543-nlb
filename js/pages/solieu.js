@@ -287,7 +287,7 @@ async function act(a, btn, v) {
         const ly = F.st; for (let s2 = CHO[k]; s2 > 0; s2--) { if (!U.files.includes(F)) return; F.st = `🔁 ${ly} · tự đọc lại sau ${s2}s (lần ${k + 1}/${CHO.length})`; render(v, []); await new Promise(r => setTimeout(r, 1000)); }
         await one(F); }
       if (F.err) { F.st += ' · đã tự thử lại nhiều lần, anh bấm AI đọc số để thử tiếp'; render(v, []); } };
-    await Promise.all([0, 1].map(async () => { while (qi < todo.length) await ben(todo[qi++]); }));   // 2 ảnh cùng lúc cho đỡ dồn yêu cầu
+    await Promise.all([0, 1, 2, 3].map(async () => { while (qi < todo.length) await ben(todo[qi++]); }));   // 4 ảnh cùng lúc (quá tải thì tự đọc lại)
     U.busy = false; U.items = [].concat(...U.files.filter(f => f.items).map(f => f.items)).filter(i => i.loai !== 'khac');
     if (U.items.length) { U.kind = doanLoai(U.items); U.draft = ghep(); } else toast('Chưa đọc được bảng số nào', 'err');
     const hong = U.files.filter(f => f.err).length;
