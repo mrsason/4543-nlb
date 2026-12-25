@@ -229,7 +229,7 @@ export function tongKetHTML(r, cs, nv, jobs) {
     ${rows.filter(x => x.td.length).map(x => `<tr class="tk-nv"><td class="l" colspan="4"><b>${esc(x.s.ten || x.s.ngan)}</b> · đạt ${x.td.filter(t => t.p >= 100).length}/${x.td.length} môn</td></tr>` + x.td.sort((a, b) => b.p - a.p).map(t => `<tr><td class="l">${esc(E.short(t.mon))} <small>(${t.u})</small></td><td>${n2(+t.so, t.u)}</td><td>${n2(t.dat, t.u)}</td><td>${kq(t.p)}</td></tr>`).join('')).join('')}</tbody></table></div>` : ''}
   <div class="tk-c"><div class="tk-b g">📸 HÀNH ĐỘNG MỖI NGÀY · hạn 17h / ca chiều 19h</div><table><thead><tr><th class="l">Nhân viên</th><th>Hoàn tất</th><th>AI báo sai</th><th>Nộp trễ</th><th>Tỉ lệ</th></tr></thead><tbody>
     ${rows.filter(x => x.c).sort((a, b) => (b.jj ? b.xong / b.jj : 0) - (a.jj ? a.xong / a.jj : 0)).map(x => `<tr><td class="l"><b>${esc(x.s.ten || x.s.ngan)}</b></td><td>${x.xong}/${x.jj}</td><td>${x.sai || '–'}</td><td>${x.tre || '–'}</td><td>${x.jj ? kq(x.xong / x.jj * 100) : '–'}</td></tr>`).join('')}</tbody></table></div>
-  <div class="tk-f">Doanh thu = cộng BCCN từng ngày trong kỳ · Thi đua = % LKNV cuối kỳ − trước kỳ × target siêu thị ÷ 7 · Hành động: hoàn tất = đã up ảnh và AI không báo sai</div></div>`;
+  <div class="tk-f">Doanh thu = LKNV mới nhất − LKNV trước kỳ (ngày chưa có LKNV cộng BCCN, hôm nay lấy realtime) · Thi đua = % LKNV cuối kỳ − trước kỳ × target siêu thị ÷ 7 · Hành động: hoàn tất = đã up ảnh và AI không báo sai</div></div>`;
 }
 async function tongKet(r, cs, nv) {
   const sh = sheet('<div class="loading"><i></i><i></i><i></i></div>', { title: '🖼️ Tổng kết cam kết' });

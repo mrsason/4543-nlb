@@ -65,17 +65,33 @@ export function shiftOf(staff, day) { // {off, txt, label}
 }
 export const weekDays = (day = vnDate()) => { const m = mondayOf(day); return [0, 1, 2, 3, 4, 5, 6].map(i => addDays(m, i)); };
 
-/* ---- Cam kết doanh thu: đã bán trong kỳ = cộng DT từng ngày theo BCCN (hôm nay chưa chốt thì lấy realtime mới nhất) ---- */
+/* ---- Cam kết doanh thu: đã bán trong kỳ ----
+   Chính: LKNV (lũy kế tháng) cuối − LKNV hết ngày trước kỳ. Ngày chưa có LKNV thì cộng BCCN ngày đó, hôm nay lấy realtime mới nhất.
+   Thiếu LKNV đầu kỳ → quay về cộng BCCN từng ngày như cũ. */
+const lkDays = () => Object.keys(S.kv).filter(k => /^lk\|\d{4}-\d{2}-\d{2}$/.test(k)).map(k => k.slice(3)).sort();
+const dtOf = (r, staff) => { if (!r || !r.nv) return null; const k = Object.keys(r.nv).find(n => fold(n) === fold(staff.ten)); return k ? (+r.nv[k].dt || 0) : 0; };
 export function soldIn(staff, from, to) {
-  const t = vnDate(); let sum = 0, days = 0, last = null;
-  for (let d = from; d <= to && d <= t; d = addDays(d, 1)) {
-    let r = S.kv['bccn|' + d];
-    if (!r && d === t) { const rt = E.lastOf('rt'); if (rt && rt.ngay === t) r = rt; }
-    if (!r || !r.nv) continue;
-    const k = Object.keys(r.nv).find(n => fold(n) === fold(staff.ten)); days++;
-    if (k) sum += +r.nv[k].dt || 0; last = d;
+  const t = vnDate(), cap = to < t ? to : addDays(t, -1), L = lkDays();
+  const mo = d => d.slice(0, 7), dau = from.slice(8) === '01';
+  let sum = 0, days = 0, last = null, base = 0, endD = null, nguon = [];
+  const ends = L.filter(d => d >= from && d <= cap && mo(d) === mo(from));
+  if (ends.length && (dau || L.includes(addDays(from, -1)))) {
+    endD = ends[ends.length - 1]; base = dau ? 0 : dtOf(S.kv['lk|' + addDays(from, -1)], staff);
+    sum = dtOf(S.kv['lk|' + endD], staff) - base;
+    // kỳ sang tháng mới: cộng thêm lũy kế tháng sau (nếu tháng trước đã có LKNV tới cuối tháng)
+    const cuoiT = addDays(mo(addDays(mo(endD) + '-28', 5)) + '-01', -1);
+    if (endD === cuoiT) { const sau = L.filter(d => d > endD && d <= cap); if (sau.length) { endD = sau[sau.length - 1]; sum += dtOf(S.kv['lk|' + endD], staff); } }
+    days = Math.round((new Date(endD) - new Date(from)) / 864e5) + 1; last = endD; nguon.push('LKNV hết ' + endD.slice(8) + '/' + endD.slice(5, 7));
   }
-  return { sum, days, last };
+  let bc = 0;
+  for (let d = endD ? addDays(endD, 1) : from; d <= to && d <= t; d = addDays(d, 1)) {
+    let r = S.kv['bccn|' + d], rt = false;
+    if (!r && d === t) { const x = E.lastOf('rt'); if (x && x.ngay === t) { r = x; rt = true; } }
+    if (!r || !r.nv) continue;
+    sum += dtOf(r, staff); days++; last = d; if (rt) nguon.push('realtime hôm nay'); else bc++;
+  }
+  if (bc) nguon.push(bc + ' ngày BCCN');
+  return { sum: Math.round(sum * 10) / 10, days, last, nguon: nguon.join(' + ') };
 }
 export function roundInfo(r) {
   const t = vnDate(); const total = Math.round((new Date(r.to_d) - new Date(r.from_d)) / 864e5) + 1;
