@@ -118,7 +118,7 @@ export function buildDraft(kind, items) {
       if (p && th && E.unit(m) === 'SL') tg = Math.round(th / (p / 100) * 1000) / 1000; d.mon[m] = [th, tg]; });
     if (it.loai === 'nganh') { (it.rows || []).forEach(r => { const t = String(r.ten).replace(/^-?\d+\s*-\s*/, '').trim(); const i = d.nganh.findIndex(a => a[0] === t); const v = [t, N(r.sl), N(r.dt)]; if (i >= 0) d.nganh[i] = v; else d.nganh.push(v); }); if (it.tong) d.stDT = N(it.tong.dt); }
     if (it.loai === 'nv_ngay') (it.nv || []).forEach(x => { const t = E.matchNV(x.ten, x.ma); if (!t) { if (!E.isHidden(x.ten)) warn.push(['CẢNH BÁO', 'Không khớp nhân viên', x.ten]); return; }
-      const ng = (x.nganh || []).map(g => [String(g.ten).replace(/^-?\d+\s*-\s*/, '').trim(), N(g.sl), N(g.dt)]).filter(g => g[2]);
+      const ng = (x.nganh || []).map(g => [String(g.ten).replace(/^-?\d+\s*-\s*/, '').trim(), N(g.sl), N(g.dt)]).filter(g => g[2] || (kind === 'rt' && g[1]));   // realtime giữ cả ngành có SL mà DT < 0,5 tr (app làm tròn 0)
       const old = d.nv[t]; d.nv[t] = { dt: N(x.dt), tt: N(x.tt), sl: N(x.sl), vay: N(x.vay), ng: ng.length ? ng : (old ? old.ng : []) }; });
   });
   E.cfg().nv.forEach(({ ten }) => { if (!d.nv[ten]) { d.nv[ten] = { dt: 0, tt: 0, sl: 0, vay: 0, ng: [] }; warn.push(['CẢNH BÁO', 'Không thấy nhân viên', ten + ' – tạm tính 0 đồng']); } });
