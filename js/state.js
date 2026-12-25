@@ -83,15 +83,15 @@ export function soldIn(staff, from, to) {
     if (endD === cuoiT) { const sau = L.filter(d => d > endD && d <= cap); if (sau.length) { endD = sau[sau.length - 1]; sum += dtOf(S.kv['lk|' + endD], staff); } }
     days = Math.round((new Date(endD) - new Date(from)) / 864e5) + 1; last = endD; nguon.push('LKNV hết ' + endD.slice(8) + '/' + endD.slice(5, 7));
   }
-  let bc = 0;
+  let bc = 0; const thieu = [];
   for (let d = endD ? addDays(endD, 1) : from; d <= to && d <= t; d = addDays(d, 1)) {
     let r = S.kv['bccn|' + d], rt = false;
     if (!r && d === t) { const x = E.lastOf('rt'); if (x && x.ngay === t) { r = x; rt = true; } }
-    if (!r || !r.nv) continue;
+    if (!r || !r.nv) { if (d < t) thieu.push(d); continue; }
     sum += dtOf(r, staff); days++; last = d; if (rt) nguon.push('realtime hôm nay'); else bc++;
   }
   if (bc) nguon.push(bc + ' ngày BCCN');
-  return { sum: Math.round(sum * 10) / 10, days, last, nguon: nguon.join(' + ') };
+  return { sum: Math.round(sum * 10) / 10, days, last, nguon: nguon.join(' + '), lk: !!endD, thieu, endD };
 }
 export function roundInfo(r) {
   const t = vnDate(); const total = Math.round((new Date(r.to_d) - new Date(r.from_d)) / 864e5) + 1;

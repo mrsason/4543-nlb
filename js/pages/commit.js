@@ -139,11 +139,12 @@ export async function board(v) {
       ${ql ? `<button class="btn wide ${info.ended ? '' : 'ghost'}" data-sum="${r.id}">🖼️ Ảnh tổng kết kỳ${info.ended ? '' : ' (tạm tính)'}</button>` : ''}
       ${ql ? `<button class="btn wide ghost" data-bb="${r.id}">📄 Biên bản đánh giá từng nhân viên (Word / PDF in)${info.ended ? '' : ' · tạm tính'}</button>` : ''}
       ${ql ? `<div class="row2"><button class="btn ghost" data-er="${r.id}">✏️ Sửa kỳ</button><button class="btn ghost danger" data-dr="${r.id}">🗑️ Xoá kỳ</button></div>` : ''}`;
+    const bt = ql ? btBox(batThuong(r, rows)) : '';
     const nut = !ql && !info.ended && inRound(r, S.me.id) ? `<button class="btn wide" data-cm="${r.id}">${cs.some(x => x.round_id === r.id && x.staff_id === S.me.id) ? '✏️ Sửa cam kết của tôi' : '🎯 Cam kết ngay'}</button>` : '';
-    const the = card(`${info.running ? '🟢' : info.upcoming ? '⏳' : '🏁'} ${label(r)}`, nut + tbl, 'p', info.running ? `còn ${info.left} ngày` : info.upcoming ? 'sắp bắt đầu' : 'đã kết thúc');
+    const the = card(`${info.running ? '🟢' : info.upcoming ? '⏳' : '🏁'} ${label(r)}`, bt + nut + tbl, 'p', info.running ? `còn ${info.left} ngày` : info.upcoming ? 'sắp bắt đầu' : 'đã kết thúc');
     h += info.ended ? `<details class="kyxong"><summary>🏁 ${label(r)} <small>đã kết thúc · bấm xem</small></summary>${the}</details>` : the;
   }
-  h += `<p class="mut c sm">Đã bán = cộng doanh thu QĐ từng ngày theo báo cáo cuối ngày (BCCN). Hôm nay chưa chốt thì lấy số realtime mới nhất.</p>`;
+  h += `<p class="mut c sm">Đã bán = lũy kế LKNV mới nhất − LKNV trước kỳ; ngày chưa có LKNV cộng BCCN, hôm nay lấy realtime mới nhất.</p>`;
   v.innerHTML = h;
   v.onclick = async e => {
     if (!ql && await commitClick(e, () => board(v))) return;
@@ -155,6 +156,32 @@ export async function board(v) {
       try { await api.roundDelete(+dr.dataset.dr); toast('Đã xoá', 'ok'); board(v); } catch (err) { toast(errMsg(err), 'err'); } }
   };
 }
+/* ⚠️ Bất thường của 1 kỳ cam kết (chỉ QL thấy): thiếu số, lệch nguồn, số âm, chưa cam kết… */
+export function batThuong(r, rows, jobs) {
+  const W = [], t = vnDate(), info = roundInfo(r); if (info.upcoming) return W;
+  const den = (E.lastLK() || {}).den, dt = r.dt !== false, hq = addDays(t, -1);
+  if (den && den < (r.to_d < hq ? r.to_d : hq)) W.push(`LKNV mới nhất chỉ tới hết ${dm(den)} – chưa đổ lũy kế ${dm(addDays(den, 1))}${addDays(den, 1) < hq ? '→' + dm(r.to_d < hq ? r.to_d : hq) : ''}, số cam kết có thể thấp hơn thực tế.`);
+  const truoc = addDays(r.from_d, -1);
+  if (r.from_d.slice(8) !== '01' && !S.kv['lk|' + truoc]) W.push(`Thiếu LKNV hết ${dm(truoc)} (ngày trước kỳ) – doanh thu đang cộng BCCN từng ngày, thi đua có thể tính sai mốc.`);
+  const th = new Set(); rows.forEach(x => (x.st?.s?.thieu || []).forEach(d => th.add(d)));
+  if (dt && th.size) W.push(`Ngày không có số (không LKNV, không BCCN): ${[...th].sort().map(dm).join(', ')} – doanh thu các ngày này chưa được tính.`);
+  rows.forEach(x => {
+    if (!x.c) { if (new Date() > new Date(r.deadline)) W.push(`${x.s.ngan} chưa nhập cam kết (đã quá hạn ${when(r.deadline)}).`); return; }
+    const s = x.st?.s; if (!dt || !x.c.target || !s) return;
+    if (s.sum < 0) W.push(`${x.s.ngan}: doanh thu trong kỳ âm (${fmt(s.sum, 1)} tr) – nghi LKNV đầu kỳ sai hoặc trả hàng lớn.`);
+    else if (s.sum === 0 && info.total - info.left >= 2) W.push(`${x.s.ngan}: doanh thu trong kỳ = 0 sau ${info.total - info.left} ngày – kiểm lại số / lịch nghỉ.`);
+    if (s.lk && s.endD) {   // đối chiếu LKNV với cộng BCCN cùng khoảng
+      let bc = 0, du = true; for (let d = r.from_d; d <= s.endD; d = addDays(d, 1)) { const b = S.kv['bccn|' + d]; if (!b?.nv) { du = false; break; } const k = Object.keys(b.nv).find(n => fold(n) === fold(x.s.ten)); bc += k ? +b.nv[k].dt || 0 : 0; }
+      const lkS = s.sum - (s.days > 0 ? 0 : 0);
+      if (du && Math.abs(lkS - bc) > Math.max(5, Math.abs(bc) * 0.15)) W.push(`${x.s.ngan}: LKNV tăng ${fmt(lkS, 1)} tr nhưng cộng BCCN chỉ ${fmt(bc, 1)} tr (${dm(r.from_d)}→${dm(s.endD)}) – lệch lớn, kiểm lại ảnh đổ số.`);
+    }
+    if (x.st.p > 300) W.push(`${x.s.ngan}: đạt ${pct(x.st.p)} cam kết – số cam kết quá thấp hoặc số bán bị đọc sai.`);
+  });
+  if (jobs) rows.filter(x => x.c).forEach(x => { const qua = Math.min(info.total, info.total - info.left), jj = jobs.filter(j => j.staff_id === x.s.id && j.day < t).length;
+    if (jj < qua - 1) W.push(`${x.s.ngan}: chỉ có ${jj}/${qua} việc hành động cam kết – có ngày không được giao việc (nghỉ / lỗi tạo việc).`); });
+  return [...new Set(W)];
+}
+const btBox = W => W.length ? `<div class="cm-bt"><b>⚠️ ${W.length} điểm bất thường – anh kiểm tra</b><ul>${W.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : '';
 const kpi2 = (l, v, c = '') => `<div class="kp ${c}"><div class="l">${l}</div><div class="v">${v}</div></div>`;
 
 function roundForm(r, after) {
@@ -239,7 +266,8 @@ async function tongKet(r, cs, nv) {
     try { await document.fonts.ready; } catch (e) { /* */ }
     const H = await h2c(), cv = await H(box.firstElementChild, { scale: 2, backgroundColor: '#e8eef4', logging: false }); box.remove();
     const url = cv.toDataURL('image/png'), fn = `Cam ket ${dm(r.from_d).replace('/', '-')} den ${dm(r.to_d).replace('/', '-')}.png`;
-    sh.el.innerHTML = `<img src="${url}" style="width:100%;border-radius:10px" alt="Tổng kết cam kết"><div class="row2"><a class="btn" href="${url}" download="${fn}">⬇️ Tải ảnh</a><button class="btn ghost" id="tks">📤 Gửi ảnh</button></div>`;
+    const W = batThuong(r, nv.map(s => { const c = cs.find(x => x.staff_id === s.id); return { s, c, st: statusOf(r, c, s) }; }), jobs);
+    sh.el.innerHTML = btBox(W) + `<img src="${url}" style="width:100%;border-radius:10px" alt="Tổng kết cam kết"><div class="row2"><a class="btn" href="${url}" download="${fn}">⬇️ Tải ảnh</a><button class="btn ghost" id="tks">📤 Gửi ảnh</button></div>`;
     sh.el.querySelector('#tks').onclick = async () => { try { const b = await (await fetch(url)).blob(); await navigator.share({ files: [new File([b], fn, { type: 'image/png' })] }); } catch (e) { toast('Máy này không gửi trực tiếp được, bấm Tải ảnh', 'err'); } };
   } catch (e) { sh.el.innerHTML = empty('Lỗi dựng ảnh: ' + esc(errMsg(e))); }
 }
