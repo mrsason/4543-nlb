@@ -127,7 +127,8 @@ const E = (() => {
     const N=daysIn(r.ngay), d=ymd(r.ngay).d, con=Math.max(1,N-d+1);
     const exact = base && base.den===addDay(r.ngay,-1);
     const nDT=CFG.nangDT||1.2, mt=CFG.mtNV||785, nvN=(CFG.nv||[]).length||7;
-    const stT = base ? Math.max(0,mt*nvN*nDT-base.stDT)/con : mt*nvN*nDT/N;
+    const deu = kind==='rt';   // realtime: target DT ngày = target tháng nâng ÷ số ngày trong tháng, mọi NV bằng nhau, đã về đích vẫn có target (Kha chốt 25/12/2026)
+    const stT = base&&!deu ? Math.max(0,mt*nvN*nDT-base.stDT)/con : mt*nvN*nDT/N;
     let Kh=1; if(kind==='rt'){ const [h,m]=(r.gio||'22:00').split(':').map(Number); const hh=h+m/60; const g0=CFG.gioMo||8,g1=CFG.gioDong||22; Kh=hh>g0?(g1-g0)/(hh-g0):1; if(Kh<1)Kh=1; }
     const pdk = n => { if(!c) return null; const row=c.rows.find(x=>x.n===n); return row?row.dk:null; };
     // realtime + BCCN: target ngày = (target tháng nâng − lũy kế LKNV) ÷ số ngày còn lại (tính cả hôm nay); môn đã về đích tháng → target 0, xuống cuối
@@ -142,7 +143,7 @@ const E = (() => {
     const chua=chay.filter(x=>x.p==null||x.p<80).sort(kind==='rt'?byDK:(a,b)=>((a.p==null)-(b.p==null))||((b.p||0)-(a.p||0))||((b.pdk||0)-(a.pdk||0)));
     const veDich=rows.filter(x=>x.ve).sort(byDK), bang=[...chay.sort(byDK),...veDich];   // 1 bảng: chưa về đích theo % DK tháng cao → thấp, môn về đích tháng ở cuối
     const nv=(CFG.nv||[]).map(({ten,ma})=>{ const x=(r.nv||{})[ten]||{}; const lk=base&&base.nv&&base.nv[ten]?base.nv[ten].dt:null;
-      const tg= lk!=null ? Math.max(0,mt*nDT-lk)/con : mt*nDT/N; const dt=x.dt||0;
+      const tg= lk!=null&&!deu ? Math.max(0,mt*nDT-lk)/con : mt*nDT/N; const dt=x.dt||0;
       return {ten,ma,dt,tt:x.tt,sl:x.sl,vay:x.vay,ng:(x.ng||[]).filter(g=>g[2]&&Math.abs(g[2])>0.0001),tg,pDay:tg?dt*Kh/tg*100:null}; }).sort((a,b)=>b.dt-a.dt);
     return {r,kind,base,c,N,d,con,exact,stT,Kh,rows,dat,can,chua,veDich,bang,nv};
   }
@@ -281,11 +282,11 @@ const R = (() => {
   /* ---------- Realtime ---------- */
   function rt(x){
     const r=x.r, gio=r.gio.replace(':','h'), cf=E.cfg();
-    const nvR=x.nv.map((n,i)=>`<tr><td class="dim">${i+1}</td><td class="l"><b>${n.ten}</b></td><td>${fmt(n.dt,1)}</td><td>${n.tt!=null?fmt(n.tt,1)+'%':'–'}</td><td>${fmt(n.tg,1)}</td><td>${n.off&&!n.dt?'<span class="pl na">OFF</span>':pill(n.pDay)}</td></tr>`).join('');
+    const nvR=x.nv.map((n,i)=>`<tr><td class="dim">${i+1}</td><td class="l"><b>${n.ten}</b></td><td>${fmt(n.dt,1)}</td><td>${fmt(n.tg,1)}</td><td>${n.off&&!n.dt?'<span class="pl na">OFF</span>':pill(n.pDay)}</td></tr>`).join('');
     return `<div class="pp mb" style="width:780px">${head(`REALTIME ${gio} – NGÀY ${dmy(r.ngay)}`,cf.sub||'')}
     <div class="kps" style="grid-template-columns:1.25fr repeat(4,1fr);padding:0 0 18px;gap:8px">${kpi('Doanh thu hiện tại',fmt(r.stDT,1)+'<small> tr</small>','',`Target ngày ${fmt(x.stT,0)} tr`)}${kpi('Đạt target ngày',x.dat.length+'<small> môn</small>','ok','% HT từ 100%')}${kpi('Cận đích',x.can.length+'<small> môn</small>','mid','% HT 80–100%')}${kpi('Chưa đạt',x.chua.length+'<small> môn</small>','low','% HT dưới 80%')}${kpi('Về đích tháng',x.veDich.length+'<small> môn</small>','ok','không cần bán thêm')}</div>
-    ${card('b','b',`DOANH THU ĐẾN ${gio.toUpperCase()}`,`Dự kiến ngày giả định bán đều ${cf.gioMo||8}h–${cf.gioDong||22}h`,
-      `<table><thead><tr><th>#</th><th class="l">Nhân viên</th><th>DT (tr)</th><th>Tỉ trọng</th><th>Target ngày</th><th>Dự kiến ngày</th></tr></thead><tbody><tr class="tot"><td>–</td><td class="l">TOÀN SIÊU THỊ</td><td>${fmt(r.stDT,1)}</td><td>100%</td><td>${fmt(x.stT,1)}</td><td>${pill(r.stDT*x.Kh/x.stT*100)}</td></tr>${nvR}</tbody></table>`)}
+    ${card('b','b',`DOANH THU ĐẾN ${gio.toUpperCase()}`,`Target = tháng ÷ ${x.N} ngày · Dự kiến bán đều ${cf.gioMo||8}h–${cf.gioDong||22}h`,
+      `<table><thead><tr><th>#</th><th class="l">Nhân viên</th><th>DT (tr)</th><th>Target ngày</th><th>Dự kiến ngày</th></tr></thead><tbody><tr class="tot"><td>–</td><td class="l">TOÀN SIÊU THỊ</td><td>${fmt(r.stDT,1)}</td><td>${fmt(x.stT,1)}</td><td>${pill(r.stDT*x.Kh/x.stT*100)}</td></tr>${nvR}</tbody></table>`)}
     ${card('p','p','THI ĐUA TRONG NGÀY',`% DK tháng theo LKNV hết ${x.base?dm(x.base.den):'–'}${x.exact?'':' (tạm)'}${(cf.bo||[]).length?' · Không tính '+cf.bo.join(', '):''}`,
       tdBang(x))}</div>`;
   }
