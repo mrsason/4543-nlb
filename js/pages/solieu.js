@@ -277,11 +277,7 @@ async function act(a, btn, v) {
         F.items = items; F.issues = nghi;
         F.st = (nghi.length ? `⚠ còn ${nghi.length} chỗ nghi sai · ` : '✔ ') + Math.round((Date.now() - t0) / 1000) + 's · ' + items.map(j => ({ td_luyke: 'Thi đua lũy kế', td_ngay: 'Thi đua ngày', nganh: 'Ngành hàng', nv_ngay: 'NV trong ngày', nv_luyke: 'Thẻ ' + (j.ten || 'NV'), khac: 'Ảnh khác' }[j.loai] || j.loai) + (j.rows ? ` ${j.rows.length} dòng` : '')).join(', ');
       } catch (e) {
-        // 26/12: máy chủ gửi tuỳ chọn "tắt suy nghĩ" mà model Gemini 3.5 không nhận → 400 INVALID_ARGUMENT.
-        // Tạm vá từ app: đặt danh sách model ưu tiên bản 2.5 (nhận tuỳ chọn này), rồi đọc lại ngay.
-        if (/INVALID_ARGUMENT|invalid argument/i.test(errMsg(e)) && !window.__vaModel) { window.__vaModel = 1;
-          try { await api.setSetting('GEMINI_MODELS', ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite']); F.st = 'Đang chuyển sang AI dự phòng…'; render(v, []); return one(F); } catch (e2) { /* */ } }
-        F.err = 1; F.st = (QT.test(errMsg(e)) ? 'AI Google đang quá tải' : /INVALID_ARGUMENT/i.test(errMsg(e)) ? 'AI Google từ chối yêu cầu (lỗi máy chủ app, Claude đang sửa)' : errMsg(e)); }
+        F.err = 1; F.st = (QT.test(errMsg(e)) ? 'AI Google đang quá tải' : /PerDay|quota/i.test(errMsg(e)) ? 'AI Google hết lượt miễn phí hôm nay' : errMsg(e)); }
       render(v, []);
     };
     // Lỗi (mạng, AI quá tải, AI trả JSON hỏng…) → tự đọc lại ngầm, giãn dần, không chờ quản lý bấm
