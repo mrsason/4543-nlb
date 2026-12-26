@@ -58,6 +58,8 @@ export function duyetSheet(it, i, today, after) {
       ${j.done_note ? `<div class="dv-note">📝 NV ghi: "${esc(j.done_note)}"</div>` : ''}
       <div class="dv-a"><button class="btn" data-a="aiok">✅ Đúng, cho qua</button><button class="btn ghost danger" data-a="lai">↩️ Bắt nộp lại</button>
       ${j.late ? '' : '<button class="btn ghost" data-a="tre">⏰ Tính trễ</button>'}<button class="btn ghost" data-a="nhan">💬 Nhắn NV</button></div>
+      <div class="dv-hoc"><b>🧠 Dạy AI cho việc này</b><textarea rows="2" id="dvhoc" placeholder="VD: Việc này nộp ảnh biên bản kiểm quỹ có ghi giao dịch lỗi là đúng, không báo lỗi."></textarea>
+        <div class="dv-hr"><small class="mut">Lưu khi anh bấm Cho qua / Bắt nộp lại, hoặc bấm Lưu.</small><button class="btn sm ghost" data-a="hoc">💾 Lưu lời dạy</button></div><div class="dv-hl" data-hl="${esc(j.title)}"></div></div>
       <p class="mut sm">"Cho qua" → AI ghi nhớ, lần sau không báo lỗi tương tự ở việc này.</p>`;
     if (x.k === 'xin') h = tt + `<div class="dv-who">👤 Người nộp: <b>${esc(ten(j.done_by || j.staff_id))}</b> · nộp ${vnHM(j.done_at)} · <b class="mid-t">trễ ${phutTxt(phut(j))}</b></div>
       <div class="dv-why x"><b>🙏 Lý do xin bỏ trễ:</b> ${esc(j.xin_mien)}</div>${anh ? `<div class="thumbs">${anh}</div>` : ''}
@@ -68,7 +70,7 @@ export function duyetSheet(it, i, today, after) {
       <div class="dv-gh" hidden><button class="btn ghost sm" data-gh="30">+30 phút</button><button class="btn ghost sm" data-gh="60">+1 giờ</button><button class="btn ghost sm" data-gh="120">+2 giờ</button><input type="time" class="dv-tm"><button class="btn sm" data-gh="tm">Lưu</button></div>`; }
     h += `<div class="dv-nh" hidden><textarea rows="2" placeholder="Nội dung nhắn ${esc(x.k === 'qh' ? 'các bạn' : ten(j.done_by || j.staff_id))}…"></textarea><button class="btn sm" data-a="gui">Gửi thông báo</button></div>`;
     if (left.length > 1) h += `<button class="btn ghost wide" data-a="ke">Bỏ qua, xem mục kế ›</button>`;
-    sh.el.innerHTML = h;
+    sh.el.innerHTML = h; if (x.k === 'ai') veHoc(sh.el, j.title);
   };
   const ids = x => x.k === 'qh' ? (x.j.grp ? [x.j] : x.L) : [x.j];
   const to = x => x.k === 'qh' ? (x.j.grp ? null : x.L.map(j => j.staff_id)) : [x.j.done_by || x.j.staff_id];
@@ -91,6 +93,9 @@ export function duyetSheet(it, i, today, after) {
       if (a === 'gui') { const t = sh.el.querySelector('.dv-nh textarea').value.trim(); if (!t) { btn.disabled = false; return toast('Nhập nội dung'); }
         let dst = to(x); if (!dst) dst = (today || []).filter(y => y.grp === j.grp).map(y => y.staff_id);
         const r = await api.nhan(dst, '💬 Quản lý: ' + j.title, t, './#home'); toast(`Đã gửi ${r?.people ?? dst.length} người`, 'ok'); btn.disabled = false; sh.el.querySelector('.dv-nh').hidden = true; sh.el.querySelector('.dv-nh textarea').value = ''; sh.clean(); return; }
+      if (a === 'hoc') { if (!await luuHoc(sh.el, j)) { btn.disabled = false; return toast('Nhập lời dạy trước'); } btn.disabled = false; toast('Đã dạy AI ✓', 'ok'); sh.el.querySelector('#dvhoc').value = ''; return veHoc(sh.el, j.title); }
+      if (a === 'tathoc') { await api.nhoSet(+btn.dataset.id, { active: btn.dataset.on !== '1' }); btn.disabled = false; return veHoc(sh.el, j.title); }
+      if (a === 'aiok' || a === 'lai') await luuHoc(sh.el, j);
       if (a === 'aiok') { await api.updateJob(j.id, { ai_status: 'ok_ql' }, j.grp); return xong('Đã cho qua · AI sẽ học'); }
       if (a === 'lai') { await api.updateJob(j.id, { status: 'todo', off_reason: null, done_at: null, done_by: null, late: false, photos: [], remind_at: null, overdue_at: null, pushed_at: null, ai_status: null, ai_note: null, ai_tries: 0, ai_pushed_at: null,
           due_at: new Date(Math.max(Date.now() + 3600e3, new Date(j.due_at).getTime())).toISOString() }, j.grp);
@@ -119,4 +124,14 @@ export async function bulk(kind, it, today, after) {
       for (const x of L) await api.updateJob(x.j.id, { ai_status: 'ok_ql' }, x.j.grp);
       toast(`Đã cho qua ${L.length} mục · AI sẽ học`, 'ok'); after && after(); }
   } catch (e) { toast(errMsg(e), 'err'); }
+}
+
+/* 🧠 lời dạy AI kiểm ảnh theo từng việc: lưu vào ai_nho (loai kiem_anh) với tiền tố [Việc: …] – máy chủ đưa vào lời nhắc khi AI soát ảnh */
+const TIEN = t => `[Việc: ${t}]`;
+async function luuHoc(el, j) { const t = el.querySelector('#dvhoc')?.value.trim(); if (!t) return false; await api.nhoAdd(`${TIEN(j.title)} ${t}`, 'kiem_anh'); return true; }
+async function veHoc(el, title) {
+  const box = el.querySelector('.dv-hl'); if (!box) return;
+  try { const L = (await api.nhoList()).filter(x => x.loai === 'kiem_anh' && String(x.noi_dung || '').startsWith(TIEN(title)));
+    box.innerHTML = L.length ? `<small class="mut">Đã dạy cho việc này (${L.length}):</small>` + L.map(x => `<div class="dv-hi ${x.active ? '' : 'tat'}"><span>${esc(String(x.noi_dung).slice(TIEN(title).length).trim())}</span><button class="btn sm ghost" data-a="tathoc" data-id="${x.id}" data-on="${x.active ? 1 : ''}">${x.active ? 'Tắt' : 'Bật lại'}</button></div>`).join('') : '';
+  } catch (e) { box.innerHTML = ''; }
 }
