@@ -279,7 +279,7 @@ async function act(a, btn, v) {
         F.st = 'AI đang đọc…'; render(v, []);
         const cho = (s2, k) => { F.st = `⏳ AI Google đang quá tải · tự thử lại sau ${s2}s (lần ${k}/4)`; render(v, []); };
         let items = parseJ(await api.soDoc(prompt(), b64, cho)), nghi = kiemAnh(items);
-        if (nghi.length) { F.st = `Nghi sai ${nghi.length} chỗ → AI đọc lại…`; render(v, []);
+        for (let lan = 1; nghi.length && lan <= 2; lan++) { F.st = `Nghi sai ${nghi.length} chỗ → AI đọc lại lần ${lan}/2…`; render(v, []);
           try { const i2 = parseJ(await api.soDoc(prompt(nghi.join('; ')), b64, cho)), n2 = kiemAnh(i2); if (n2.length <= nghi.length) { items = i2; nghi = n2; } } catch (e) { /* lỗi lần soát lại → giữ kết quả lần đầu */ } }
         F.items = items; F.issues = nghi;
         F.st = (nghi.length ? `⚠ còn ${nghi.length} chỗ nghi sai · ` : '✔ ') + Math.round((Date.now() - t0) / 1000) + 's · ' + items.map(j => ({ td_luyke: 'Thi đua lũy kế', td_ngay: 'Thi đua ngày', nganh: 'Ngành hàng', nv_ngay: 'NV trong ngày', nv_luyke: 'Thẻ ' + (j.ten || 'NV'), khac: 'Ảnh khác' }[j.loai] || j.loai) + (j.rows ? ` ${j.rows.length} dòng` : '')).join(', ');
