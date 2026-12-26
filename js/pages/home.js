@@ -22,7 +22,7 @@ export async function render(v) {
   const c = lk(), my = isPG() ? null : myLK(c);
   const rk = my ? ranking(c).find(x => x.ten === my.ten) : null;
 
-  let h = `<section class="hero">
+  let h = vinhDanh(c) + `<section class="hero">
     <div class="hr1">${avatar(me.ngan, me.id)}<div><div class="hi">Chào ${esc(me.ngan)} 👋</div>
     <div class="hs">${DOWL[dowOf(t)]}, ${dm(t)} · ${sh ? (sh.off ? '<b>Hôm nay OFF</b>' : `Ca <b>${esc(sh.label)}</b> ${esc(sh.txt || '')}`) : 'Chưa có lịch ca tuần này'}</div>${mai ? `<div class="hs">Mai: ${mai.off ? '<b>OFF</b>' : `ca <b>${esc(mai.label)}</b>`}</div>` : ''}</div></div>
     <div class="hr2"><div><b>${doneN}/${needN}</b><span>Việc xong</span></div>
@@ -50,8 +50,8 @@ export async function render(v) {
   const [pc, ...cms] = await Promise.all([pushCard(), ...myRounds.map(r => commitCard(r).catch(e => card('🎯 Cam kết số', empty('Lỗi tải cam kết: ' + esc(errMsg(e))), 'p')))]);
   h += pc + cms.join('');
 
-  // sinh nhật · vinh danh · trễ việc: xếp sau việc cần làm
-  h += snCard(sn.L, sn.chuc) + vinhDanh(c) + treBar(tre, t);
+  // sinh nhật · trễ việc: xếp sau việc cần làm (vinh danh đã đưa lên đầu trang)
+  h += snCard(sn.L, sn.chuc) + treBar(tre, t);
   const days = weekDays(t);
   h += card('🗓️ Lịch tuần của tôi', `<div class="wk">${days.map(d => { const s = shiftOf(me, d);
     return `<div class="wd ${d === t ? 'now' : ''} ${s?.off ? 'off' : ''}"><span>${dayLabel(d).split(' ')[0]}</span><b>${d.slice(8)}</b><small>${s ? esc(s.off ? 'OFF' : s.label) : '–'}</small></div>`; }).join('')}</div>
