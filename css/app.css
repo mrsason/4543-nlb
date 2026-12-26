@@ -727,3 +727,4 @@ body:has(.bg-bar) .toast{bottom:calc(var(--tab) + 98px + env(safe-area-inset-bot
 
 /* 📋 tóm tắt 3 khung giờ */
 .tt-gon{display:grid;gap:9px}.tt-gon>div{display:grid;grid-template-columns:24px 1fr;gap:8px;line-height:1.45}.tt-gon i{font-style:normal}
+.tk-l{font-size:13.5px;margin:4px 2px 12px;line-height:1.6}.tk-l .ok-t{color:#17663a}.tk-ct ul,.tk-ul{margin:4px 0;padding-left:18px;font-size:14px}.tk-ul li,.tk-ct li{margin:3px 0}
