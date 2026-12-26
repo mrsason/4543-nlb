@@ -189,6 +189,10 @@ function upCard() {
   if (U.draft) {
     const D = U.draft, loi = D.warn.filter(w => w[0] === 'LỖI'), cb = D.warn.filter(w => w[0] !== 'LỖI');
     b += `<div class="sep"></div><b>Loại số liệu</b>${seg('kind', Object.entries(KIND), U.kind)}`;
+    { const nghi = D.warn.filter(w => w[0] === 'LỖI' || w[0] === 'CẢNH BÁO'), cho = (D.goiY || []).length;
+      if (nghi.length || cho) b += `<div class="wbox duyet"><b>🛑 Có ${nghi.length + cho} điểm nghi ngờ – chưa tự lưu, anh chọn:</b>
+        <div class="row2"><button class="btn" data-act="luu" ${loi.length && !U.force ? 'disabled' : ''}>✅ Đã kiểm – Duyệt lưu</button><button class="btn ghost" data-act="docl">🔁 Đọc lại tất cả ảnh</button></div>
+        <small class="mut">${loi.length ? 'Có lỗi: tick ô "Em đã kiểm tay" ở dưới mới duyệt lưu được. ' : ''}Xem chi tiết từng điểm ngay bên dưới.</small></div>`; }
     b += loi.length ? `<div class="wbox err"><b>✖ ${loi.length} lỗi, chưa lưu được</b><ul>${loi.map(w => `<li><b>${esc(w[1])}:</b> ${esc(w[2])}</li>`).join('')}</ul></div>` : `<div class="wbox ok"><b>✔ Không có lỗi</b> · số khớp các phép kiểm</div>`;
     if (D.goiY && D.goiY.length) b += `<div class="wbox gy"><b>🤔 AI đọc tên môn chưa rõ — anh xác nhận</b>${D.goiY.map((g, i) => `<div class="gyr"><span>"${esc(g.doc)}" → <b>${esc(g.mon)}</b>?</span><button class="btn sm" data-act="gy" data-i="${i}" data-ok="1">✔ Đúng</button><button class="btn sm ghost" data-act="gy" data-i="${i}">✖ Không</button></div>`).join('')}${D.goiY.length > 1 ? `<button class="btn wide sm" data-act="gyall">✔ Đúng hết ${D.goiY.length} môn</button>` : ''}<small class="mut">Xác nhận xong app nhớ trên máy này, lần sau tự sửa.</small></div>`;
     if (cb.length) b += `<details class="wbox warn" ${loi.length ? '' : 'open'}><summary><b>⚠ ${cb.length} điểm cần xem</b></summary><ul>${cb.map(w => `<li><b>${esc(w[1])}:</b> ${esc(w[2])}</li>`).join('')}</ul></details>`;
@@ -223,11 +227,13 @@ let AUTO_T = null;
 function stopAuto() { if (AUTO_T) clearInterval(AUTO_T); AUTO_T = null; U.auto = 0; }
 function hẹnTựLưu(v) {
   stopAuto(); const D = U.draft; if (!D) return;
-  // lũy kế: cảnh báo thiếu / cũ số liệu vẫn chặn (chưa phải "đổ số thành công"); cảnh báo nhẹ (tên lạ đã bỏ qua, giờ chụp) không chặn
-  const CHAN = /Thiếu|Cũ hơn|ngày trước|Không thấy nhân viên|Đoán tên môn|Lệch tổng/;
-  const loi = D.warn.filter(w => w[0] === 'LỖI' || (D.kind === 'lk' && w[0] === 'CẢNH BÁO' && CHAN.test(w[1]))), cb = D.warn.filter(w => w[0] === 'CẢNH BÁO'), cho = (D.goiY || []).length;
-  if (loi.length || cho) { if (D.kind === 'lk') toast(`⚠️ Lũy kế chưa tự lưu – anh xem: ${[...new Set(loi.map(w => w[1]))].slice(0, 3).join(', ')}${cho ? (loi.length ? ' · ' : '') + cho + ' tên môn chờ xác nhận' : ''}`, 'err'); return; }
-  if (cb.length && D.kind !== 'lk') return;
+  // Từ 26/12: có BẤT KỲ lỗi / cảnh báo / tên môn chờ xác nhận → không tự lưu, báo QL duyệt lưu hoặc đọc lại. Chỉ THÔNG TIN không chặn.
+  const nghi = D.warn.filter(w => w[0] === 'LỖI' || w[0] === 'CẢNH BÁO'), cho = (D.goiY || []).length;
+  if (nghi.length || cho) {
+    const tom = [...new Set(nghi.map(w => w[1]))].slice(0, 3).join(', ') + (cho ? (nghi.length ? ' · ' : '') + cho + ' tên môn chờ xác nhận' : '');
+    toast(`🛑 ${KIND[D.kind] || 'Số liệu'} chưa lưu – cần anh duyệt: ${tom}`, 'err');
+    if (document.hidden || !document.body.contains(v)) api.nhan(S.me.id, `🛑 ${KIND[D.kind] || 'Số liệu'} cần anh duyệt`, `Nghi ngờ: ${tom}. Mở app → Số liệu để Duyệt lưu hoặc Đọc lại.`, './#so/rt').catch(() => {});
+    return; }
   U.auto = D.kind === 'lk' ? 3 : 10; D.tuLuu = true;
   AUTO_T = setInterval(() => {
     if (U.draft !== D) return stopAuto();
@@ -262,6 +268,7 @@ async function act(a, btn, v) {
     else { const g = D.goiY[+btn.dataset.i]; if (!g) return; if (btn.dataset.ok) E.addAlias(g.doc, g.mon); else { (U.boQua ||= new Set()).add(g.doc); } }
     U.draft = ghep(); if (U.boQua) { U.draft.goiY = U.draft.goiY.filter(g => !U.boQua.has(g.doc)); U.draft.warn = U.draft.warn.filter(w => !(w[1] === 'Đoán tên môn' && [...U.boQua].some(x => w[2].includes('"' + x + '"')))); U.boQua.forEach(x => U.draft.warn.push(['CẢNH BÁO', 'Tên môn không khớp', x + ' – bỏ qua'])); }
     toast(a === 'gyall' || btn.dataset.ok ? 'Đã sửa tên môn ✓' : 'Đã bỏ qua', 'ok'); render(v, []); if (!(U.draft.goiY || []).length) { hẹnTựLưu(v); render(v, []); } return; }
+  if (a === 'docl') { U.files.forEach(f => { f.items = null; f.issues = null; f.err = 0; f.st = 'Chờ đọc'; }); U.draft = null; U.force = false; return act('doc', btn, v); }
   if (a === 'doc') {
     U.busy = true; U.draft = null; U.boQua = null; render(v, []);
     const todo = U.files.filter(f => !f.items); let qi = 0;
