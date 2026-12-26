@@ -1,12 +1,21 @@
 /* 💬 Fanpage Chat: Xuka (nhân viên AI) trực tin nhắn fanpage, nhân viên trong ca nhận khách, quản lý xác nhận giá và dạy Xuka */
 import { api } from '../api.js';
-import { S, isQL } from '../state.js';
+import { S, isQL, workers, shiftOf } from '../state.js';
 import { esc, vnDate, addDays, dm, when, toast, errMsg, card, empty, sheet, confirmBox, avatar } from '../ui.js';
 import { go } from '../app.js';
 
 const mny = v => Number(v).toLocaleString('vi-VN') + 'đ', fn = (m, b) => api.fp(m, b);
 let V, SEG = 'tin', MO = null, D = null, HEN = 0;
 const XK = '<img class="fp-xk" src="xuka.svg?2" alt="Xuka" width="46" height="46">';
+const FBX = k => k.st === 'take' && (!k.by || !S.staff.some(x => x.id === k.by));   // trả lời thẳng trên Facebook: không biết ai
+const tenNV = k => FBX(k) ? 'Facebook (chưa rõ ai)' : (k.by === S.me.id ? 'Bạn' : (S.staff.find(x => x.id === k.by)?.ngan || k.by_ten || 'NV'));
+const trongCa = () => workers().filter(x => x.role !== 'ql' && (() => { const c = shiftOf(x, vnDate()); return c && !c.off; })()).map(x => x.ngan);
+function phuTrach(k) {
+  if (k.st === 'take' && !FBX(k)) return `<div class="fp-pt ok">👤 <b>${esc(tenNV(k))}</b> đang trả lời khách này</div>`;
+  if (FBX(k)) { const ca = trongCa(); return `<div class="fp-pt mid">👤 Đang trả lời <b>trực tiếp trên Facebook</b> – app không biết ai. Bạn nào đang trả lời bấm <b>"Tôi đang trả lời"</b> để cả shop biết.${ca.length ? `<small>Trong ca: ${esc(ca.join(', '))}</small>` : ''}</div>`; }
+  if (k.st === 'wait') return `<div class="fp-pt low">⏳ Chưa ai nhận khách này</div>`;
+  return `<div class="fp-pt na">${XK.replace('46', '22').replace('46', '22')} Xuka đang trực</div>`;
+}
 const link = u => /^https:\/\//.test(u || '') ? esc(u) : '#';
 
 export async function render(v, rest = []) {
@@ -22,7 +31,7 @@ async function ve(ep) {
 }
 const huy = n => { const b = document.querySelector('.tabbar a[data-t=fanpage]'); if (!b || n == null) return; let i = b.querySelector('i'); if (!i) { i = document.createElement('i'); b.appendChild(i); } i.hidden = !n; i.textContent = n > 9 ? '9+' : n; };
 export const huyHieu = async () => { try { huy(await api.fpCho()); } catch (e) { } };
-const nhan = k => { if (k.nguy && k.st === 'wait') return ['Gọi khách ngay', 'low']; if (k.st === 'take') return k.unr ? [k.unr + ' tin chưa trả lời', 'low'] : [(k.by_ten || 'NV') + ' đang trả lời', 'ok'];
+const nhan = k => { if (k.nguy && k.st === 'wait') return ['Gọi khách ngay', 'low']; if (k.st === 'take') return k.unr ? [tenNV(k) + ' · ' + k.unr + ' tin chưa trả lời', 'low'] : FBX(k) ? ['FB · chưa rõ ai', 'mid'] : ['👤 ' + tenNV(k) + ' đang trả lời', 'ok'];
   if (k.st === 'wait') { const e = 300 - (Date.now() - Date.parse(k.cho_tu)) / 1000; return e > 0 ? ['Còn ' + Math.floor(e / 60) + ':' + String(Math.floor(e % 60)).padStart(2, '0'), e < 120 ? 'low' : 'mid'] : ['Trễ ' + (e > -3600 ? Math.max(1, Math.floor(-e / 60)) + ' phút' : Math.floor(-e / 3600) + ' giờ'), 'low']; }
   if (k.st === 'night') return ['Chờ sáng', 'mid']; if (k.st === 'call') return ['Gọi trước 9:00', 'mid']; if (k.nhap) return ['Chờ gửi', 'mid']; return k.st === 'done' ? ['Xong', 'na'] : ['Xuka trực', 'ok']; };
 let KH = []; function gio(d) { KH = d.khach || (d.k ? [d.k] : KH); for (const e of V.querySelectorAll('[data-g]')) { const k = KH.find(x => x.id === e.dataset.g); if (!k) continue; const g = nhan(k); e.textContent = g[0]; e.className = 'fp-t ' + g[1]; } }
@@ -41,9 +50,10 @@ function tin(d) { const K = d.khach, o = (t, b, L) => L.length ? card(t, L.map(h
 function chat(d) { const k = d.k; if (!k) return empty('Không thấy cuộc chat này') + '<button class="btn wide ghost" data-s="tin">Quay lại</button>';
   const f = k.tt?.ph || {}, P = [...(f.nguy || []).map(x => ['Nguy hiểm', x]), ...(f.mua?.length ? [['Muốn mua', f.mua.map(m => m.sl + ' x ' + m.t).join(', ')]] : []), ...(f.huy?.length ? [['Không lấy', f.huy.join(', ')]] : []), ...(f.dc ? [['Địa chỉ', f.dc]] : []), ...(f.gio ? [['Hẹn', f.gio]] : []), ...(f.khac?.length ? [['Cần trả lời', f.khac.join('; ')]] : [])], cua = k.st === 'take' && k.by === S.me.id, tel = String(k.phone || '').split(' / ').filter(Boolean);
   return `<div class="fp-top"><button class="ib2" data-s="tin" aria-label="Quay lại">‹</button><div><b>${esc(k.ten)}</b><small>Khách từ Messenger</small></div><span class="fp-t" data-g="${esc(k.id)}"></span></div>
+  ${phuTrach(k)}
   ${P.length || tel.length ? `<div class="fp-p ${k.nguy || k.boss ? 'low' : ''}">${P.map(x => `<div><b>${x[0]}:</b> ${esc(x[1])}</div>`).join('')}${tel.map(t => `<a class="btn sm" href="tel:${esc(t.replace(/\s/g, ''))}">📞 Gọi ${esc(t)}</a>`).join(' ')}</div>` : k.why ? `<div class="fp-p">${esc(k.why)}</div>` : ''}
-  <div class="fp-log">${d.tin.map(m => { const p = m.vai !== 'k'; return `<div class="fp-m ${p ? 'r ' + m.vai : ''}">${p ? `<small>${m.vai === 'ai' ? '<img class="fp-xs" src="xuka.svg?2" alt="">' : ''}${esc(m.ten || '')} · ${when(m.at)}</small>` : ''}<div>${esc(m.txt)}</div>${m.vai === 'ai' ? `<span class="fp-d"><button data-d="1" data-m="${esc(m.mid)}" class="${m.danh === 1 ? 'on' : ''}">Đúng</button><button data-d="-1" data-m="${esc(m.mid)}" class="${m.danh === -1 ? 'on x' : ''}">Sai</button></span>` : ''}</div>`; }).join('')}</div>
-  <div class="fp-a">${k.nhap && !cua ? `<textarea id="fpn" rows="3" aria-label="Câu Xuka soạn">${esc(k.nhap)}</textarea><div class="row2"><button class="btn" data-x="gnhap">Gửi khách</button><button class="btn ghost" data-x="nhan">Tôi trả lời</button></div>` : cua ? `<div class="fp-g"><textarea id="fpx" rows="1" placeholder="Trả lời khách" aria-label="Trả lời khách"></textarea><button class="btn" data-x="gui">Gửi</button></div><div class="row2"><button class="btn ghost sm" data-x="tra">Tra thông số</button><button class="btn ghost sm" data-x="xong">Xong, trả cho Xuka</button></div>` : `<button class="btn wide" data-x="nhan">${k.st === 'take' ? 'Nhận thay ' + esc(k.by_ten || 'NV') : k.st === 'wait' ? 'Nhận khách này' : 'Tự trả lời khách này'}</button>`}</div>`; }
+  <div class="fp-log">${d.tin.map(m => { const p = m.vai !== 'k'; return `<div class="fp-m ${p ? 'r ' + m.vai : ''}">${p ? `<small>${m.vai === 'ai' ? '<img class="fp-xs" src="xuka.svg?2" alt="">' : ''}${esc(/trả lời trên facebook/i.test(m.ten || '') ? 'Facebook (chưa rõ ai)' : (m.ten || ''))} · ${when(m.at)}</small>` : ''}<div>${esc(m.txt)}</div>${m.vai === 'ai' ? `<span class="fp-d"><button data-d="1" data-m="${esc(m.mid)}" class="${m.danh === 1 ? 'on' : ''}">Đúng</button><button data-d="-1" data-m="${esc(m.mid)}" class="${m.danh === -1 ? 'on x' : ''}">Sai</button></span>` : ''}</div>`; }).join('')}</div>
+  <div class="fp-a">${k.nhap && !cua ? `<textarea id="fpn" rows="3" aria-label="Câu Xuka soạn">${esc(k.nhap)}</textarea><div class="row2"><button class="btn" data-x="gnhap">Gửi khách</button><button class="btn ghost" data-x="nhan">Tôi trả lời</button></div>` : cua ? `<div class="fp-g"><textarea id="fpx" rows="1" placeholder="Trả lời khách" aria-label="Trả lời khách"></textarea><button class="btn" data-x="gui">Gửi</button></div><div class="row2"><button class="btn ghost sm" data-x="tra">Tra thông số</button><button class="btn ghost sm" data-x="xong">Xong, trả cho Xuka</button></div>` : `<button class="btn wide" data-x="nhan">${FBX(k) ? '✋ Tôi đang trả lời khách này' : k.st === 'take' ? 'Nhận thay ' + esc(tenNV(k)) : k.st === 'wait' ? 'Nhận khách này' : 'Tự trả lời khách này'}</button>`}</div>`; }
 
 const TT = g => { const t = vnDate(); return g.bad ? ['Đã báo sai', 'low'] : !g.t ? ['Bài không ghi ngày', 'mid'] : g.t < t ? ['Hết hạn ' + dm(g.t), 'na'] : g.f > t ? ['Từ ' + dm(g.f), 'mid'] : g.khac ? ['Hai bài khác giá', 'low'] : !g.ok ? ['Chờ xác nhận', 'mid'] : ['Xuka được báo', 'ok']; };
 function gia(d) { const t = vnDate(), k = g => (g.m || g.n).toLowerCase().replace(/\s/g, ''); d.gia.forEach(g => { g.khac = d.gia.some(x => x.id !== g.id && k(x) === k(g) && x.v !== g.v && !x.bad && (!x.t || x.t >= t)); });
