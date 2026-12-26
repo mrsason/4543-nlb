@@ -224,7 +224,7 @@ function stopAuto() { if (AUTO_T) clearInterval(AUTO_T); AUTO_T = null; U.auto =
 function hẹnTựLưu(v) {
   stopAuto(); const D = U.draft; if (!D) return;
   // lũy kế: cảnh báo thiếu / cũ số liệu vẫn chặn (chưa phải "đổ số thành công"); cảnh báo nhẹ (tên lạ đã bỏ qua, giờ chụp) không chặn
-  const CHAN = /Thiếu|Cũ hơn|ngày trước|Không thấy nhân viên|Đoán tên môn/;
+  const CHAN = /Thiếu|Cũ hơn|ngày trước|Không thấy nhân viên|Đoán tên môn|Lệch tổng/;
   const loi = D.warn.filter(w => w[0] === 'LỖI' || (D.kind === 'lk' && w[0] === 'CẢNH BÁO' && CHAN.test(w[1]))), cb = D.warn.filter(w => w[0] === 'CẢNH BÁO'), cho = (D.goiY || []).length;
   if (loi.length || cho) { if (D.kind === 'lk') toast(`⚠️ Lũy kế chưa tự lưu – anh xem: ${[...new Set(loi.map(w => w[1]))].slice(0, 3).join(', ')}${cho ? (loi.length ? ' · ' : '') + cho + ' tên môn chờ xác nhận' : ''}`, 'err'); return; }
   if (cb.length && D.kind !== 'lk') return;
