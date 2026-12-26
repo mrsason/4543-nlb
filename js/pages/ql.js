@@ -52,6 +52,9 @@ const congNoCard = (c, t, jobs = []) => { if (!c || c.ngay !== t || !(c.ds || []
 async function cnXL(ma, bo) { const cur = { ...((S.settings && S.settings.CONGNO_XL) || {}) };
   if (bo) { if (ma) delete cur[ma]; else for (const k of Object.keys(cur)) delete cur[k]; } else cur[ma] = { ngay: vnDate(), by: S.me?.id || 'ql' };
   await api.setSetting('CONGNO_XL', cur); S.settings = { ...(S.settings || {}), CONGNO_XL: cur }; }
+/* 📋 bản tóm tắt máy chủ gửi 8h45 · 14h55 · 21h: xem lại bản mới nhất ngay trên Bàn điều hành */
+const tomTatCard = x => { if (!x?.dong?.length || Date.now() - new Date(x.at) > 26 * 3600e3) return '';
+  return card(`📋 Tóm tắt ${esc(x.ten.toLowerCase())}`, `<div class="tt-gon">${x.dong.map(d => { const i = d.indexOf(' '); return `<div><i>${esc(d.slice(0, i))}</i><span>${esc(d.slice(i + 1)).replace(/^([^:]{3,28}:)/, '<b>$1</b>')}</span></div>`; }).join('')}</div>`, x.can ? 'r' : 'g', `${vnHM(x.at)} · ${dm(vnDate(new Date(x.at)))}`); };
 let XEM = null, THEO = 'viec';   // THEO: xem theo việc / theo người · XEM null: việc đang diễn ra · 'over': chỉ việc quá hạn · 'all': tất cả việc
 export async function render(v) {
   const dv = sessionStorage.getItem('dmx-duyet'); sessionStorage.removeItem('dmx-duyet');
@@ -64,6 +67,7 @@ export async function render(v) {
   const IT = gom(jobs, can || [], bai), hong = !can || !bai;
   let h = `<div class="upd">${DOWL[dowOf(t)]}, ${dm(t)}</div>`;
   const c = lk();
+  h += tomTatCard(S.kv.tomtat);
   // việc lặp lại giao cho chính quản lý (vd 🗓️ Đồng bộ lịch làm việc tuần sau – CN 17h)
   const cuaToi = sortJobs(jobs.filter(j => j.staff_id === S.me.id && j.status === 'todo' && new Date(j.open_at) <= Date.now()));
   h += congNoCard(S.kv.congno, t, jobs);
