@@ -49,6 +49,7 @@ async function form(w, pre = {}) {
     <div class="chips"><button class="chip-b" data-all="nv">Tất cả NV</button><button class="chip-b" data-all="pg">Tất cả PG</button><button class="chip-b" data-all="all">Cả shop</button><button class="chip-b" data-all="none">Bỏ chọn</button></div>
     <div class="pick-ppl">${ppl.map(s => `<label><input type="checkbox" value="${s.id}" ${(pre.staff || []).includes(s.id) ? 'checked' : ''}><span>${avatar(s.ngan, s.id)}${esc(s.ngan)}</span></label>`).join('')}</div>
     <div class="row2"><div><label class="fl">Ngày</label><input id="fd" type="date" value="${pre.day || t}"></div><div><label class="fl">Lặp đến ngày</label><input id="fe" type="date" min="${t}"></div></div>
+    <div id="fdw" hidden><label class="fl">Lặp vào các ngày</label><div class="dows">${[1, 2, 3, 4, 5, 6, 7].map(d => `<label><input type="checkbox" value="${d}" checked><span>${DOW[d]}</span></label>`).join('')}</div></div>
     <div class="row2"><div><label class="fl">Mở nộp từ</label><input id="fo" type="time"></div><div><label class="fl">Hạn hoàn thành</label><input id="fh" type="time" value="${pre.due || '21:00'}"></div></div>
     <label class="fl">Cách báo cáo</label>
     <div class="seg sm" id="fp"><button class="on" data-v="photo">📷 Nộp ảnh</button><button data-v="tick">☑️ Bấm xong</button></div>
@@ -66,9 +67,12 @@ async function form(w, pre = {}) {
     const a = e.target.closest('[data-all]'); if (a) box.querySelectorAll('input').forEach(i => { const s = ppl.find(x => x.id === i.value); i.checked = a.dataset.all === 'all' || s.role === a.dataset.all; });
     const pv = e.target.closest('#fp button'); if (pv) { proof = pv.dataset.v; w.querySelectorAll('#fp button').forEach(b => b.classList.toggle('on', b === pv)); w.querySelector('#fpn').hidden = proof !== 'photo'; }
   };
+  w.querySelector('#fe').addEventListener('change', () => { const e2 = w.querySelector('#fe').value; w.querySelector('#fdw').hidden = !(e2 && e2 > w.querySelector('#fd').value); });
   w.querySelector('#fs').onclick = async ev => { const nut = ev.currentTarget;
     const staff = [...box.querySelectorAll('input:checked')].map(i => i.value), d0 = w.querySelector('#fd').value, d1 = w.querySelector('#fe').value;
-    const days = []; for (let d = d0; d && d <= (d1 && d1 > d0 ? d1 : d0) && days.length < 31; d = addDays(d, 1)) days.push(d);
+    const dw = new Set([...w.querySelectorAll('#fdw input:checked')].map(i => +i.value)), lap = d1 && d1 > d0;
+    const thu = d => { const x = new Date(d + 'T12:00:00Z').getUTCDay(); return x === 0 ? 7 : x; };   // 1=T2 … 7=CN như việc cố định
+    const days = []; for (let d = d0; d && d <= (lap ? d1 : d0) && days.length < 31; d = addDays(d, 1)) if (!lap || dw.has(thu(d))) days.push(d);
     const p = { title: w.querySelector('#ft').value.trim(), icon, staff, days, open_hm: w.querySelector('#fo').value, due_hm: w.querySelector('#fh').value || '21:00', proof,
       min_photos: proof === 'photo' ? 1 : 0, max_photos: proof === 'photo' ? 20 : 0,
       note: w.querySelector('#fn').value.trim(), link: w.querySelector('#fl').value.trim(), cat: icon === '🏃' ? 'roadshow' : 'khac' };
