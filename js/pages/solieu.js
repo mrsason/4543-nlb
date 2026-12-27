@@ -191,15 +191,14 @@ function upCard() {
     b += `<div class="sep"></div><b>Loại số liệu</b>${seg('kind', Object.entries(KIND), U.kind)}`;
     { const nghi = D.warn.filter(w => w[0] === 'LỖI' || w[0] === 'CẢNH BÁO'), cho = (D.goiY || []).length;
       if (nghi.length || cho) b += `<div class="wbox duyet"><b>🛑 Có ${nghi.length + cho} điểm nghi ngờ – chưa tự lưu, anh chọn:</b>
-        <div class="row2"><button class="btn" data-act="luu" ${loi.length && !U.force ? 'disabled' : ''}>✅ Đã kiểm – Duyệt lưu</button><button class="btn ghost" data-act="docl">🔁 Đọc lại tất cả ảnh</button></div>
-        <small class="mut">${loi.length ? 'Có lỗi: tick ô "Em đã kiểm tay" ở dưới mới duyệt lưu được. ' : ''}Xem chi tiết từng điểm ngay bên dưới.</small></div>`; }
-    b += loi.length ? `<div class="wbox err"><b>✖ ${loi.length} lỗi, chưa lưu được</b><ul>${loi.map(w => `<li><b>${esc(w[1])}:</b> ${esc(w[2])}</li>`).join('')}</ul></div>` : `<div class="wbox ok"><b>✔ Không có lỗi</b> · số khớp các phép kiểm</div>`;
+        <div class="row2"><button class="btn" data-act="luu">✅ Đã kiểm – Duyệt lưu</button><button class="btn ghost" data-act="docl">🔁 Đọc lại tất cả ảnh</button></div>
+        <small class="mut">Bấm Duyệt lưu là lưu luôn. Chi tiết từng điểm ở ngay bên dưới.</small></div>`; }
+    b += loi.length ? `<div class="wbox err"><b>✖ ${loi.length} lỗi – chưa tự lưu, anh kiểm rồi bấm Duyệt lưu</b><ul>${loi.map(w => `<li><b>${esc(w[1])}:</b> ${esc(w[2])}</li>`).join('')}</ul></div>` : `<div class="wbox ok"><b>✔ Không có lỗi</b> · số khớp các phép kiểm</div>`;
     if (D.goiY && D.goiY.length) b += `<div class="wbox gy"><b>🤔 AI đọc tên môn chưa rõ — anh xác nhận</b>${D.goiY.map((g, i) => `<div class="gyr"><span>"${esc(g.doc)}" → <b>${esc(g.mon)}</b>?</span><button class="btn sm" data-act="gy" data-i="${i}" data-ok="1">✔ Đúng</button><button class="btn sm ghost" data-act="gy" data-i="${i}">✖ Không</button></div>`).join('')}${D.goiY.length > 1 ? `<button class="btn wide sm" data-act="gyall">✔ Đúng hết ${D.goiY.length} môn</button>` : ''}<small class="mut">Xác nhận xong app nhớ trên máy này, lần sau tự sửa.</small></div>`;
     if (cb.length) b += `<details class="wbox warn" ${loi.length ? '' : 'open'}><summary><b>⚠ ${cb.length} điểm cần xem</b></summary><ul>${cb.map(w => `<li><b>${esc(w[1])}:</b> ${esc(w[2])}</li>`).join('')}</ul></details>`;
     b += bangSo(D);
     b += `<div class="mut sm">Xem trước báo cáo sau khi lưu (${esc(D.key.replace(/\|/g, ' · '))}) · bấm để xem to:</div>` + pp(preview(D), 'Bấm ảnh để xem to', 'Xem trước');
-    if (loi.length) b += `<label class="chk"><input type="checkbox" id="force" ${U.force ? 'checked' : ''}> Em đã kiểm tay từng lỗi trên với ảnh gốc, vẫn lưu</label>`;
-    b += `<button class="btn wide" data-act="luu" ${loi.length && !U.force ? 'disabled' : ''}>💾 Lưu số vào app${U.auto ? ` · tự lưu sau ${U.auto}s` : ''}</button>`;
+    b += `<button class="btn wide" data-act="luu">${loi.length ? '✅ Đã kiểm – Duyệt lưu' : '💾 Lưu số vào app'}${U.auto ? ` · tự lưu sau ${U.auto}s` : ''}</button>`;
     if (U.auto) b += `<button class="btn wide ghost" data-act="huytu">Huỷ tự lưu, em xem lại đã</button>`;
   }
   const ym = vnDate().slice(0, 7); E.useM(ym); const hs = E.heSo();
