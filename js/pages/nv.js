@@ -1,6 +1,7 @@
 /* 👥 Hồ sơ nhân viên (QL): thông tin, sinh nhật, tài khoản, ai đã bật thông báo */
 import { api } from '../api.js';
 import { S, loadAll } from '../state.js';
+import { E } from '../engine.js';
 import { esc, card, avatar, toast, errMsg, confirmBox, sheet, vnDate } from '../ui.js';
 import { loiChuc } from '../sinhnhat.js';
 
@@ -49,6 +50,7 @@ export async function render(v) {
 
   function form(s) {
     const moi = !s, h = s ? H(s.id) : {}; let role = s?.role || 'nv';
+    const soOn = !!s && ((S.kv.cfg?.nv) || []).some(x => String(x.ma) === String(s.id));
     const sh = sheet(`<div class="hs-f">
       <label>Họ tên đầy đủ</label><input id="f-ten" value="${esc(s?.ten || '')}" placeholder="Nguyễn Văn A">
       <div class="hs-2"><div><label>Tên gọi</label><input id="f-ngan" value="${esc(s?.ngan || '')}" placeholder="An"></div>
@@ -59,13 +61,14 @@ export async function render(v) {
       <label>Số điện thoại</label><input id="f-sdt" value="${esc(h.sdt || '')}" inputmode="tel" placeholder="09…">
       <label>Email</label><input id="f-em" value="${esc(h.email || '')}" inputmode="email" placeholder="tên (tự thêm @gmail.com)" autocapitalize="off">
       ${moi ? '' : `<label class="hs-tg"><span>Đang làm tại shop</span><input type="checkbox" id="f-on" ${s.active ? 'checked' : ''}></label>`}
+      <label class="hs-tg" id="f-sow" ${role === 'nv' ? '' : 'hidden'}><span>📊 Tính vào số liệu doanh thu<small class="mut">Lũy kế, realtime, BCCN, xếp hạng, cam kết. Tắt: đổ số bỏ qua bạn này, không báo lỗi.</small></span><input type="checkbox" id="f-so" ${soOn ? 'checked' : ''}></label>
       <button class="btn wide" id="f-save">💾 Lưu</button>
-      ${moi ? '<p class="mut sm">Thêm xong, nhờ em (Claude) thêm tên vào màn hình đăng nhập.</p>' : `<div class="hs-2"><button class="btn ghost" id="f-thu">🎂 Gửi thử lời chúc cho anh</button><button class="btn ghost" id="f-pw">🔑 Đặt lại MK</button></div>
+      ${moi ? '<p class="mut sm">Bạn mới đăng nhập bằng mã NV, mật khẩu mặc định 4543.</p>' : `<div class="hs-2"><button class="btn ghost" id="f-thu">🎂 Gửi thử lời chúc cho anh</button><button class="btn ghost" id="f-pw">🔑 Đặt lại MK</button></div>
       <p class="mut sm">Nghỉ việc → tắt "Đang làm": ẩn khỏi app, tự huỷ việc chưa làm & nhắc việc của bạn này, giữ lịch sử.</p>`}</div>`, { title: moi ? '➕ Thêm nhân viên' : '✏️ ' + s.ten });
     const $ = q => sh.el.querySelector(q);
     mask($('#f-ns')); mask($('#f-nv'));
     $('#f-em').addEventListener('blur', () => { const e = mail($('#f-em').value); if (e) $('#f-em').value = e; });
-    $('#f-role').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; role = b.dataset.v; sh.el.querySelectorAll('#f-role button').forEach(x => x.classList.toggle('on', x === b)); };
+    $('#f-role').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; role = b.dataset.v; sh.el.querySelectorAll('#f-role button').forEach(x => x.classList.toggle('on', x === b)); $('#f-sow').hidden = role !== 'nv'; };
     $('#f-save').onclick = async () => {
       const id = moi ? $('#f-id').value.trim() : s.id, ten = $('#f-ten').value.trim(), ngan = $('#f-ngan').value.trim();
       const ns = $('#f-ns').value.trim(), nv = $('#f-nv').value.trim();
@@ -75,6 +78,8 @@ export async function render(v) {
       if (nghi && !await confirmBox(`${esc(s.ten)} nghỉ việc?<br><small>Huỷ toàn bộ việc chưa làm từ hôm nay và gỡ khỏi các lịch nhắc. Việc đã làm vẫn giữ làm lịch sử; bật lại "Đang làm" sẽ mở lại.</small>`)) return;
       try {
         await api.staffSave({ id, ten, ngan, role, active: moi ? true : $('#f-on').checked });
+        const so = role === 'nv' && $('#f-so').checked;
+        if (so !== soOn || (so && !moi && ten !== s.ten)) { const r = await api.nvSo(id, ten, so); if (r?.nv && S.kv.cfg) { S.kv.cfg = { ...S.kv.cfg, nv: r.nv, an: r.an }; try { E.load(S.kv); } catch (e2) { } } }
         await api.hoSoSave({ staff_id: id, ngay_sinh: iso(ns), ngay_vao: iso(nv), sdt: $('#f-sdt').value.trim() || null, email: mail($('#f-em').value) });
         toast(nghi ? `Đã cho ${s.ngan} nghỉ · huỷ việc & nhắc việc liên quan` : 'Đã lưu', 'ok'); sh.close(); await loadAll(true); render(v);
       } catch (err) { toast(errMsg(err), 'err'); }

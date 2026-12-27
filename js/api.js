@@ -263,6 +263,7 @@ async function real() {
     async notifRead(id) { await sb.rpc('notif_read', { p_id: id || null }); },
     async pushStatus() { return chk(await sb.rpc('push_status')); },
     async syncSecret() { return chk(await sb.rpc('get_sync_secret')); },
+    async nvSo(id, ten, on) { return chk(await sb.rpc('nv_so', { p_id: id, p_ten: ten, p_on: !!on })); },
     async staffSave(s) { chk(await sb.rpc('staff_save', { p_id: s.id, p_ten: s.ten, p_ngan: s.ngan, p_role: s.role, p_active: s.active !== false })); },
     async resetPw(id) { chk(await sb.rpc('staff_reset_pw', { p_id: id })); },
     url: SUPABASE_URL,
@@ -471,7 +472,7 @@ async function demo() {
     async pushKey() { return null; }, async pushSave() { }, async pushTest() { },
     async notifs() { return N; }, async notifRead() { N.forEach(n => n.read_at = n.read_at || new Date().toISOString()); },
     async pushStatus() { return S.map((s, i) => ({ staff_id: s.id, n: i % 4 === 0 ? 0 : 1 })); },
-    async syncSecret() { return 'demo-ma-dong-bo'; }, async staffSave() { }, async resetPw() { },
+    async syncSecret() { return 'demo-ma-dong-bo'; }, async staffSave() { }, async nvSo(id, ten, on) { return { on }; }, async resetPw() { },
     url: 'https://demo.supabase.co',
   };
   return api;
