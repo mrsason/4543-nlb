@@ -103,7 +103,7 @@ async function guiBot(key) {
   let a, nv = [], name, text;
   if (kind === 'lk') {
     const c = E.calcLK(kv); a = await jpg(R.lk(c), 1.6, 720);
-    for (const x of [...c.nv].sort((p, q) => p.hDT - q.hDT)) if (!x.thieu) nv.push(await jpg(R.nv(c, x), 1.6, 540));
+    for (const x of [...c.nv].sort((p, q) => p.hDT - q.hDT)) if (!x.thieu) nv.push([...await jpg(R.nv(c, x), 1.6, 540), x.ten]);   // [ảnh to, ảnh nhỏ, tên] – bot LINE gõ #tên trả đúng ảnh
     name = 'LKNV ' + d; text = `📊 LKNV · lũy kế hết ${dm(ngay)} (${c.dq}/${c.N} ngày)`;
   } else if (kind === 'rt') {
     a = await jpg(R.rt(cd(kv, 'rt')), 1.8, 720); name = 'REALTIME ' + d + ' ' + hm.slice(0, 2) + 'h' + hm.slice(2); text = `⚡ Realtime ${kv.gio || ''} ngày ${dm(ngay)}`;
