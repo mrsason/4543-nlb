@@ -3,6 +3,7 @@ import { api, treTu } from '../api.js';
 import { snLoad, snCard, snShow } from '../sinhnhat.js';
 import { S, isPG, lk, myLK, ranking, shiftOf, weekDays, today as todayDT, roundInfo, soldIn } from '../state.js';
 import { esc, fmt, pct, vnDate, vnHM, addDays, dayLabel, DOWL, dowOf, dm, kpi, card, bar, cls, toast, errMsg, avatar, empty, sheet, confirmBox } from '../ui.js';
+import * as JB from '../jobs.js';
 import { jobCard, openSubmit, openPhieu, nhomPhieu, sortJobs, stateOf, isPending } from '../jobs.js';
 import { pushCard } from '../push.js';
 import { commitCard, commitClick } from './commit.js';
@@ -31,7 +32,7 @@ export async function render(v) {
 
   h += cnNV(S.kv.congno, t, me, mine);
   if (next) { const st = stateOf(next);
-    h += `<section class="next ${st.k}"><div class="nx-l"><span class="nx-tag">Việc tiếp theo</span><b>${esc(next.icon)} ${esc(next.title)}</b><small>${esc(st.t)}</small></div>
+    h += `<section class="next ${st.k}"><div class="nx-l"><span class="nx-tag">Việc tiếp theo</span><b>${esc(next.icon)} ${esc(next.title)}</b><small>${esc(st.t)}</small>${JB.khuDong?.(next) ? `<small style="display:block;font-weight:700;color:#0B4EA2;margin-top:2px">${esc(JB.khuDong(next))}</small>` : ''}</div>
       <button class="btn" data-job="${next.id}">${next.proof === 'photo' ? '📷 Nộp ngay' : '✅ Xong'}</button>${phN ? `<button class="btn ghost ph-n" data-ph="${esc(phN)}">📋 Nộp chung ${PH[phN].length} việc ${esc(phN.toLowerCase())}</button>` : ''}</section>`; }
 
   const NH = ['Vào ca', 'Đầu ca sáng', 'Hằng ngày', 'Đầu ca chiều', 'Định kỳ tuần', 'Cuối ngày'];

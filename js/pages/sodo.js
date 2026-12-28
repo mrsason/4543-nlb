@@ -51,15 +51,26 @@ function ve(khu, me) {
 const gom = ids => { const g = {}; Z.filter(a => ids.includes(a.id)).forEach(a => { const t = a.t.replace('|', ' '), m = t.match(/^(.*) (\d+)$/); const k = m ? m[1] : t; (g[k] ||= []); if (m) g[k].push(+m[2]); });
   return Object.entries(g).map(([t, n]) => { n.sort((a, b) => a - b); return !n.length ? t : n.length > 1 && n[n.length - 1] - n[0] === n.length - 1 ? `${t} ${n[0]}-${n[n.length - 1]}` : `${t} ${n.join(', ')}`; }); };
 
+/* khu của 1 người (dùng cho việc Vệ sinh): { ds: ['Tivi 1-5', …], chung: 'Lan' } */
+export function khuCua(id) { const khu = S.settings.SO_DO_VS?.khu || {}, ids = Object.keys(khu).filter(k => khu[k].includes(String(id)));
+  return { ds: gom(ids), chung: [...new Set(ids.flatMap(k => khu[k]).filter(x => x !== String(id)))].map(nameOf).join(', ') }; }
+const CSS = `<style>.sd-k{display:flex;flex-wrap:wrap;gap:8px}.sd-k b{background:#e8f1ff;color:#0B3F87;border-radius:10px;padding:8px 12px;font-size:16px}
+    .sd-w{overflow:auto;-webkit-overflow-scrolling:touch}.sd-w svg{display:block;width:100%;height:auto}.sd-w.to svg{width:1050px;max-width:none}.sd-w text{text-anchor:middle;font-weight:800;font-family:inherit}
+    .sd-j{background:#f2f7ff;border:1px solid #cfe0fb;border-radius:12px;padding:12px;margin:10px 0}.sd-j h4{margin:0 0 8px;font-size:15px;color:#0B3F87}.sd-j summary{margin-top:10px;font-weight:700;color:#0B4EA2;cursor:pointer}.sd-j .sd-w{margin-top:8px}</style>`;
+const vua = el => el.querySelectorAll('text[data-m]').forEach(t => { const w = t.getComputedTextLength(), m = +t.dataset.m; if (w > m) t.setAttribute('font-size', Math.floor(t.getAttribute('font-size') * m / w)); });
+/* khung khu trong hộp nộp việc Vệ sinh */
+export function khuHtml(id, toi) { const k = khuCua(id); if (!k.ds.length) return '';
+  return `${CSS}<div class="sd-j"><h4>📍 ${toi ? 'Khu của bạn' : 'Khu của ' + esc(nameOf(id))} · chụp đủ các chỗ này</h4><div class="sd-k">${k.ds.map(t => `<b>${esc(t)}</b>`).join('')}</div>
+    ${k.chung ? `<p class="mut sm" style="margin:8px 0 0">👥 Có khu làm chung với ${esc(k.chung)}</p>` : ''}<details data-sd><summary>🗺️ Xem trên sơ đồ</summary><div class="sd-w">${ve(S.settings.SO_DO_VS.khu, String(id))}</div></details></div>`; }
+export const khuMo = el => el.querySelector('[data-sd]')?.addEventListener('toggle', e => vua(e.target));
+
 export async function render(v) {
   const khu = S.settings.SO_DO_VS?.khu || {}, me = isQL() ? null : String(S.me.id), cua = me ? Object.keys(khu).filter(k => khu[k].includes(me)) : [];
-  v.innerHTML = `<style>.sd-k{display:flex;flex-wrap:wrap;gap:8px}.sd-k b{background:#e8f1ff;color:#0B3F87;border-radius:10px;padding:8px 12px;font-size:16px}
-    .sd-w{overflow:auto;-webkit-overflow-scrolling:touch}.sd-w svg{display:block;width:100%;height:auto}.sd-w.to svg{width:1050px;max-width:none}.sd-w text{text-anchor:middle;font-weight:800;font-family:inherit}</style>
+  v.innerHTML = `${CSS}
     ${cua.length ? `<section class="card"><div class="band g"><span>🧹 Khu của bạn</span></div><div class="cb sd-k">${gom(cua).map(t => `<b>${esc(t)}</b>`).join('')}</div></section>` : ''}
     <section class="card"><div class="band"><span>🗺️ Sơ đồ khu vực vệ sinh</span></div><div class="cb"><p class="mut sm" style="margin:0 0 8px">Line số 1 gần cửa chính${cua.length ? ' · Khu của bạn viền đậm' : ''}</p>
     <button class="btn ghost wide" id="sdz" style="margin-bottom:10px">🔍 Phóng to</button><div class="sd-w">${ve(khu, cua.length ? me : null)}</div></div></section>`;
-  const vua = () => v.querySelectorAll('text[data-m]').forEach(t => { const w = t.getComputedTextLength(), m = +t.dataset.m; if (w > m) t.setAttribute('font-size', Math.floor(t.getAttribute('font-size') * m / w)); });
-  vua(); document.fonts?.ready.then(vua);
+  vua(v); document.fonts?.ready.then(() => vua(v));
   const w = v.querySelector('.sd-w'), b = v.querySelector('#sdz');
   b.onclick = () => { const to = w.classList.toggle('to'); b.textContent = to ? '↔️ Thu vừa màn hình' : '🔍 Phóng to'; };
 }
