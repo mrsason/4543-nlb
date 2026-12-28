@@ -130,7 +130,8 @@ const xlsx = () => window.XLSX ? Promise.resolve(window.XLSX) : XP || (XP = new 
   s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = () => ok(window.XLSX); s.onerror = () => { XP = null; s.remove(); no(new Error('Không tải được bộ đọc Excel, kiểm tra mạng')); }; document.head.appendChild(s); }));
 function capNhat(v) {
   const sh = sheet(`<p class="mut sm" style="margin-top:0">Dán link file <b>Cơ hội tháng</b> (mẫu công ty, có tab CHI TIẾT CƠ HỘI) — hoặc chọn file Excel tải về từ file đó. App tự đọc ngày, tên cơ hội, sản phẩm, hành động, người phụ trách.</p>
-    <input id="kl" type="url" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off">
+    <input id="kl" type="url" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off" value="${esc((S.settings && S.settings.KD_LINK) || '')}">
+    <p class="mut sm">🔁 Link mặc định: máy chủ tự đồng bộ lịch tháng sau lúc 15h ngày cuối tháng. Đổi link thì bấm Đọc file rồi Lưu, link mới thành mặc định.</p>
     <label class="pick">📄 Hoặc chọn file Excel (.xlsx)<input type="file" id="kf" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
     <label class="fld">Tháng của lịch <small class="mut">(để trống: app tự nhận)</small><input id="km" type="month"></label>
     <button class="btn wide" id="kr">📥 Đọc file</button><div id="kp"></div>`, { title: '🔄 Cập nhật lịch cơ hội' });
@@ -153,7 +154,8 @@ function capNhat(v) {
         ${kq.bo.length ? `<p class="kd-note">⚠️ Bỏ qua (không đọc được ngày): ${kq.bo.map(esc).join(' · ')}</p>` : ''}
         <button class="btn wide" id="ks">💾 Lưu lịch tháng ${th}</button>`;
       $('#ks').onclick = async () => { const s2 = $('#ks'); s2.disabled = true; s2.textContent = '⏳ Đang lưu…';
-        try { await api.kdLuu({ thang: kq.thang, ch: kq.ch, viec: kq.viec }); await loadAll(true); toast('Đã cập nhật lịch cơ hội tháng ' + th, 'ok'); sh.close(); TAB = 'ch'; render(v, []); }
+        try { await api.kdLuu({ thang: kq.thang, ch: kq.ch, viec: kq.viec });
+          if (link && link !== (S.settings && S.settings.KD_LINK)) { await api.setSetting('KD_LINK', link).catch(() => {}); S.settings = { ...(S.settings || {}), KD_LINK: link }; } await loadAll(true); toast('Đã cập nhật lịch cơ hội tháng ' + th, 'ok'); sh.close(); TAB = 'ch'; render(v, []); }
         catch (e) { toast(errMsg(e), 'err'); s2.disabled = false; s2.textContent = '💾 Lưu lịch tháng ' + th; } };
     } catch (e) { $('#kp').innerHTML = `<p class="kd-note">⚠️ ${esc(errMsg(e))}</p>`; }
     b.disabled = false; b.textContent = '📥 Đọc lại';
