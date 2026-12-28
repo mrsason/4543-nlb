@@ -15,7 +15,9 @@ export function tdIn(staff, mon, from, to) {   // số NV làm được của 1 
   const A = E.lkList().filter(x => x.den <= to).pop(); if (!A || A.den < from) return { so: 0, co: false };
   const B = E.lkList().filter(x => x.den < from && x.den.slice(0, 7) === A.den.slice(0, 7)).pop();
   const ka = nvKey(A, staff), kb = nvKey(B, staff); const pa = ka ? +(A.nv[ka].td || {})[mon] || 0 : 0, pb = kb ? +(B.nv[kb].td || {})[mon] || 0 : 0;
-  const tg = +(A.tg || {})[mon] || 0; return { so: Math.max(0, (pa - pb) / 100 * tg / 7), co: true, den: A.den };
+  const tg = +(A.tg || {})[mon] || 0, x = Math.max(0, (pa - pb) / 100 * tg / 7);
+  // 28/12: môn số lượng làm tròn số nguyên (% trên ảnh NV đã làm tròn nên nhân ra số lẻ như 9,34 máy)
+  return { so: unitOf(mon) === 'SL' ? Math.round(x) : Math.round(x * 100) / 100, co: true, den: A.den };
 }
 /* 3 NV thấp nhất theo bảng lũy kế (hạng DT / thi đua tổng / máy lọc nước) → id tài khoản */
 export function bottom3(k) {
@@ -130,7 +132,9 @@ export async function board(v) {
     const rows = nv.map(s => { const c = cs.find(x => x.round_id === r.id && x.staff_id === s.id); return { s, c, st: statusOf(r, c, s) }; })
       .sort((a, b) => (b.st.p ?? -1) - (a.st.p ?? -1));
     const sum = rows.reduce((a, x) => a + (x.c ? +x.c.target : 0), 0), sold = rows.reduce((a, x) => a + (x.c ? x.st.s.sum : 0), 0);
-    const tbl = `<div class="kps k3">${kpi2('Đã cam kết', rows.filter(x => x.c).length + '/' + rows.length)}${kpi2('Tổng cam kết', fmt(sum) + ' tr')}${kpi2('Đã bán', fmt(sold, 1) + ' tr', sum ? cls(sold / sum * 100) : '')}</div>
+    const lkA = E.lkList().filter(x => x.den <= r.to_d).pop(), denTxt = lkA && lkA.den >= r.from_d ? lkA.den.slice(8) + '/' + lkA.den.slice(5, 7) : '–';
+    const soMon = rows.reduce((a, x) => a + ((x.c && x.c.td) || []).length, 0);
+    const tbl = `<div class="kps k3">${kpi2('Đã cam kết', rows.filter(x => x.c).length + '/' + rows.length)}${dt && sum ? kpi2('Tổng cam kết', fmt(sum) + ' tr') + kpi2('Đã bán', fmt(sold, 1) + ' tr', cls(sold / sum * 100)) : kpi2('Môn thi đua', soMon) + kpi2('Số thi đua đến', denTxt)}</div>${lkA && lkA.den < r.to_d && !info.upcoming ? `<small class="mut">🏆 Số thi đua tính theo LKNV hết ${denTxt}${info.ended ? ' – đổ LKNV hết ' + r.to_d.slice(8) + '/' + r.to_d.slice(5, 7) + ' để ra số chốt kỳ' : ''}.</small>` : ''}
       <div class="cm-list">${rows.map(({ s, c, st }) => `<div class="cm-i">${avatar(s.ngan, s.id)}<div class="cm-n"><b>${esc(s.ngan)}</b>
         <small>${c ? (dt && c.target ? `DT ${fmt(st.s.sum, 1)} / ${fmt(c.target)} tr` : '') + ((c.td || []).length ? ` · ${(c.td || []).length} môn thi đua` : '') + (c.late ? ' · nhập trễ' : '') : 'chưa nhập'}</small>${c && dt && c.target ? bar(st.p, null, BC[st.k]) : ''}${c?.plan ? `<small class="pl-t">📝 ${esc(c.plan)}</small>` : ''}
         ${(c?.td || []).map(t => { const u = unitOf(t.mon), d = tdIn(s, t.mon, r.from_d, r.to_d); return `<small class="pl-t">🏆 ${esc(E.short(t.mon))}: <b>${n2(d.so, u)}/${n2(+t.so, u)}</b> · ${esc(t.hd)}</small>`; }).join('')}</div>
