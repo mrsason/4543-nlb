@@ -98,7 +98,23 @@ export function roundInfo(r) {
   const left = t > r.to_d ? 0 : Math.round((new Date(r.to_d) - new Date(t > r.from_d ? t : r.from_d)) / 864e5) + 1;
   return { total, left, running: t >= r.from_d && t <= r.to_d, upcoming: t < r.from_d, ended: t > r.to_d };
 }
-export function suggestCommit(staff, r) { // gợi ý = cần mỗi ngày (LKNV) × số ngày của kỳ
-  const me = myLK(lk(), staff.id); if (!me) return null; const { total } = roundInfo(r); return Math.ceil(me.tday * total);
+/* Gợi ý doanh thu cam kết (Kha 28/12):
+   • NV đang dự kiến < 100% target tháng → số cần bán từ sau LKNV tới hết kỳ để cuối kỳ dự kiến tháng lên 100%
+   • Đã ≥ 100% → đưa dự kiến bằng mức dự kiến trung bình siêu thị, không thấp hơn sức bán hiện tại của chính NV
+   Dự kiến tuyến tính: (lũy kế ÷ số ngày đã qua) × số ngày tháng. Kỳ sang tháng sau: các ngày tháng sau tính theo target tháng chia đều. */
+export function suggestInfo(staff, r) {
+  const c = lk(), me = myLK(c, staff.id); if (!c || !me || me.thieu || !c.nvT) return null;
+  const den = c.s.den, N = c.N, dq = c.dq, ym = den.slice(0, 7), tu = addDays(den, 1) > r.from_d ? addDays(den, 1) : r.from_d;
+  if (tu > r.to_d) return null;
+  const e = r.to_d.slice(0, 7) === ym ? +r.to_d.slice(8) : N, sau = r.to_d.slice(0, 7) > ym ? +r.to_d.slice(8) : 0;
+  const tren = me.p >= 100 - 1e-9, goal = tren ? c.st.p : 100, ngayKy = Math.max(0, e - dq) + sau;
+  let x = Math.max(0, goal / 100 * c.nvT * e / N - me.dt) + goal / 100 * c.nvT / N * sau;
+  const nhip = dq ? me.dt / dq * ngayKy : 0, giu = tren && nhip > x; if (giu) x = nhip;
+  const so = Math.ceil(x); if (!(so > 0)) return null;
+  const pc = v => Math.round(v) + '%', d2 = den.slice(8) + '/' + den.slice(5, 7);
+  const txt = tren ? `Bạn đã dự kiến ${pc(me.p)} target tháng · gợi ý ${giu ? 'giữ sức bán hiện tại (' + (Math.round(me.dt / dq * 10) / 10) + ' tr/ngày)' : 'đưa dự kiến bằng trung bình siêu thị ' + pc(goal)}`
+    : `Để dự kiến tháng của bạn từ ${pc(me.p)} lên 100% target`;
+  return { so, txt: txt + ` · theo LKNV hết ${d2}`, ngay: ngayKy };
 }
+export function suggestCommit(staff, r) { const g = suggestInfo(staff, r); return g ? g.so : null; }
 export { E, dowOf };

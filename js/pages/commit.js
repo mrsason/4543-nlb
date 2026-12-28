@@ -1,7 +1,7 @@
 /* 🎯 Cam kết số: QL mở kỳ (chọn NV, doanh thu và/hoặc môn thi đua) → NV cam kết số + hành động mỗi ngày
    → mỗi ngày có việc "Hành động cam kết" hạn 17h (ca chiều 19h), up ảnh, AI kiểm → hết kỳ: ảnh tổng kết gửi QL */
 import { api } from '../api.js';
-import { S, isQL, workers, roundInfo, soldIn, suggestCommit, staffById, E, lk, myLK } from '../state.js';
+import { S, isQL, workers, roundInfo, soldIn, suggestCommit, suggestInfo, staffById, E, lk, myLK } from '../state.js';
 import { esc, fmt, pct, dm, dayLabel, when, vnDate, addDays, dowOf, sheet, toast, errMsg, bar, cls, card, empty, confirmBox, avatar, fold } from '../ui.js';
 
 /* ---- thi đua: môn đo được (theo LKNV mới nhất) + số NV làm được trong kỳ ---- */
@@ -60,9 +60,9 @@ export async function commitCard(r) {
   const info = roundInfo(r), late = new Date() > new Date(r.deadline), dt = r.dt !== false;
   let b;
   if (!mine) {
-    const sg = suggestCommit(S.me, r);
+    const sg = suggestCommit(S.me, r), gi = suggestInfo(S.me, r);
     b = `<div class="cm-empty"><b>Bạn chưa cam kết kỳ này</b><div class="cm-what">${dt ? '<span>💰 Doanh thu</span>' : ''}${r.tdt ? '<span>🏆 Thi đua tổng: tự chọn môn</span>' : ''}${(r.mon || []).map(m => `<span>🏆 ${esc(E.short(m))}</span>`).join('')}</div><div class="mut">${info.upcoming ? 'Kỳ bắt đầu ' + dayLabel(r.from_d) : 'Còn ' + info.left + ' ngày'} · Hạn nhập ${when(r.deadline)}${late ? ' <b class="low-t">(đã quá hạn, vẫn nhập được)</b>' : ''}</div>
-      ${sg && dt ? `<div class="mut">Gợi ý theo chỉ tiêu: <b>${fmt(sg)} tr</b> (${info.total} ngày × cần ${fmt(sg / info.total, 1)} tr/ngày)</div>` : ''}
+      ${sg && dt ? `<div class="mut">Gợi ý: <b>${fmt(sg)} tr</b> – ${esc(gi.txt)}</div>` : ''}
       <button class="btn wide" data-cm="${r.id}">🎯 Cam kết ngay</button></div>`;
   } else {
     const st = statusOf(r, mine, S.me), miss = Math.max(0, mine.target - st.s.sum);
@@ -92,7 +92,7 @@ export async function commitClick(e, rerender) {
   const sh = sheet(`<div class="mut">Kỳ ${label(r)} · ${info.total} ngày${r.note ? ' · ' + esc(r.note) : ''}</div>
     ${dt ? `<div class="cm-sec">💰 Doanh thu</div><label class="fl">Doanh thu QĐ cam kết trong kỳ (triệu)</label>
     <input id="ct" type="number" inputmode="decimal" min="1" step="1" value="${mine?.target || (sg || '')}" placeholder="vd 150">
-    ${sg ? `<div class="chips"><button class="chip-b" data-s="${sg}">Gợi ý ${fmt(sg)} tr</button><button class="chip-b" data-s="${Math.ceil(sg * 1.2)}">Vượt 20%: ${fmt(Math.ceil(sg * 1.2))} tr</button></div>` : ''}
+    ${sg ? `<div class="chips"><button class="chip-b" data-s="${sg}">Gợi ý ${fmt(sg)} tr</button><button class="chip-b" data-s="${Math.ceil(sg * 1.2)}">Vượt 20%: ${fmt(Math.ceil(sg * 1.2))} tr</button></div><small class="mut">${esc(suggestInfo(S.me, r).txt)}</small>` : ''}
     <label class="fl">Hành động mỗi ngày để đạt doanh thu</label><div class="cm-hint">Ghi gạch đầu dòng, cụ thể rõ từng hành động; mỗi ngày có data khách hàng thu thập đầy đủ (tên, SĐT, nhu cầu, kết quả).</div>
     <textarea id="cp" rows="4" placeholder="vd:\n- Gọi lại 5 khách đã hỏi giá, ghi tên + SĐT + nhu cầu\n- Tư vấn 3 khách mua tủ lạnh xem máy lọc nước, chụp ảnh lúc tư vấn">${esc(mine?.plan || '')}</textarea>` : ''}
     ${mons.map((m, i) => { const u = unitOf(m); return `<div class="cm-sec">🏆 ${esc(E.short(m))} <small>(${u})</small></div>
