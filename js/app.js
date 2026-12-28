@@ -10,7 +10,7 @@ const PAGES = {
   rank: () => import('./pages/rank.js'), lich: () => import('./pages/lich.js'), more: () => import('./pages/more.js'), kd: () => import('./pages/kd.js'), popup: () => import('./pages/popup.js'), baogia: () => import('./pages/baogia.js'),
   notif: () => import('./pages/notif.js'), ql: () => import('./pages/ql.js'), giao: () => import('./pages/giao.js'),
   so: () => import('./pages/so.js'),
-  ttkh: () => tt('kh'), tthoc: () => tt('hoc'), tthoi: () => tt('hoi'), nv: () => import('./pages/nv.js'), caidat: () => import('./pages/caidat.js'), giatri: () => import('./pages/giatri.js'), bai: () => import('./pages/bai.js'), fanpage: () => import('./pages/fanpage.js'),
+  ttkh: () => tt('kh'), tthoc: () => tt('hoc'), tthoi: () => tt('hoi'), nv: () => import('./pages/nv.js'), caidat: () => import('./pages/caidat.js'), giatri: () => import('./pages/giatri.js'), sodo: () => import('./pages/sodo.js'), bai: () => import('./pages/bai.js'), fanpage: () => import('./pages/fanpage.js'),
 };
 const tt = k => import('./pages/tt.js').then(m => ({ render: v => m.render(v, k) }));   // 🎓 tài khoản Nhân viên thực tập
 const TABS = {
@@ -19,7 +19,7 @@ const TABS = {
   tt: [['ttkh', 'Chính sách', 'star'], ['tthoc', 'Học việc', 'book'], ['tthoi', 'Hỏi', 'chat'], ['more', 'Thêm', 'menu']],
   ql: [['ql', 'Điều hành', 'home'], ['giao', 'Giao việc', 'list'], ['fanpage', 'Fanpage Chat', 'msg'], ['so', 'Số liệu', 'chart'], ['more', 'Thêm', 'menu']],
 };
-const TITLES = { fanpage: 'Fanpage Chat', home: 'Ca của tôi', dt: 'Doanh thu', td: 'Thi đua', rank: 'Xếp hạng', lich: 'Lịch làm việc', more: 'Thêm', kd: 'Kinh doanh', popup: 'In Popup', baogia: 'Báo giá', notif: 'Thông báo', ql: 'Bàn điều hành', giao: 'Giao việc', so: 'Số liệu', nv: 'Hồ sơ nhân viên', caidat: 'Cài đặt', bai: 'Bài share', ttkh: 'Trải nghiệm khách hàng', giatri: 'Giá trị Vùng Trung Bộ', tthoc: 'Học nghiệp vụ', tthoi: 'Hỏi nghiệp vụ' };
+const TITLES = { fanpage: 'Fanpage Chat', home: 'Ca của tôi', dt: 'Doanh thu', td: 'Thi đua', rank: 'Xếp hạng', lich: 'Lịch làm việc', more: 'Thêm', kd: 'Kinh doanh', popup: 'In Popup', baogia: 'Báo giá', notif: 'Thông báo', ql: 'Bàn điều hành', giao: 'Giao việc', so: 'Số liệu', nv: 'Hồ sơ nhân viên', caidat: 'Cài đặt', bai: 'Bài share', ttkh: 'Trải nghiệm khách hàng', giatri: 'Giá trị Vùng Trung Bộ', sodo: 'Sơ đồ vệ sinh', tthoc: 'Học nghiệp vụ', tthoi: 'Hỏi nghiệp vụ' };
 
 const app = $('#app');
 let LOGIN_LIST = [];
