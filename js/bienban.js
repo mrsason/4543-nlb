@@ -18,8 +18,10 @@ function duLieu(s, ky, cs, jobs, sau, csSau) {
   const items = [];
   for (const r of ky) { const c = cs.find(x => x.round_id === r.id && x.staff_id === s.id); if (!c) continue;
     if (r.dt !== false && +c.target) items.push({ mon: 'Doanh thu quy đổi', dvt: 'Triệu đồng', so: +c.target, th: soldIn(s, r.from_d, r.to_d).sum, hd: c.plan || '' });
-    for (const t of c.td || []) { const u = unitOf(t.mon), d = tdIn(s, t.mon, r.from_d, r.to_d); items.push({ mon: t.mon, dvt: u === 'SL' ? 'Số lượng' : 'Triệu đồng', so: +t.so, th: d.so, hd: t.hd || '' }); } }
-  items.forEach(x => { x.p = x.so ? x.th / x.so * 100 : 0; x.ok = x.p >= 100 - 1e-9; });
+    for (const t of c.td || []) { const u = unitOf(t.mon), d = tdIn(s, t.mon, r.from_d, r.to_d); items.push({ mon: t.mon, dvt: '% dự kiến tháng', td: d, hd: t.hd || '' }); } }
+  // 28/12: môn thi đua chấm theo % dự kiến hoàn thành tháng cuối kỳ ≥ 100%; cột Cam kết = dự kiến đầu kỳ, Thực hiện = cuối kỳ, cột % = tăng/giảm
+  items.forEach(x => { if (x.td) { x.p = x.td.p1; x.ok = x.td.dat; x.c1 = Math.round(x.td.p0) + '%'; x.c2 = Math.round(x.td.p1) + '%'; x.c3 = (x.td.d >= 0 ? '+' : '') + Math.round(x.td.d) + ' điểm'; }
+    else { x.p = x.so ? x.th / x.so * 100 : 0; x.ok = x.p >= 100 - 1e-9; x.c1 = so(x.so); x.c2 = so(x.th); x.c3 = Math.round(x.p) + '%'; } });
   const jj = jobs.filter(j => j.staff_id === s.id && j.status !== 'off');
   const moi = [];
   for (const r of sau) { const c = csSau.find(x => x.round_id === r.id && x.staff_id === s.id); if (!c) continue;
@@ -41,8 +43,9 @@ function html(d, k) {
     <span>Người đánh giá: <b>${esc(QL_TEN())} – Quản lý siêu thị</b></span><span>Ngày đánh giá: ……/……/${k.to.slice(0, 4)}</span></div>
   <h2>I. KẾT QUẢ CÁC CHỈ SỐ CAM KẾT</h2>
   <table><thead><tr><th>TT</th><th>Chỉ số cam kết</th><th>Đơn vị</th><th>Cam kết</th><th>Thực hiện</th><th>% đạt</th><th>Kết quả</th></tr></thead><tbody>
-  ${d.items.map((x, i) => `<tr><td class="c">${i + 1}</td><td><b>${esc(x.mon)}</b>${x.hd ? `<small>Hành động: ${esc(x.hd).replace(/\n/g, '; ')}</small>` : ''}</td><td class="c sm">${x.dvt}</td><td class="c">${so(x.so)}</td><td class="c"><b>${so(x.th)}</b></td><td class="c">${Math.round(x.p)}%</td><td class="c"><b>${x.ok ? 'Đạt' : 'CHƯA ĐẠT'}</b></td></tr>`).join('')}
+  ${d.items.map((x, i) => `<tr><td class="c">${i + 1}</td><td><b>${esc(x.mon)}</b>${x.hd ? `<small>Hành động: ${esc(x.hd).replace(/\n/g, '; ')}</small>` : ''}</td><td class="c sm">${x.dvt}</td><td class="c">${x.c1}</td><td class="c"><b>${x.c2}</b></td><td class="c">${x.c3}</td><td class="c"><b>${x.ok ? 'Đạt' : 'CHƯA ĐẠT'}</b></td></tr>`).join('')}
   <tr><td colspan="6"><b>Tổng: đạt ${d.dat}/${d.items.length} chỉ số (${d.items.length ? Math.round(d.dat / d.items.length * 100) : 0}%)</b></td><td class="c sm"><b>${d.xl}</b></td></tr></tbody></table>
+  ${d.items.some(x => x.td) ? '<p class="sm i">Môn thi đua: cột Cam kết = % dự kiến hoàn thành tháng đầu kỳ, Thực hiện = cuối kỳ, cột % đạt = tăng / giảm. Đạt khi dự kiến cuối kỳ từ 100%.</p>' : ''}
   <h2>II. HÀNH ĐỘNG HẰNG NGÀY &amp; XẾP LOẠI</h2>
   <p>Việc báo cáo hành động trong kỳ: <b>${d.nop}/${d.viec}</b> việc đã nộp · trễ hạn <b>${d.tre}</b>.</p>
   <p><b>Xếp loại:</b> ${tick('Hoàn thành')} &nbsp;&nbsp; ${tick('Hoàn thành một phần')} &nbsp;&nbsp; ${tick('Chưa hoàn thành')}</p>
@@ -95,7 +98,7 @@ async function word(d, k) {
     tbl(c2, [head(c2, ['TT', 'Chỉ số cam kết', 'Đơn vị', 'Cam kết', 'Thực hiện', '% đạt', 'Kết quả']),
       ...d.items.map((x, i) => new TableRow({ children: [cell(i + 1, c2[0], { al: C }),
         cell([p([t(x.mon, { b: true })], { after: 0 }), ...(x.hd ? [p([t('Hành động: ' + x.hd.replace(/\n/g, '; '), { size: 18, i: true })], { after: 0 })] : [])], c2[1]),
-        cell(x.dvt, c2[2], { al: C, size: 20 }), cell(so(x.so), c2[3], { al: C }), cell(so(x.th), c2[4], { al: C, b: true }), cell(Math.round(x.p) + '%', c2[5], { al: C }),
+        cell(x.dvt, c2[2], { al: C, size: 20 }), cell(x.c1, c2[3], { al: C }), cell(x.c2, c2[4], { al: C, b: true }), cell(x.c3, c2[5], { al: C }),
         cell(x.ok ? 'Đạt' : 'CHƯA ĐẠT', c2[6], { al: C, b: true })] })),
       new TableRow({ children: [cell(`Tổng: đạt ${d.dat}/${d.items.length} chỉ số (${d.items.length ? Math.round(d.dat / d.items.length * 100) : 0}%)`, c2.slice(0, 6).reduce((a, b) => a + b), { span: 6, b: true }), cell(d.xl, c2[6], { al: C, b: true, size: 19 })] })]),
     sec('II. HÀNH ĐỘNG HẰNG NGÀY & XẾP LOẠI'),

@@ -729,3 +729,10 @@ body:has(.bg-bar) .toast{bottom:calc(var(--tab) + 98px + env(safe-area-inset-bot
 .tt-gon{display:grid;gap:9px}.tt-gon>div{display:grid;grid-template-columns:24px 1fr;gap:8px;line-height:1.45}.tt-gon i{font-style:normal}
 .tk-l{font-size:13.5px;margin:4px 2px 12px;line-height:1.6}.tk-l .ok-t{color:#17663a}.tk-ct ul,.tk-ul{margin:4px 0;padding-left:18px;font-size:14px}.tk-ul li,.tk-ct li{margin:3px 0}
 .hs-tg small{display:block;font-weight:400;font-size:12.5px;margin-top:3px;line-height:1.4}
+/* 28/12 cam kết thi đua: dự kiến đầu → cuối kỳ */
+.cm-m{display:grid;grid-template-columns:1fr auto;gap:1px 8px;padding:7px 9px;border-radius:10px;margin-top:6px;font-size:13px}
+.cm-m.ok{background:#eefaf2}.cm-m.mid{background:#fff8e1}.cm-m.low{background:#fdf0f0}
+.cm-m>span{font-weight:800;font-size:12.5px;text-align:right}.cm-m.ok>span{color:#178a46}.cm-m.mid>span{color:#8a6400}.cm-m.low>span{color:#b52b2b}
+.cm-m .cm-dd{grid-column:1/3}
+.cm-dd{display:block;font-size:12.5px;color:var(--mut,#5b6576);margin:2px 0}.cm-dd b{color:var(--ink,#1d2433)}
+.cm-dd b.up{color:#178a46}.cm-dd b.dn{color:#b52b2b}

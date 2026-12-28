@@ -16,8 +16,10 @@ export function tdIn(staff, mon, from, to) {   // số NV làm được của 1 
   const B = E.lkList().filter(x => x.den < from && x.den.slice(0, 7) === A.den.slice(0, 7)).pop();
   const ka = nvKey(A, staff), kb = nvKey(B, staff); const pa = ka ? +(A.nv[ka].td || {})[mon] || 0 : 0, pb = kb ? +(B.nv[kb].td || {})[mon] || 0 : 0;
   const tg = +(A.tg || {})[mon] || 0, x = Math.max(0, (pa - pb) / 100 * tg / 7);
-  // 28/12: môn số lượng làm tròn số nguyên (% trên ảnh NV đã làm tròn nên nhân ra số lẻ như 9,34 máy)
-  return { so: unitOf(mon) === 'SL' ? Math.round(x) : Math.round(x * 100) / 100, co: true, den: A.den };
+  // 28/12 (Kha duyệt): chấm môn thi đua theo % DỰ KIẾN hoàn thành tháng lúc cuối kỳ ≥ 100% = Đạt; so với % dự kiến đầu kỳ (LKNV trước kỳ)
+  const pdk = (L, st) => { if (!L) return 0; const c = E.calcLK(L), n = c && (c.nv.find(o => String(o.ma) === String(st.id)) || c.nv.find(o => fold(o.ten) === fold(st.ten))); const w = n && (n.rows || []).find(o => o.n === mon); return w && w.has ? w.pdk : 0; };
+  const p1 = pdk(A, staff), p0 = B ? pdk(B, staff) : 0;
+  return { so: unitOf(mon) === 'SL' ? Math.round(x) : Math.round(x * 100) / 100, co: true, den: A.den, den0: B?.den || null, p0, p1, d: p1 - p0, dat: p1 >= 100 - 1e-9 };
 }
 /* 3 NV thấp nhất theo bảng lũy kế (hạng DT / thi đua tổng / máy lọc nước) → id tài khoản */
 export function bottom3(k) {
@@ -35,6 +37,7 @@ export function tdtList(r, staff) {
     .sort((a, b) => b.pdk - a.pdk);
 }
 const lam = (v, u) => u === 'SL' ? Math.max(1, Math.ceil(v - 1e-9)) : Math.max(0.5, Math.ceil(v * 2 - 1e-9) / 2);
+const tdDong = d => `<small class="cm-dd">Dự kiến <b>${pct(d.p0)}</b> → <b>${pct(d.p1)}</b> <b class="${d.d >= 0 ? 'up' : 'dn'}">${d.d >= 0 ? '▲ +' : '▼ '}${fmt(d.d, 0)} điểm</b>${d.dat ? '' : ' · còn thiếu ' + fmt(100 - d.p1, 0) + ' điểm'}</small>`;
 const n2 = (v, u) => Number.isInteger(+v) ? fmt(v) : u === 'SL' ? fmt(v, 1) : fmt(v, v < 10 ? 2 : 1);
 
 const BC = { dat: 'ok', kip: 'ok', cham: 'mid', chua: 'low' };
@@ -74,9 +77,9 @@ export async function commitCard(r) {
 }
 function tdRows(r, c, staff) {
   const td = c?.td || []; if (!td.length) return '';
-  return `<div class="cm-td">${td.map(t => { const u = unitOf(t.mon), d = tdIn(staff, t.mon, r.from_d, r.to_d), p = t.so ? d.so / t.so * 100 : 0;
-    return `<div class="cm-tr"><div class="cm-tn"><b>🏆 ${esc(E.short(t.mon))}</b><span class="chip ${p >= 100 ? 'ok' : 'na'}">${n2(d.so, u)} / ${n2(+t.so, u)} ${u === 'SL' ? 'cái' : 'tr'}</span></div>
-      ${bar(p, null, p >= 100 ? 'ok' : 'mid')}<div class="mut sm">✅ Mỗi ngày: ${esc(t.hd)}</div></div>`; }).join('')}</div>`;
+  return `<div class="cm-td">${td.map(t => { const d = tdIn(staff, t.mon, r.from_d, r.to_d);
+    return `<div class="cm-tr"><div class="cm-tn"><b>🏆 ${esc(E.short(t.mon))}</b><span class="chip ${d.dat ? 'ok' : d.p1 >= 70 ? 'mid' : 'low'}">${d.dat ? '✅ Đạt' : 'Chưa đạt · ' + pct(d.p1)}</span></div>
+      ${tdDong(d)}${bar(d.p1 / 1.5, 100 / 1.5, d.dat ? 'ok' : d.p1 >= 70 ? 'mid' : 'low')}<div class="mut sm">✅ Mỗi ngày: ${esc(t.hd)}</div></div>`; }).join('')}</div>`;
 }
 
 export async function commitClick(e, rerender) {
@@ -134,11 +137,11 @@ export async function board(v) {
     const sum = rows.reduce((a, x) => a + (x.c ? +x.c.target : 0), 0), sold = rows.reduce((a, x) => a + (x.c ? x.st.s.sum : 0), 0);
     const lkA = E.lkList().filter(x => x.den <= r.to_d).pop(), denTxt = lkA && lkA.den >= r.from_d ? lkA.den.slice(8) + '/' + lkA.den.slice(5, 7) : '–';
     const soMon = rows.reduce((a, x) => a + ((x.c && x.c.td) || []).length, 0);
-    const tbl = `<div class="kps k3">${kpi2('Đã cam kết', rows.filter(x => x.c).length + '/' + rows.length)}${dt && sum ? kpi2('Tổng cam kết', fmt(sum) + ' tr') + kpi2('Đã bán', fmt(sold, 1) + ' tr', cls(sold / sum * 100)) : kpi2('Môn thi đua', soMon) + kpi2('Số thi đua đến', denTxt)}</div>${lkA && lkA.den < r.to_d && !info.upcoming ? `<small class="mut">🏆 Số thi đua tính theo LKNV hết ${denTxt}${info.ended ? ' – đổ LKNV hết ' + r.to_d.slice(8) + '/' + r.to_d.slice(5, 7) + ' để ra số chốt kỳ' : ''}.</small>` : ''}
+    const tbl = `<div class="kps k3">${kpi2('Đã cam kết', rows.filter(x => x.c).length + '/' + rows.length)}${dt && sum ? kpi2('Tổng cam kết', fmt(sum) + ' tr') + kpi2('Đã bán', fmt(sold, 1) + ' tr', cls(sold / sum * 100)) : kpi2('Môn đạt', rows.reduce((a, x) => a + ((x.c && x.c.td) || []).filter(t => tdIn(x.s, t.mon, r.from_d, r.to_d).dat).length, 0) + '/' + soMon, 'ok') + kpi2('Số thi đua đến', denTxt)}</div>${soMon ? `<small class="mut">🏆 <b>Đạt</b> = % dự kiến hoàn thành tháng của môn lúc cuối kỳ ≥ 100%. Mũi tên: tăng / giảm so với đầu kỳ (LKNV trước ngày ${dm(r.from_d)}).</small>` : ''}${lkA && lkA.den < r.to_d && !info.upcoming ? `<small class="mut">🏆 Số thi đua tính theo LKNV hết ${denTxt}${info.ended ? ' – đổ LKNV hết ' + r.to_d.slice(8) + '/' + r.to_d.slice(5, 7) + ' để ra số chốt kỳ' : ''}.</small>` : ''}
       <div class="cm-list">${rows.map(({ s, c, st }) => `<div class="cm-i">${avatar(s.ngan, s.id)}<div class="cm-n"><b>${esc(s.ngan)}</b>
         <small>${c ? (dt && c.target ? `DT ${fmt(st.s.sum, 1)} / ${fmt(c.target)} tr` : '') + ((c.td || []).length ? ` · ${(c.td || []).length} môn thi đua` : '') + (c.late ? ' · nhập trễ' : '') : 'chưa nhập'}</small>${c && dt && c.target ? bar(st.p, null, BC[st.k]) : ''}${c?.plan ? `<small class="pl-t">📝 ${esc(c.plan)}</small>` : ''}
-        ${(c?.td || []).map(t => { const u = unitOf(t.mon), d = tdIn(s, t.mon, r.from_d, r.to_d); return `<small class="pl-t">🏆 ${esc(E.short(t.mon))}: <b>${n2(d.so, u)}/${n2(+t.so, u)}</b> · ${esc(t.hd)}</small>`; }).join('')}</div>
-        <span class="chip ${st.c}">${c && dt && c.target ? st.t + ' ' + pct(st.p) : c ? 'Đã cam kết' : st.t}</span></div>`).join('')}</div>
+        ${(c?.td || []).map(t => { const d = tdIn(s, t.mon, r.from_d, r.to_d); return `<div class="cm-m ${d.dat ? 'ok' : d.p1 >= 70 ? 'mid' : 'low'}"><b>${esc(E.short(t.mon))}</b><span>${d.dat ? '✅ Đạt' : 'Chưa đạt · ' + pct(d.p1)}</span>${tdDong(d)}</div>`; }).join('')}</div>
+        <span class="chip ${st.c}">${c && dt && c.target ? st.t + ' ' + pct(st.p) : c && (c.td || []).length ? (n => `Đạt ${n}/${c.td.length} môn`)(c.td.filter(t => tdIn(s, t.mon, r.from_d, r.to_d).dat).length) : c ? 'Đã cam kết' : st.t}</span></div>`).join('')}</div>
       <div class="cm-what mt">${dt ? '<span>💰 Doanh thu</span>' : ''}${(r.mon || []).map(m => `<span>🏆 ${esc(E.short(m))}</span>`).join('')}${r.tdt ? '<span>🏆 Thi đua tổng</span>' : ''}<span>👥 ${r.nv?.length ? r.nv.length + ' NV' : 'Tất cả NV'}</span></div>
       ${ql ? `<button class="btn wide ${info.ended ? '' : 'ghost'}" data-sum="${r.id}">🖼️ Ảnh tổng kết kỳ${info.ended ? '' : ' (tạm tính)'}</button>` : ''}
       ${ql ? `<button class="btn wide ghost" data-bb="${r.id}">📄 Biên bản đánh giá từng nhân viên (Word / PDF in)${info.ended ? '' : ' · tạm tính'}</button>` : ''}
@@ -241,7 +244,7 @@ const h2c = () => window.html2canvas ? Promise.resolve(window.html2canvas) : H2C
 export function tongKetHTML(r, cs, nv, jobs) {
   const info = roundInfo(r), dt = r.dt !== false, ngay = Math.min(info.total, info.total - info.left + (info.running ? 0 : 0));
   const rows = nv.map(s => { const c = cs.find(x => x.staff_id === s.id), st = statusOf(r, c, s);
-    const td = (c?.td || []).map(t => { const u = unitOf(t.mon), d = tdIn(s, t.mon, r.from_d, r.to_d); return { ...t, u, dat: d.so, p: t.so ? d.so / t.so * 100 : 0 }; });
+    const td = (c?.td || []).map(t => { const u = unitOf(t.mon), d = tdIn(s, t.mon, r.from_d, r.to_d); return { ...t, u, d, p: d.p1 }; });
     const jj = jobs.filter(j => j.staff_id === s.id), xong = jj.filter(j => j.status === 'done' && j.ai_status !== 'bad').length, sai = jj.filter(j => j.ai_status === 'bad').length;
     return { s, c, st, td, jj: jj.length, xong, sai, tre: jj.filter(j => j.status === 'done' && j.late).length };
   });
@@ -252,12 +255,12 @@ export function tongKetHTML(r, cs, nv, jobs) {
   return `<div class="tk"><div class="tk-h"><b>KẾT QUẢ CAM KẾT SỐ</b><span>Kỳ ${dm(r.from_d)} → ${dm(r.to_d)} · ${info.total} ngày · Siêu thị 23989${info.ended ? '' : ' · <i>tạm tính, còn ' + info.left + ' ngày</i>'}</span></div>
   <div class="tk-k"><div><small>Nhân viên cam kết</small><b>${rows.filter(x => x.c).length}/${rows.length}</b></div>
     ${dt ? `<div class="${cl(sumC ? sumD / sumC * 100 : 0)}"><small>Doanh thu đạt / cam kết</small><b>${fmt(sumD, 0)}<em>/${fmt(sumC)} tr</em></b></div>` : ''}
-    ${tdAll.length ? `<div class="${cl(tdOk / tdAll.length * 100)}"><small>Môn thi đua đạt cam kết</small><b>${tdOk}<em>/${tdAll.length} môn</em></b></div>` : ''}
+    ${tdAll.length ? `<div class="${cl(tdOk / tdAll.length * 100)}"><small>Môn thi đua đạt (dự kiến ≥ 100%)</small><b>${tdOk}<em>/${tdAll.length} môn</em></b></div>` : ''}
     <div class="${cl(jT ? jX / jT * 100 : 0)}"><small>Hành động hằng ngày đạt</small><b>${jX}<em>/${jT} lượt</em></b></div></div>
   ${dt ? `<div class="tk-c"><div class="tk-b b">💰 DOANH THU CAM KẾT</div><table><thead><tr><th class="l">Nhân viên</th><th>Cam kết</th><th>Đạt</th><th>% đạt</th><th>Kết quả</th></tr></thead><tbody>
     ${rows.slice().sort((a, b) => (b.st.p ?? -1) - (a.st.p ?? -1)).map(x => `<tr><td class="l"><b>${esc(x.s.ten || x.s.ngan)}</b></td><td>${x.c?.target ? fmt(x.c.target) + ' tr' : '–'}</td><td>${x.c?.target ? fmt(x.st.s.sum, 1) + ' tr' : '–'}</td><td>${x.c?.target ? kq(x.st.p) : '–'}</td><td>${!x.c ? '<span class="tk-t r">Không cam kết</span>' : x.st.p >= 100 ? '<span class="tk-t g">✔ Đạt</span>' : `<span class="tk-t r">✖ Thiếu ${fmt(x.c.target - x.st.s.sum, 1)} tr</span>`}</td></tr>`).join('')}</tbody></table></div>` : ''}
-  ${tdAll.length ? `<div class="tk-c"><div class="tk-b p">🏆 THI ĐUA CAM KẾT</div><table><thead><tr><th class="l">Nhân viên · Môn</th><th>Cam kết</th><th>Đạt</th><th>% đạt</th></tr></thead><tbody>
-    ${rows.filter(x => x.td.length).map(x => `<tr class="tk-nv"><td class="l" colspan="4"><b>${esc(x.s.ten || x.s.ngan)}</b> · đạt ${x.td.filter(t => t.p >= 100).length}/${x.td.length} môn</td></tr>` + x.td.sort((a, b) => b.p - a.p).map(t => `<tr><td class="l">${esc(E.short(t.mon))} <small>(${t.u})</small></td><td>${n2(+t.so, t.u)}</td><td>${n2(t.dat, t.u)}</td><td>${kq(t.p)}</td></tr>`).join('')).join('')}</tbody></table></div>` : ''}
+  ${tdAll.length ? `<div class="tk-c"><div class="tk-b p">🏆 THI ĐUA CAM KẾT</div><table><thead><tr><th class="l">Nhân viên · Môn</th><th>Dự kiến đầu kỳ</th><th>Dự kiến cuối kỳ</th><th>Tăng / giảm</th></tr></thead><tbody>
+    ${rows.filter(x => x.td.length).map(x => `<tr class="tk-nv"><td class="l" colspan="4"><b>${esc(x.s.ten || x.s.ngan)}</b> · đạt ${x.td.filter(t => t.p >= 100).length}/${x.td.length} môn</td></tr>` + x.td.sort((a, b) => b.p - a.p).map(t => `<tr><td class="l">${esc(E.short(t.mon))} <small>(${t.u})</small></td><td>${pct(t.d.p0)}</td><td>${kq(t.p)}${t.p >= 100 - 1e-9 ? ' ✔' : ''}</td><td><b style="color:${t.d.d >= 0 ? '#178a46' : '#b52b2b'}">${t.d.d >= 0 ? '▲ +' : '▼ '}${fmt(t.d.d, 0)} điểm</b></td></tr>`).join('')).join('')}</tbody></table></div>` : ''}
   <div class="tk-c"><div class="tk-b g">📸 HÀNH ĐỘNG MỖI NGÀY · hạn 17h / ca chiều 19h</div><table><thead><tr><th class="l">Nhân viên</th><th>Hoàn tất</th><th>AI báo sai</th><th>Nộp trễ</th><th>Tỉ lệ</th></tr></thead><tbody>
     ${rows.filter(x => x.c).sort((a, b) => (b.jj ? b.xong / b.jj : 0) - (a.jj ? a.xong / a.jj : 0)).map(x => `<tr><td class="l"><b>${esc(x.s.ten || x.s.ngan)}</b></td><td>${x.xong}/${x.jj}</td><td>${x.sai || '–'}</td><td>${x.tre || '–'}</td><td>${x.jj ? kq(x.xong / x.jj * 100) : '–'}</td></tr>`).join('')}</tbody></table></div>
   <div class="tk-f">Doanh thu = LKNV mới nhất − LKNV trước kỳ (ngày chưa có LKNV cộng BCCN, hôm nay lấy realtime) · Thi đua = % LKNV cuối kỳ − trước kỳ × target siêu thị ÷ 7 · Hành động: hoàn tất = đã up ảnh và AI không báo sai</div></div>`;
