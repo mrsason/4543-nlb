@@ -50,20 +50,23 @@ const congNoCard = (c, t, jobs = []) => { if (!c || c.ngay !== t || !(c.ds || []
   if (!hien.length) return an.length ? `<div class="cn-an-only mut">💰 Công nợ hôm nay: ${an.length} phiếu đã xử lý · <button class="link-btn" data-cnhien>Xem</button></div>` : '';
   return card(`${bat ? '🚨' : '💰'} Công nợ chưa thu · ${vnHM(c.luc)}`, L.map(x => x.h).join('') + chan, bat ? 'r' : 'p', `${hien.length} phiếu · ${tien(tongH)}`); };
 /* 🩺 Tự kiểm app hằng tuần (máy chủ chạy tối CN) – có lỗi thì hiện thẻ đỏ, ổn thì 1 dòng nhỏ */
+// 28/12: thẻ thông báo đã đọc thì ẩn (lưu trên máy), có bản mới thì hiện lại
+const daXem = (k, id) => { try { return localStorage.getItem('dmx-dx-' + k) === String(id); } catch (e) { return false; } };
+const nutDoc = (k, id) => `<button class="link-btn dx" data-dx="${k}" data-id="${esc(String(id))}">✓ Đã đọc · ẩn</button>`;
 function tuKiemCard(k) {
   const nut = '<button class="link-btn" data-tk>Chạy kiểm ngay</button>';
-  if (!k) return `<div class="tk-l mut">🩺 Tự kiểm app: chạy tự động tối Chủ nhật · ${nut}</div>`;
+  if (!k || daXem('tukiem', k.luc)) return '';
   const luc = new Date(k.luc), lc = luc.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
   const li = (a, ic) => (a || []).map(x => `<li>${ic} ${esc(x)}</li>`).join('');
-  if (!(k.loi || []).length && !(k.nhe || []).length) return `<div class="tk-l mut">🩺 Tự kiểm ${lc}: <b class="ok-t">mọi tính năng ổn</b>${(k.sua || []).length ? ' · đã tự sửa ' + k.sua.length : ''} · <button class="link-btn" data-tkx>Chi tiết</button> · ${nut}<div class="tk-ct" hidden><ul>${li(k.sua, '🔧')}<li>✅ ${esc((k.ok || []).join(', '))}</li></ul></div></div>`;
-  return card(`🩺 Tự kiểm app · ${lc}`, `<ul class="tk-ul">${li(k.loi, '❌')}${li(k.sua, '🔧')}${li(k.nhe, '⚠️')}</ul><p class="mut sm">✅ Ổn: ${esc((k.ok || []).join(', '))}</p><div class="row2">${nut}</div><p class="mut sm">Lỗi ❌ đã gửi vào hộp "Chờ nâng cấp" của Trợ lý AI.</p>`, (k.loi || []).length ? 'r' : 'p', `${(k.loi || []).length} lỗi`);
+  if (!(k.loi || []).length && !(k.nhe || []).length) return `<div class="tk-l mut">🩺 Tự kiểm ${lc}: <b class="ok-t">mọi tính năng ổn</b>${(k.sua || []).length ? ' · đã tự sửa ' + k.sua.length : ''} · <button class="link-btn" data-tkx>Chi tiết</button> · ${nutDoc('tukiem', k.luc)}<div class="tk-ct" hidden><ul>${li(k.sua, '🔧')}<li>✅ ${esc((k.ok || []).join(', '))}</li></ul>${nut}</div></div>`;
+  return card(`🩺 Tự kiểm app · ${lc}`, `<ul class="tk-ul">${li(k.loi, '❌')}${li(k.sua, '🔧')}${li(k.nhe, '⚠️')}</ul><p class="mut sm">✅ Ổn: ${esc((k.ok || []).join(', '))}</p><div class="row2">${nut}${nutDoc('tukiem', k.luc)}</div><p class="mut sm">Lỗi ❌ đã gửi vào hộp "Chờ nâng cấp" của Trợ lý AI.</p>`, (k.loi || []).length ? 'r' : 'p', `${(k.loi || []).length} lỗi`);
 }
 async function cnXL(ma, bo) { const cur = { ...((S.settings && S.settings.CONGNO_XL) || {}) };
   if (bo) { if (ma) delete cur[ma]; else for (const k of Object.keys(cur)) delete cur[k]; } else cur[ma] = { ngay: vnDate(), by: S.me?.id || 'ql' };
   await api.setSetting('CONGNO_XL', cur); S.settings = { ...(S.settings || {}), CONGNO_XL: cur }; }
 /* 📋 bản tóm tắt máy chủ gửi 8h45 · 14h55 · 21h: xem lại bản mới nhất ngay trên Bàn điều hành */
-const tomTatCard = x => { if (!x?.dong?.length || Date.now() - new Date(x.at) > 26 * 3600e3) return '';
-  return card(`📋 Tóm tắt ${esc(x.ten.toLowerCase())}`, `<div class="tt-gon">${x.dong.map(d => { const i = d.indexOf(' '); return `<div><i>${esc(d.slice(0, i))}</i><span>${esc(d.slice(i + 1)).replace(/^([^:]{3,28}:)/, '<b>$1</b>')}</span></div>`; }).join('')}</div>`, x.can ? 'r' : 'g', `${vnHM(x.at)} · ${dm(vnDate(new Date(x.at)))}`); };
+const tomTatCard = x => { if (!x?.dong?.length || Date.now() - new Date(x.at) > 26 * 3600e3 || daXem('tomtat', x.at)) return '';
+  return card(`📋 Tóm tắt ${esc(x.ten.toLowerCase())}`, `<div class="tt-gon">${x.dong.map(d => { const i = d.indexOf(' '); return `<div><i>${esc(d.slice(0, i))}</i><span>${esc(d.slice(i + 1)).replace(/^([^:]{3,28}:)/, '<b>$1</b>')}</span></div>`; }).join('')}</div><div class="r-al">${nutDoc('tomtat', x.at)}</div>`, x.can ? 'r' : 'g', `${vnHM(x.at)} · ${dm(vnDate(new Date(x.at)))}`); };
 let XEM = null, THEO = 'viec';   // THEO: xem theo việc / theo người · XEM null: việc đang diễn ra · 'over': chỉ việc quá hạn · 'all': tất cả việc
 export async function render(v) {
   const dv = sessionStorage.getItem('dmx-duyet'); sessionStorage.removeItem('dmx-duyet');
@@ -119,6 +122,7 @@ export async function render(v) {
   v.innerHTML = h; aiBind(v, () => render(v));
   v.onclick = e => {
     const xl = e.target.closest('[data-cnxl]'); if (xl) { xl.disabled = true; cnXL(xl.dataset.cnxl).then(() => { toast('Đã ẩn phiếu công nợ', 'ok'); render(v); }).catch(er => { xl.disabled = false; toast(er.message || 'Lỗi lưu', 'err'); }); return; }
+    const dx = e.target.closest('[data-dx]'); if (dx) { try { localStorage.setItem('dmx-dx-' + dx.dataset.dx, dx.dataset.id); } catch (er) {} const c = dx.closest('.card,.tk-l'); if (c) c.remove(); return; }
     if (e.target.closest('[data-tkx]')) { const c = v.querySelector('.tk-ct'); if (c) c.hidden = !c.hidden; return; }
     const tk = e.target.closest('[data-tk]'); if (tk) { tk.disabled = true; tk.textContent = 'Đang kiểm… (~30 giây)'; api.fn('tu_kiem').then(r => { S.kv.tukiem = r; toast((r.loi || []).length ? `Có ${r.loi.length} lỗi – xem thẻ Tự kiểm` : 'Mọi tính năng ổn ✓', (r.loi || []).length ? 'err' : 'ok'); render(v); }).catch(er => { tk.disabled = false; tk.textContent = 'Chạy kiểm ngay'; toast(er.message || 'Lỗi', 'err'); }); return; }
     if (e.target.closest('[data-cnhien]')) { cnXL(null, true).then(() => render(v)).catch(er => toast(er.message || 'Lỗi lưu', 'err')); return; }
