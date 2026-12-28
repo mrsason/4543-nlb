@@ -23,7 +23,8 @@ export async function render(v) {
   const c = lk(), my = isPG() ? null : myLK(c);
   const rk = my ? ranking(c).find(x => x.ten === my.ten) : null;
 
-  let h = vinhDanh(c) + `<section class="hero">
+  const hoiNV = !isPG() && ((S.settings && S.settings.HOI_NV) || ['322760']).map(String).includes(String(me.id));   // 28/12: NV mới hỏi nghiệp vụ
+  let h = vinhDanh(c) + (hoiNV ? '<div id="hoi-nv"></div>' : '') + `<section class="hero">
     <div class="hr1">${avatar(me.ngan, me.id)}<div><div class="hi">Chào ${esc(me.ngan)} 👋</div>
     <div class="hs">${DOWL[dowOf(t)]}, ${dm(t)} · ${sh ? (sh.off ? '<b>Hôm nay OFF</b>' : `Ca <b>${esc(sh.label)}</b> ${esc(sh.txt || '')}`) : 'Chưa có lịch ca tuần này'}</div>${mai ? `<div class="hs">Mai: ${mai.off ? '<b>OFF</b>' : `ca <b>${esc(mai.label)}</b>`}</div>` : ''}</div></div>
     <div class="hr2"><div><b>${doneN}/${needN}</b><span>Việc xong</span></div>
@@ -59,6 +60,7 @@ export async function render(v) {
     <button class="link-btn" data-go="lich">Xem lịch cả shop ›</button>`, 'p');
 
   v.innerHTML = h;
+  { const hn = v.querySelector('#hoi-nv'); if (hn) import('./tt.js').then(m => m.hoiCard(hn, me)).catch(() => {}); }
   v.onclick = async e => {
     if (e.target.closest('[data-sn]')) return snShow(sn.L, sn.chuc, () => render(v));
     if (await commitClick(e, () => render(v))) return;

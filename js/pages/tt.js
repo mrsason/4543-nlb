@@ -453,3 +453,33 @@ function timKw(q) {
     return { ...c, s, hb }; }).filter(c => bi.length ? c.hb > 0 : c.s > 0).sort((a, b) => b.s - a.s);
   const seen = new Set(); return sc.filter(c => !seen.has(c.txt) && seen.add(c.txt)).slice(0, 3);
 }
+
+/* 💬 28/12 (Kha): nhân viên mới đã lên NV chính (vd Uyên) – chỉ hiện ô Hỏi nghiệp vụ trong Ca của tôi,
+   trả lời theo tài liệu + các bước bạn ấy đã ghi lúc học trên tài khoản Thực tập (khớp theo tên) */
+export async function hoiCard(host, me) {
+  css(); host.innerHTML = '';
+  try { await load(); } catch (e) { ALL = {}; DS = defDS(); }   // không đọc được dữ liệu học vẫn hỏi theo tài liệu chính sách
+  const f = fold(me.ten || ''), ngan = fold(me.ngan || ''), last = fold(String(me.ten || '').trim().split(/\s+/).pop());
+  const hit = Object.entries(ALL).filter(([k, v]) => k.startsWith('nv|') && v?.ten).map(([, v]) => v)
+    .find(v => fold(v.ten) === f) || Object.values(ALL).find(v => v?.ten && (fold(v.ten) === ngan || fold(String(v.ten).trim().split(/\s+/).pop()) === last));
+  ME = hit ? { ...hit, ok: hit.ok || {}, buoc: hit.buoc || {} } : { ten: me.ten, ok: {}, buoc: {} };
+  const soBuoc = Object.keys(ME.buoc || {}).length;
+  host.innerHTML = `<section class="card hn-card"><div class="hn-h"><b>💬 Hỏi nghiệp vụ</b><small>${soBuoc ? `theo ${soBuoc} nghiệp vụ bạn đã ghi lúc học` : 'theo tài liệu chính sách'}</small></div>
+    <div class="tt-chat hn-chat" id="hn-chat"></div>
+    <form class="hn-f" id="hn-f"><input id="hn-q" placeholder="Hỏi nghiệp vụ…" autocomplete="off" enterkeyhint="send"><button class="btn">Hỏi</button></form></section>`;
+  const box = host.querySelector('#hn-chat');
+  const draw = () => { const a = chatGet().slice(-4);
+    box.innerHTML = a.map(m => m.me ? `<div class="tt-msg me">${esc(m.t)}</div>` : `<div class="tt-msg ai${m.w ? ' wait' : ''}">${esc(m.t)}${m.n ? `<small>Nguồn: ${esc(m.n)}</small>` : ''}</div>`).join('');
+    box.hidden = !a.length; };
+  draw();
+  host.querySelector('#hn-f').onsubmit = async e => { e.preventDefault(); const i = host.querySelector('#hn-q'), q = i.value.trim(); if (!q || BUSY) return;
+    i.value = ''; i.blur(); BUSY = true;
+    const a = chatGet(); a.push({ me: 1, t: q }); a.push({ w: 1, t: 'Đang tìm trong tài liệu…' }); chatSet(a); draw();
+    let tra;
+    try { const r = await api.ttHoi(q, docText()); tra = { t: r.tra_loi || 'Tài liệu chưa có nội dung này, bạn hỏi Quản lý nhé.', n: (r.nguon || []).join(' · ') }; }
+    catch (er) { const k = timKw(q); tra = k.length ? { t: '(AI đang bận — kết quả tìm theo từ khoá)\n\n' + k.map(c => '• ' + c.txt).join('\n\n'), n: [...new Set(k.map(c => c.src))].join(' · ') } : { t: 'Chưa trả lời được (' + errMsg(er) + '). Bạn thử lại sau hoặc hỏi Quản lý nhé.' }; }
+    const b = chatGet(); b.pop(); b.push(tra); chatSet(b); BUSY = false; draw(); };
+  if (!document.getElementById('hn-css')) { const s = document.createElement('style'); s.id = 'hn-css';
+    s.textContent = '.hn-card{padding:12px 14px}.hn-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}.hn-h small{color:var(--mut,#6b7585);font-size:12px}.hn-chat{max-height:none;margin:0 0 8px}.hn-f{display:flex;gap:6px}.hn-f input{flex:1;min-width:0;border:1.5px solid #c9d6e6;border-radius:12px;padding:10px 12px;font:inherit;font-size:15px}.hn-f .btn{padding:0 16px}';
+    document.head.appendChild(s); }
+}
