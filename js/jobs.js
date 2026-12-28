@@ -1,5 +1,7 @@
 /* Việc: trạng thái, thẻ việc, hộp nộp việc, hộp quản lý việc */
 import { DD_URL } from './config.js';
+import * as SD from './pages/sodo.js';   // import cả gói: máy còn giữ bản cũ trong bộ nhớ đệm vẫn chạy được
+const khuCua = id => SD.khuCua ? SD.khuCua(id) : { ds: [] }, khuHtml = (id, toi) => SD.khuHtml ? SD.khuHtml(id, toi) : '', khuMo = el => SD.khuMo && SD.khuMo(el);
 import { api } from './api.js';
 import { S, isQL, nameOf } from './state.js';
 import { esc, sheet, toast, errMsg, when, minsTxt, vnHM, zoom, confirmBox, compress, dm } from './ui.js';
@@ -23,11 +25,15 @@ const ORDER = { over: 0, soon: 1, open: 2, wait: 3, late: 4, done: 5, off: 6 };
 export const sortJobs = list => [...list].sort((a, b) => (ORDER[stateOf(a).k] - ORDER[stateOf(b).k]) || a.due_at.localeCompare(b.due_at));
 export const isPending = j => ['over', 'soon', 'open'].includes(stateOf(j).k);
 
+/* 🧹 việc Vệ sinh: khu phụ trách theo Sơ đồ vệ sinh */
+export const khuDong = j => { if (j.cat !== 'vesinh') return ''; const d = khuCua(j.staff_id).ds; return d.length ? '📍 ' + d.join(', ') : ''; };
+/* số ảnh tối thiểu: việc Vệ sinh = số cụm khu phụ trách */
+const minAnh = j => j.cat === 'vesinh' ? Math.max(j.min_photos, Math.min(khuCua(j.staff_id).ds.length, j.max_photos)) : j.min_photos;
 export function jobCard(j, { who = false } = {}) {
   const st = stateOf(j);
   return `<button class="job ${st.k}" data-job="${j.id}">
     <span class="ji">${esc(j.icon || '📌')}</span>
-    <span class="jt"><b>${esc(j.title)}</b><small>${who ? esc(nameOf(j.staff_id)) + ' · ' : ''}${j.grp ? (rieng(j) ? '👥 Làm chung · ' : '👥 Cả ca · ') : ''}${j.proof === 'photo' ? '📷 Ảnh' : '☑️ Bấm xong'} · Hạn ${vnHM(j.due_at)}</small></span>
+    <span class="jt"><b>${esc(j.title)}</b><small>${who ? esc(nameOf(j.staff_id)) + ' · ' : ''}${j.grp ? (rieng(j) ? '👥 Làm chung · ' : '👥 Cả ca · ') : ''}${j.proof === 'photo' ? '📷 Ảnh' : '☑️ Bấm xong'} · Hạn ${vnHM(j.due_at)}</small>${khuDong(j) ? `<small style="display:block;color:#0B4EA2;font-weight:700;margin-top:2px">${esc(khuDong(j))}</small>` : ''}</span>
     <span class="chip ${st.c}">${esc(st.t)}</span></button>`;
 }
 
@@ -102,6 +108,7 @@ async function moViec(j, after) {
     <div class="mut">${esc(nameOf(j.staff_id))} · Mở ${vnHM(j.open_at)} · Hạn ${when(j.due_at)}</div></div><span class="chip ${st.c}">${esc(st.t)}</span></div>
     ${j.grp ? `<div class="note grp">👥 <b>${rieng(j) ? 'Việc chung' : 'Việc chung của ca'}</b>${mates.length ? ': ' + mates.map(esc).join(', ') : ''}. Chỉ cần 1 người ${j.proof === 'photo' ? 'nộp ảnh' : 'bấm xong'} là xong cho ${rieng(j) ? 'mọi người được giao' : 'cả ca'}.</div>` : ''}
     ${j.note ? `<div class="note">${esc(j.note).replace(/\n/g, '<br>')}</div>` : ''}
+    ${j.cat === 'vesinh' ? khuHtml(j.staff_id, mine) : ''}
     ${j.ql_yc ? `<div class="note yc">✍️ <b>Quản lý nhận xét${j.ql_yc_at ? ' ' + vnHM(j.ql_yc_at) : ''}:</b> ${esc(j.ql_yc).replace(/\n/g, '<br>')}${j.status !== 'done' ? '<br><small>Sửa đúng theo nhận xét rồi nộp lại.</small>' : ''}</div>` : ''}
     ${j.status !== 'done' && j.status !== 'off' ? '<div id="ycc"></div>' : ''}
     ${j.ai_check && j.status !== 'done' ? `<div class="mut sm">🤖 AI sẽ xem ảnh có đúng việc không. Chụp rõ nội dung công việc.</div>` : ''}
@@ -124,12 +131,12 @@ async function moViec(j, after) {
   } else if (st.k === 'wait' && !ql) {
     body += `<div class="note">🔒 Chưa tới giờ nộp. Mở lúc ${vnHM(j.open_at)}.</div>`;
   } else if (mine || ql) {
-    if (j.proof === 'photo') body += `<label class="pick">📷 Chụp hoặc chọn ảnh <small>Từ ${j.min_photos} đến ${j.max_photos} ảnh</small>
+    if (j.proof === 'photo') body += `<label class="pick">📷 Chụp hoặc chọn ảnh <small>Từ ${minAnh(j)} đến ${j.max_photos} ảnh${j.cat === 'vesinh' && minAnh(j) > 1 ? ' · mỗi khu ít nhất 1 ảnh' : ''}</small>
         <input type="file" accept="image/*" multiple hidden></label><div class="thumbs" id="pv"></div>`;
     body += `<textarea id="jn" rows="2" placeholder="Ghi chú (không bắt buộc)"></textarea>
       <button class="btn wide" id="go" ${j.proof === 'photo' ? 'disabled' : ''}>${j.proof === 'photo' ? 'Nộp ảnh' : '✅ Đã làm xong'}${!mine ? ' (nộp hộ)' : ''}</button>`;
   }
-  const sh = sheet(body, { title: 'Việc' });
+  const sh = sheet(body, { title: 'Việc' }); khuMo(sh.el);
   if (j.cat === 'share') baiShare(sh.el.querySelector('#ddp'), j.link);
   ycCu(j, sh.el.querySelector('#ycc'));
   sh.el.addEventListener('click', e => { const z = e.target.closest('[data-z]'); if (z) zoom(z.dataset.z); });
@@ -141,7 +148,7 @@ async function moViec(j, after) {
   let gui = false; const files = []; const inp = sh.el.querySelector('input[type=file]'), go = sh.el.querySelector('#go');
   const draw = () => { const pv = sh.el.querySelector('#pv'); if (!pv || gui) return;
     pv.innerHTML = files.map((f, i) => `<span class="th"><img src="${URL.createObjectURL(f)}" alt=""><b data-rm="${i}">✕</b></span>`).join('');
-    go.disabled = files.length < j.min_photos; go.textContent = files.length ? `Nộp ${files.length} ảnh` : 'Nộp ảnh'; };
+    const thieu = minAnh(j) - files.length; go.disabled = thieu > 0; go.textContent = !files.length ? 'Nộp ảnh' : thieu > 0 ? `Còn thiếu ${thieu} ảnh` : `Nộp ${files.length} ảnh`; };
   inp && inp.addEventListener('change', () => { const du = files.length + inp.files.length > j.max_photos; for (const f of inp.files) if (files.length < j.max_photos) files.push(f);
     if (du) toast('Tối đa ' + j.max_photos + ' ảnh'); inp.value = ''; draw(); });
   sh.el.addEventListener('click', e => { const r = e.target.closest('[data-rm]'); if (r && !gui) { files.splice(+r.dataset.rm, 1); draw(); } });
