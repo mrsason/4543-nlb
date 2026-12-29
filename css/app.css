@@ -737,3 +737,4 @@ body:has(.bg-bar) .toast{bottom:calc(var(--tab) + 98px + env(safe-area-inset-bot
 .cm-dd{display:block;font-size:12.5px;color:var(--mut,#5b6576);margin:2px 0}.cm-dd b{color:var(--ink,#1d2433)}
 .cm-dd b.up{color:#178a46}.cm-dd b.dn{color:#b52b2b}
 .r-al{text-align:right;margin-top:4px}
+.rp-bo .rp-tt{font-weight:700}.rp-bo .rp-ts{display:block;color:var(--mut,#6b7585);margin-top:2px}.rp-bo .rp-ly{display:block;color:#b52b2b;margin-top:2px}.rp-bo .rp-nut{display:block;margin-top:4px}.rp-bo .rp{margin-top:8px}

@@ -190,7 +190,7 @@ async function real() {
     async baiXet(k, act) { chk(await sb.rpc('bai_xet', { p_k: k, p_act: act })); },
     async baiGhim(u, t) { return chk(await sb.rpc('bai_ghim', { p_u: u, p_t: t || null })); },
     async baiLay() { return api.fn('bai_lay'); },
-    async repostList() { return chk(await sb.from('repost').select('id,page,src_url,src_time,bai,imgs,status,ly_do,fb_url,lay_at,xet_by').not('status', 'in', '(cu,moi)').order('lay_at', { ascending: false }).limit(30)); },
+    async repostList() { return chk(await sb.from('repost').select('id,page,src_url,src_time,goc,bai,imgs,status,ly_do,fb_url,lay_at,xet_by').not('status', 'in', '(cu,moi)').order('lay_at', { ascending: false }).limit(30)); },
     async repostDang(id, bai) { return api.fn('repost_dang', { id, bai }); },
     async repostBo(id) { return api.fn('repost_bo', { id }); },
     /* Trợ lý AI chạy nền trên máy chủ: lấy số phiếu rồi hỏi lại kết quả → mất sóng, tắt màn hình, chuyển app vẫn không mất câu trả lời */

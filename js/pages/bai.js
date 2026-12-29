@@ -39,12 +39,21 @@ export async function render(v) {
       <p class="mut sm">Máy chủ tự chạy (không cần mở máy tính): <b>9:00 và 15:00</b> lấy 5 bài mới nhất mỗi trang nguồn → AI bỏ bài video / không bán hàng, viết lại đúng quy tắc fanpage, soát chữ trên ảnh → bài sạch <b>tự đăng fanpage shop</b> và giao NV share; ảnh có tên / địa chỉ / SĐT shop khác thì <b>tự bỏ</b> (hình chỉ có chữ Điện Máy Xanh vẫn đăng).${S.settings.REPOST_LAST ? ` Lần lấy gần nhất ${esc(when(S.settings.REPOST_LAST.at))}: ${S.settings.REPOST_LAST.n} bài, ${S.settings.REPOST_LAST.moi} bài mới.` : ''}</p>`, 'g', HIEN_MAX + ' bài mới + link ghim');
   const rx = R.filter(r => r.status !== 'giu').slice(0, 10);
   const RT = { dang: 'Đã đăng', bo: 'Bỏ', xoa: 'Anh bỏ', loi: 'Lỗi', ai_ok: 'Đang đăng' };
-  if (rx.length) h += card('🗞️ Bài trang nguồn gần đây', rx.map(r => `<div class="bs-r"><span class="bs-st ${r.status === 'dang' ? 'dang' : r.status === 'loi' ? 'go' : 'bo'}">${RT[r.status] || esc(r.status)}</span>
-      <span>${r.fb_url ? `<a href="${esc(r.fb_url)}" target="_blank" rel="noopener">${esc((r.bai || '').split('\n')[0] || r.id)}</a>` : esc((r.bai || '').split('\n')[0] || r.ly_do || r.id)}${r.status !== 'dang' && r.ly_do ? `<small class="mut"> · ${esc(r.ly_do)}</small>` : ''}</span><small>${esc(when(r.lay_at))}</small></div>`).join(''), '');
+  // 29/12 (Kha): bài bỏ / lỗi cũng hiện tóm tắt + lý do, có nút "Vẫn đăng" để anh sửa chữ rồi đăng fanpage
+  const tomTat = r => { const L2 = String(r.bai || r.goc || '').split('\n').map(x => x.trim()).filter(Boolean); return { t: L2[0] || '', s: L2.slice(1, 3).join(' · ').slice(0, 160) }; };
+  if (rx.length) h += card('🗞️ Bài trang nguồn gần đây', rx.map(r => { const tt = tomTat(r), dang = r.status === 'dang';
+    return `<div class="bs-r${dang ? '' : ' rp-bo'}"><span class="bs-st ${dang ? 'dang' : r.status === 'loi' ? 'go' : 'bo'}">${RT[r.status] || esc(r.status)}</span>
+      <span>${r.fb_url ? `<a href="${esc(r.fb_url)}" target="_blank" rel="noopener">${esc(tt.t || r.id)}</a>` : `<b class="rp-tt">${esc(tt.t || 'Bài không có chữ')}</b>`}
+      ${!dang && tt.s ? `<small class="rp-ts">${esc(tt.s)}</small>` : ''}${!dang && r.ly_do ? `<small class="rp-ly">✖ Lý do: ${esc(r.ly_do)}</small>` : ''}
+      ${!dang && !r.fb_url ? `<span class="rp-nut"><button class="link-btn" data-vd="${esc(r.id)}">↩ Vẫn đăng</button>${r.src_url ? ` · <a class="link-btn" href="${esc(r.src_url)}" target="_blank" rel="noopener">Xem bài gốc ↗</a>` : ''}</span>
+      <div class="rp" data-id="${esc(r.id)}" hidden><div class="rp-anh">${(r.imgs || []).map(x => `<span class="rp-i${x.bo ? ' bo' : ''}"><img src="${esc(x.u || x.g)}" alt="" loading="lazy" referrerpolicy="no-referrer">${x.bo ? '<b>✖ không đăng</b>' : ''}</span>`).join('') || '<span class="mut sm">Không có ảnh – bài đăng chữ</span>'}</div>
+        <textarea class="rp-t" rows="7">${esc(r.bai || r.goc || '')}</textarea>
+        <div class="bs-a"><button class="btn sm" data-rp="dang">✅ Đăng fanpage</button><span></span><span></span></div></div>` : ''}</span><small>${esc(when(r.lay_at))}</small></div>`; }).join(''), '');
   if (ai.length) h += card('🗂️ Bài đã lấy gần đây', ai.map(b => `<div class="bs-r"><span class="bs-st ${b.status}">${{ dang: 'Đăng', bo: 'Bỏ', go: 'Gỡ', cho: 'Chờ' }[b.status] || b.status}</span><span>${esc(b.t)}</span><small>${esc(gio(b.luc))}</small></div>`).join(''), '');
   v.innerHTML = h; dangTuAnhBind(v, () => render(v));
   v.onclick = async e => {
     const nd = e.target.closest('[data-nd]'); if (nd) { const b = L.find(x => x.k === nd.dataset.nd); if (b) ndSheet(b, () => render(v)); return; }
+    const vd = e.target.closest('[data-vd]'); if (vd) { const bx = vd.closest('.bs-r').querySelector('.rp'); bx.hidden = !bx.hidden; vd.textContent = bx.hidden ? '↩ Vẫn đăng' : 'Đóng'; return; }
     const rp = e.target.closest('[data-rp]');
     if (rp) { const box = rp.closest('.rp'), id = box.dataset.id, dang = rp.dataset.rp === 'dang';
       if (!await confirmBox(dang ? 'Đăng bài này lên fanpage shop ngay?' : 'Bỏ bài này?', dang ? 'Đăng' : 'Bỏ')) return;
