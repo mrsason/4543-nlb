@@ -86,7 +86,10 @@ async function real() {
       chk(await sb.storage.from('proof').upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
       chk(await sb.rpc('img_set', { p_kind: kind, p_url: sb.storage.from('proof').getPublicUrl(path).data.publicUrl, p_name: file.name || null }));
     },
-    async changePw(pw) { const { error } = await sb.auth.updateUser({ password: 'dmx4543#' + fold(pw) }); if (error) throw new Error(error.message); },
+    async changePw(pw) { const { error } = await sb.auth.updateUser({ password: 'dmx4543#' + fold(pw), data: { pw_doi: true } }); if (error) throw new Error(error.message); },
+    // 29/12: NV / PG chưa tự đặt mật khẩu riêng → bắt đặt 4 số (vào bằng mật khẩu chung của QL thì bỏ qua)
+    async canDoiMk() { try { if (localStorage.getItem(MASTER_KEY) === '1') return false; } catch (e) { }
+      const { data } = await sb.auth.getUser(); return !!data?.user && data.user.user_metadata?.pw_doi !== true; },
     async logout() { masterFlag(false); await sb.auth.signOut(); ME = null; },
     async loginList() { return chk(await sb.rpc('login_list')) || []; },
     async staff() { return chk(await sb.from('staff').select('*').eq('active', true).neq('role', 'tt').order('sort')); },
@@ -368,7 +371,7 @@ async function demo() {
       sessionStorage.setItem('demo-me', id); ME = s; return wait(s);
     },
     async logout() { masterFlag(false); sessionStorage.removeItem('demo-me'); ME = null; },
-    async changePw() { },
+    async changePw() { }, async canDoiMk() { return false; },
     async imgUpload() { },
     async lichPG() { return wait({ ok: true, da_co: true, tuan: '30/11 – 06/12', tiep: 'Lịch PG tuần 07/12 – 13/12 tự lấy lúc 8h thứ 2 07/12' }); },
     async lichAnh(kind) { return wait(kind === 'pg'

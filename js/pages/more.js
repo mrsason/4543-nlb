@@ -22,15 +22,15 @@ export async function render(v) {
       + nh('🧰 Bán hàng', [o('#baogia', '🧾', 'Báo giá'), o('#popup', '🏷️', 'In Popup'), o(L.pmh, '🎟️', 'Phiếu mua hàng'), o('#kd/kh', '🗺️', 'Khách theo khu'), o('#kd/ch', '📅', 'Cơ hội tháng'), o('#kd/qd', '📈', 'DT quy đổi')])
       + nh('📣 Truyền thông · Hệ thống', [o('#bai', '📣', 'Bài share'), o(L.toRoi || '#giao/toroi', '📄', 'Tờ rơi'), o('#caidat', '⚙️', 'Cài đặt')]); }
   if (!isQL() && (me.role !== 'tt' || ttAdmin())) h += `<details class="card dmk"><summary>🔑 Đổi mật khẩu</summary><div class="cb">
-    <p class="mut sm">${me.role === 'tt' ? 'Mật khẩu chung của tài khoản Thực tập (đang vào bằng mật khẩu quản lý).' : 'Mật khẩu mặc định là 4543. Đổi hay không tuỳ bạn.'}</p>
-    <input id="p1" type="password" autocomplete="new-password" placeholder="Mật khẩu mới (ít nhất 3 ký tự)">
+    <p class="mut sm">${me.role === 'tt' ? 'Mật khẩu chung của tài khoản Thực tập (đang vào bằng mật khẩu quản lý).' : 'Mật khẩu 4 số của bạn. Đổi lúc nào cũng được.'}</p>
+    <input id="p1" type="password" autocomplete="new-password" placeholder="${me.role === 'tt' ? 'Mật khẩu mới (ít nhất 3 ký tự)' : 'Mật khẩu mới – 4 số'}" ${me.role === 'tt' ? '' : 'inputmode="numeric" maxlength="4"'}>
     <input id="p2" type="password" autocomplete="new-password" placeholder="Nhập lại mật khẩu mới">
     <button class="btn wide" id="cp">Lưu mật khẩu mới</button></div></details>`;
   h += `<button class="btn ghost wide danger" id="lo">Đăng xuất</button><p class="mut c sm">${APP_NAME} · v${APP_VER}${isDemo ? ' · Bản xem thử' : ''}</p>`;
   v.innerHTML = h;
   const cp = v.querySelector('#cp');
   if (cp) cp.onclick = async () => { const a = v.querySelector('#p1').value.trim(), b = v.querySelector('#p2').value.trim();
-    if (a.length < 3) return toast('Mật khẩu ít nhất 3 ký tự', 'err'); if (a !== b) return toast('Hai lần nhập không khớp', 'err');
+    if (me.role === 'tt' ? a.length < 3 : !/^\d{4}$/.test(a) || a === '4543') return toast(me.role === 'tt' ? 'Mật khẩu ít nhất 3 ký tự' : 'Mật khẩu là 4 chữ số, khác 4543', 'err'); if (a !== b) return toast('Hai lần nhập không khớp', 'err');
     cp.disabled = true; try { await api.changePw(a); toast('Đã đổi mật khẩu', 'ok'); v.querySelector('#p1').value = v.querySelector('#p2').value = ''; } catch (e) { toast(errMsg(e), 'err'); } cp.disabled = false; };
   v.querySelector('#lo').onclick = async () => { if (await confirmBox('Đăng xuất khỏi máy này?', 'Đăng xuất')) { await api.logout(); location.hash = ''; location.reload(); } };
 }

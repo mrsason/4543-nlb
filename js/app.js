@@ -87,6 +87,7 @@ const home = () => isQL() ? 'ql' : isTT() ? 'ttkh' : 'home';
 async function bell() { if (['nv', 'ql'].includes(S.me.role) && CUR !== 'fanpage') import('./pages/fanpage.js').then(m => m.huyHieu()).catch(() => {}); try { const n = (await api.notifs()).filter(x => !x.read_at).length; const b = $('#bn'); if (b) { b.hidden = !n; b.textContent = n > 9 ? '9+' : n; } } catch (e) { } }
 
 async function start() {
+  if (S.me && ['nv', 'pg'].includes(S.me.role) && await api.canDoiMk().catch(() => false)) return datMk();
   shell();
   window.onhashchange = route;
   await loadAll(true).catch(e => toast(errMsg(e), 'err'));
@@ -105,3 +106,26 @@ async function start() {
   if (S.me) start(); else { await loadLogin(); loginView(new URLSearchParams(location.search).get('u') || null); }
 })();
 export { fold };
+
+/* 🔑 29/12 (Kha): lần đầu dùng sau cập nhật – NV / PG đặt mật khẩu 4 số riêng, lưu dùng về sau */
+function datMk() {
+  const app = document.getElementById('app') || document.body;
+  app.innerHTML = `<div class="dmk-full"><section class="card"><div class="cb">
+    <h2>🔑 Đặt mật khẩu riêng</h2>
+    <p class="mut">Chào ${esc(S.me.ngan || S.me.ten)} 👋 Bạn đặt <b>mật khẩu 4 số</b> để dùng từ lần sau (không dùng 4543 chung nữa). Nhớ kỹ, quên thì báo Quản lý.</p>
+    <input id="m1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" placeholder="Mật khẩu mới – 4 số">
+    <input id="m2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" placeholder="Nhập lại 4 số">
+    <div class="mut sm" id="me" style="color:#b52b2b;min-height:18px"></div>
+    <button class="btn wide" id="ms">Lưu và vào app</button></div></section></div>`;
+  const e1 = app.querySelector('#m1'), e2 = app.querySelector('#m2'), er = app.querySelector('#me'), b = app.querySelector('#ms');
+  e1.focus();
+  b.onclick = async () => { const a = e1.value.trim(), c = e2.value.trim();
+    if (!/^\d{4}$/.test(a)) return er.textContent = 'Mật khẩu phải đúng 4 chữ số';
+    if (a === '4543') return er.textContent = 'Không dùng lại mật khẩu chung 4543';
+    if (/^(\d)\1{3}$/.test(a) || a === '1234') return er.textContent = 'Mật khẩu dễ đoán quá, bạn chọn 4 số khác';
+    if (a !== c) return er.textContent = 'Hai lần nhập không khớp';
+    b.disabled = true; b.textContent = 'Đang lưu…';
+    try { await api.changePw(a); toast('Đã lưu mật khẩu mới', 'ok'); start(); }
+    catch (x) { b.disabled = false; b.textContent = 'Lưu và vào app'; er.textContent = errMsg(x); } };
+  e2.onkeydown = ev => { if (ev.key === 'Enter') b.click(); };
+}
