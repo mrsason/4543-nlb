@@ -5,6 +5,7 @@ import { fold, vnDate, addDays, compress } from './ui.js';
 
 const DEMO = new URLSearchParams(location.search).has('demo') || SUPABASE_URL.startsWith('__');
 export const isDemo = DEMO;
+let DEMO_IN = null;
 
 const emailOf = id => id === QL_LOGIN.id ? 'ql23989@dmx4543.app' : 'nv' + fold(id) + '@dmx4543.app';
 const pwOf = (id, input) => 'dmx4543#' + fold(input);
@@ -67,6 +68,8 @@ async function real() {
     async soDoc(prompt, b64, onWait) { for (let k = 0; ; k++) { try { return (await api.fn('so_doc', { prompt, img: { m: 'image/jpeg', b: b64 } })).txt; } catch (e) {
       if (k >= 4 || !QT.test(String(e?.message || e))) throw e;
       for (let s = [8, 15, 25, 40][k]; s > 0; s--) { onWait?.(s, k + 1); await new Promise(r => setTimeout(r, 1000)); } } } },
+    async inGui(ten, pages) { return chk(await sb.rpc('in_gui', { p_ten: ten, p_pages: pages })); },
+    async inTt(id) { return chk(await sb.rpc('in_tt', { p_id: id ?? null })); },
     async popupAnh(b64) { return (await api.fn('popup_anh', { img: { m: 'image/jpeg', b: b64 } })).items || []; },
     async soLuu(key, val) { return chk(await sb.rpc('so_luu', { p_key: key, p_val: val })); },
     async soGs(key, warn) { return api.fn('so_gs', { key, warn }); },
@@ -386,6 +389,9 @@ async function demo() {
       return { ok: true, giu: ok.length, bo: (kind === 'pg' ? val.pg : val.nv).map(r => r[0]).filter(n => !S.some(s => s.role === kind && (fold(s.ten) === fold(n) || fold(s.ngan) === fold(n)))) }; },
     async lichVe() { return 'demo-ve'; },
     // bản xem thử: dựng lại ảnh realtime từ số mẫu (cố ý đọc sai 1 dòng để thấy cảnh báo)
+    async inGui(ten, pages) { window.__lastPage = pages[0]; DEMO_IN = { id: 7, t: Date.now(), n: pages.length }; return { id: 7, status: 'cho', truoc: 0, tram: [{ ten: 'QUAY-THU-NGAN', may: 'IN_THUNGAN', tt: 'ok' }] }; },
+    async inTt(id) { const tram = [{ ten: 'QUAY-THU-NGAN', may: 'IN_THUNGAN', tt: 'ok' }]; if (id == null) return { tram };
+      const g = (Date.now() - (DEMO_IN?.t || 0)) / 1000; return { id, tram, so_trang: DEMO_IN?.n, tram_in: 'QUAY-THU-NGAN', may_in: 'IN_THUNGAN', status: g < 3 ? 'cho' : g < 6 ? 'dang' : 'xong' }; },
     async popupAnh() { await wait(0, 900); return [{ ten: 'Máy giặt Samsung Inverter 9 kg WW90T3040WW/SV', gia_goc: 9990000, gia_giam: 7490000, qua: '' }, { ten: 'Máy lạnh Daikin Inverter 1 HP FTKB25ZVMV', gia_goc: 11290000, gia_giam: 8990000, qua: 'Miễn phí lắp đặt' }]; },
     async soDoc(prompt) {
       const rk = Object.keys(KV).filter(k => k.startsWith('rt|')).sort().pop(), r = KV[rk], again = /LẦN ĐỌC TRƯỚC/.test(prompt);

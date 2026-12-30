@@ -757,3 +757,14 @@ body:has(.bg-bar) .toast{bottom:calc(var(--tab) + 98px + env(safe-area-inset-bot
 .pp-tb{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}.pp-tb button{min-width:0;height:40px;padding:0;margin:0;line-height:1;border:1px solid #d5dde8;background:#fff;border-radius:9px;font-size:15px;font-weight:800;color:#0d1b3e}
 .pp-tb .cr{color:#e30019;font-size:20px}.pp-tb .cb2{color:#0a55cf;font-size:20px}.pp-tb .ck{color:#0d1b3e;font-size:20px}.pp-tb .on{background:#e8f0ff;border-color:#7aa7ff}
 .pp-cx{font-weight:700;font-size:14.5px;line-height:1.35;padding:6px 0}.pp-ic .btn.sm{margin:0;min-height:40px;align-self:end}
+/* 30/12 popup đen trắng (máy in laser) + trạm in */
+.pp-s.trang{--c1:#fff;--c1d:#fff;--c2:#000;--c3:#000;--bb:#fff;--bt:#000;--tint:#fff;color:#000}
+.pp-s.trang .pp-top{background:#fff;border-bottom:1.2mm solid #000}.pp-s.trang .pp-strip{background:#000;flex-basis:.8mm;margin-top:.8mm}
+.pp-s.trang .pp-tt{color:#000}.pp-s.trang .pp-old s,.pp-s.trang .pp-old em{color:#333}
+.pp-s.trang .pp-pct{border:1.3mm solid #000;box-shadow:none}.pp-s.trang .pp-sv,.pp-s.trang .pp-sv b{color:#000}
+.pp-s.trang .pp-gift{border:.5mm solid #000;color:#000}
+.pp-s.trang .pp-bot{background:#fff;color:#000;border-top:.8mm solid #000}.pp-s.trang .pp-tl{color:#000}
+.pp-s.trang .pp-txt{color:#000}
+.pp-tram{font-size:13px;color:#d8e0ee;line-height:1.4}.pp-tram b{color:#fff}
+.btn.pp-quay{font-size:16px;padding:14px}.pp-stt.err{background:#fdeeee;border-color:#f0b9b9}
+.pp-ok .mut{color:#4b5563!important}

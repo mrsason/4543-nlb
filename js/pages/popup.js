@@ -5,8 +5,9 @@ import { esc, fmt, fold, seg, toast, errMsg, empty } from '../ui.js';
 import { toB64 } from '../so-nhap.js';
 
 const LS = 'dmx4543-popup';
-const D = { title: 'GIÁ SỐC CUỐI TUẦN', time: '', store: 'Điện Máy Xanh 251 Nguyễn Lương Bằng', size: 'a5', mau: 'xanh', items: [] };
+const D = { title: 'GIÁ SỐC CUỐI TUẦN', time: '', store: 'Điện Máy Xanh 251 Nguyễn Lương Bằng', size: 'a5', mau: 'trang', items: [] };
 let P = (() => { try { return { ...D, ...JSON.parse(localStorage.getItem(LS) || '{}') }; } catch (e) { return { ...D }; } })();
+if (!P.bw) { P.mau = 'trang'; P.bw = 1; }   /* 30/12: mặc định in đen trắng */
 let TAB = 'anh', uid = Date.now();
 const CHU0 = '<div style="font-size:1.5em"><b>MUA 1 TẶNG 1</b></div><div>Áp dụng phụ kiện chính hãng</div><div style="color:#e30019"><b>Hỏi nhân viên để nhận quà</b></div>';
 const save = () => { try { localStorage.setItem(LS, JSON.stringify(P)); } catch (e) { /* */ } };
@@ -48,7 +49,7 @@ export async function render(v) {
     <label class="fld">Ghi chú in trên popup <small class="mut">(gõ tay, để trống nếu không in)</small><input id="pgc" maxlength="60" value="${esc(P.gc || '')}" placeholder="VD: Số lượng có hạn · Trả chậm 0%"></label>
     <label class="fld">Thời gian áp dụng <small class="mut">(để trống nếu không in)</small><input id="ptm" maxlength="60" value="${esc(P.time)}" placeholder="VD: 19/12 – 21/12/2026"></label>
     <div class="pp-row"><div><b>Khổ in</b>${seg('ps', [['a5', 'A5 · 2/A4'], ['a6', 'A6 · 4/A4']], P.size)}</div>
-      <div><b>Màu</b>${seg('pm', [['xanh', '🔵 Xanh'], ['do', '🔴 Đỏ']], P.mau)}</div></div></div></section>
+      <div><b>Màu</b>${seg('pm', [['trang', '⚫ Đen trắng'], ['xanh', '🔵 Xanh'], ['do', '🔴 Đỏ']], P.mau)}</div></div></div></section>
   <section class="card"><div class="band p"><span>3 · Danh sách · ${P.items.length} SP · in ${n} popup</span><small>${Math.ceil(n / per)} tờ A4</small></div>
     ${P.mau1 ? '<p class="mut sm cb" style="margin:0">Đang hiện 2 sản phẩm mẫu, sẽ thay khi bạn nhập ảnh hoặc file.</p>' : ''}
     <div class="pp-ls">${P.items.map(it => it.kieu === 'chu' ? `<div class="pp-it pp-ic${it.on ? '' : ' off'}" data-id="${it.id}">
@@ -64,10 +65,12 @@ export async function render(v) {
     <div class="cb pp-act"><button class="btn ghost" id="padd">+ Thêm dòng</button><button class="btn ghost danger" id="pclr">Xoá hết</button></div></section>
   <section class="card pp-proof"><div class="band g"><span>4 · Bản in thử</span><small>${P.size === 'a6' ? 'A6 ngang 148×105 mm · 4 tờ/A4' : 'A5 ngang 210×148 mm · 2 tờ/A4'}</small></div>
     <div class="pp-pv">${thumbs()}</div>
-    <div class="cb"><div class="pp-out"><button class="btn wide" id="ppdf" ${n ? '' : 'disabled'}>📄 Xuất file PDF in · ${n} popup · ${Math.ceil(n / per)} tờ A4</button>
+    <div class="cb"><div class="pp-out"><div id="ptram" class="pp-tram">⏳ Đang kiểm trạm in…</div>
+      <button class="btn wide pp-quay" id="pquay" ${n ? '' : 'disabled'}>🖨️ In tại quầy thu ngân · ${n} popup · ${Math.ceil(n / per)} tờ A4</button>
+      <button class="btn ghost wide" id="ppdf" ${n ? '' : 'disabled'}>📄 Xuất file PDF · ${n} popup · ${Math.ceil(n / per)} tờ A4</button>
       <button class="btn ghost wide" id="pprint" ${n ? '' : 'disabled'}>🖨️ In trực tiếp từ web (máy tính có máy in)</button></div>
-    <p class="mut sm"><b>PDF</b>: nét 300 dpi, đúng khổ A4, gửi Zalo / lưu máy / in ở máy nào cũng được.<br><b>In trực tiếp</b> (laptop shop): khổ A4 ${P.size === 'a6' ? 'ngang' : 'dọc'}, lề "Không có", bật "Đồ hoạ nền". Cắt theo viền nét đứt.<br>In / xuất PDF xong, lần mở sau danh sách tự dọn, chỉ để lại 1 popup mẫu.</p></div></section>`;
-  v.innerHTML = h; fitAll(v); bind(v);
+    <p class="mut sm"><b>In tại quầy</b>: bấm là máy in thu ngân tự in đen trắng, không cần ra laptop. Điện thoại báo khi in xong.<br><b>PDF</b>: nét 300 dpi, đúng khổ A4, gửi Zalo / lưu máy / in ở máy nào cũng được.<br><b>In trực tiếp</b> (laptop shop): khổ A4 ${P.size === 'a6' ? 'ngang' : 'dọc'}, lề "Không có", bật "Đồ hoạ nền". Cắt theo viền nét đứt.<br>In / xuất PDF xong, lần mở sau danh sách tự dọn, chỉ để lại 1 popup mẫu.</p></div></section>`;
+  v.innerHTML = h; fitAll(v); bind(v); tramTT(v);
 }
 
 const thumbs = () => P.items.filter(i => i.on).map(it => `<div class="pp-th ${P.size}"><div class="pp-sc">${sheet(it)}</div></div>`).join('') || empty('Chọn ít nhất 1 sản phẩm để in');
@@ -164,6 +167,61 @@ function them(list, src, v) {
   toast(`Đã thêm ${list.length} sản phẩm từ ${src} — kiểm tra lại giá trước khi in`, 'ok');
 }
 
+async function dungAnh(H, list, a6, onStep, out) {
+  const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:-3000px;top:0;width:900px;pointer-events:none'; document.body.appendChild(box);
+  const img = new Map();
+  try {
+    const uniq = [...new Set(list)];
+    for (let i = 0; i < uniq.length; i++) { onStep && onStep(`Đang dựng ${i + 1}/${uniq.length}…`);
+      box.innerHTML = sheet(uniq[i]); fitAll(box);
+      const cv = await H(box.firstElementChild, { scale: a6 ? 2.2 : 3, backgroundColor: '#ffffff', useCORS: true, logging: false, scrollX: 0, scrollY: 0 });
+      img.set(uniq[i], out(cv)); }
+  } finally { box.remove(); }
+  return img;
+}
+/* ---- 🖨️ in tại quầy: ghép trang A4 200 dpi đen trắng → gửi máy chủ → trạm in (máy thu ngân) tự in ---- */
+async function taoTrang(onStep) {
+  const list = P.items.filter(i => i.on).flatMap(i => Array(i.sl).fill(i)), a6 = P.size === 'a6';
+  const H = await h2c(); if (document.fonts?.ready) await document.fonts.ready;
+  const img = await dungAnh(H, list, a6, onStep, cv => cv);
+  const DPI = 200, mm = x => Math.round(x * DPI / 25.4), W = a6 ? 297 : 210, Hh = a6 ? 210 : 297, per = a6 ? 4 : 2;
+  const cw = a6 ? W / 2 : W, ch = Hh / 2, k = a6 ? 0.67 : 0.95, pw = 210 * k, ph = 148 * k, pages = [];
+  for (let i = 0; i < list.length; i += per) { onStep && onStep(`Đang ghép trang ${i / per + 1}/${Math.ceil(list.length / per)}…`);
+    const c = document.createElement('canvas'); c.width = mm(W); c.height = mm(Hh); const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    list.slice(i, i + per).forEach((it, j) => { const cx = a6 ? (j % 2) * cw : 0, cy = a6 ? Math.floor(j / 2) * ch : j * ch, x = cx + (cw - pw) / 2, y = cy + (ch - ph) / 2;
+      g.drawImage(img.get(it), mm(x), mm(y), mm(pw), mm(ph)); g.setLineDash([mm(1.2), mm(1)]); g.lineWidth = Math.max(1, mm(.3)); g.strokeStyle = '#333'; g.strokeRect(mm(x), mm(y), mm(pw), mm(ph)); });
+    const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
+    for (let p = 0; p < a.length; p += 4) { const L = a[p] * .299 + a[p + 1] * .587 + a[p + 2] * .114; a[p] = a[p + 1] = a[p + 2] = L; }
+    g.putImageData(d, 0, 0); pages.push(c.toDataURL('image/jpeg', 0.82).split(',')[1]); }
+  return { pages, n: list.length, a6 };
+}
+const tramChu = t => { const on = (t?.tram || []).filter(x => x.tt === 'ok'), loi = (t?.tram || []).filter(x => x.tt !== 'ok');
+  return on.length ? `🟢 Trạm in sẵn sàng: <b>${esc(on.map(x => x.ten).join(', '))}</b> · ${esc(on[0].may || '')}`
+    : loi.length ? `🟠 Trạm in <b>${esc(loi[0].ten)}</b> đang báo: ${esc(loi[0].tt || 'lỗi')}` : '🔴 Chưa có trạm in nào bật – lệnh sẽ chờ đến khi máy thu ngân mở, hoặc bấm Xuất PDF'; };
+async function tramTT(v) { const el = v.querySelector('#ptram'); if (!el) return; try { el.innerHTML = tramChu(await api.inTt(null)); } catch (e) { el.textContent = ''; } }
+async function inQuay(v, btn) {
+  const out = btn.parentElement, goc = btn.textContent; btn.disabled = true;
+  try {
+    const { pages, n } = await taoTrang(t => btn.textContent = '⏳ ' + t);
+    btn.textContent = '⏳ Đang gửi lệnh in…';
+    const ten = (P.items.find(i => i.on)?.ten || 'Popup').slice(0, 50);
+    const r = await api.inGui(`${n} popup ${P.size.toUpperCase()} · ${ten}`, pages);
+    btn.textContent = goc; btn.disabled = false;
+    out.querySelector('.pp-ok')?.remove(); const box = document.createElement('div'); box.className = 'pp-ok pp-stt'; out.appendChild(box);
+    const ve = s => { const st = s.status, tr = tramChu(s);
+      box.innerHTML = st === 'xong' ? `<b>✅ Đã in xong ${s.so_trang || pages.length} tờ A4</b> tại ${esc(s.tram_in || '')} · ${esc(s.may_in || '')}<br><span class="mut sm">Ra máy in thu ngân lấy giấy, cắt theo nét đứt.</span>`
+        : st === 'loi' ? `<b>❌ Máy in báo lỗi:</b> ${esc(s.loi || '')}<br><span class="mut sm">Kiểm giấy / máy in rồi bấm "In tại quầy" lại, hoặc Xuất PDF.</span>`
+        : st === 'dang' ? `<b>🖨️ Đang in…</b> ${esc(s.tram_in || '')}` : `<b>⏳ Đang chờ in</b>${s.truoc ? ` · còn ${s.truoc} lệnh trước` : ''}<br><span class="mut sm">${tr}</span>`;
+      box.classList.toggle('err', st === 'loi'); };
+    ve(r); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const t0 = Date.now(); let s = r;
+    while (!['xong', 'loi', 'mat'].includes(s.status) && Date.now() - t0 < 6 * 60e3 && document.body.contains(box)) {
+      await new Promise(ok => setTimeout(ok, 3000)); try { s = await api.inTt(r.id); ve(s); } catch (e) { /* mạng chập chờn: thử lại */ } }
+    if (s.status === 'xong') { P.xong = Date.now(); save(); toast('Đã in xong', 'ok'); }
+  } catch (e) { toast(errMsg(e), 'err'); btn.textContent = goc; btn.disabled = false; }
+}
+
 /* ---- xuất PDF nét 300 dpi: dựng từng popup thành ảnh rồi xếp lên A4 (A5: 2 tờ dọc · A6: 4 tờ ngang) ---- */
 let H2C, JPDF;
 const lib = (src, get) => new Promise((ok, no) => { const g = get(); if (g) return ok(g); const sc = document.createElement('script'); sc.src = src;
@@ -173,15 +231,7 @@ const jpdf = () => JPDF || (JPDF = lib('https://cdnjs.cloudflare.com/ajax/libs/j
 async function taoPDF(onStep) {
   const list = P.items.filter(i => i.on).flatMap(i => Array(i.sl).fill(i)), a6 = P.size === 'a6';
   const [H, PDF] = await Promise.all([h2c(), jpdf()]); if (document.fonts?.ready) await document.fonts.ready;
-  const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:-3000px;top:0;width:900px;pointer-events:none'; document.body.appendChild(box);
-  const img = new Map();
-  try {
-    const uniq = [...new Set(list)];
-    for (let i = 0; i < uniq.length; i++) { onStep && onStep(`Đang dựng ${i + 1}/${uniq.length}…`);
-      box.innerHTML = sheet(uniq[i]); fitAll(box);
-      const cv = await H(box.firstElementChild, { scale: a6 ? 2.2 : 3, backgroundColor: '#ffffff', useCORS: true, logging: false, scrollX: 0, scrollY: 0 });
-      img.set(uniq[i], cv.toDataURL('image/jpeg', 0.93)); }
-  } finally { box.remove(); }
+  const img = await dungAnh(H, list, a6, onStep, cv => cv.toDataURL('image/jpeg', 0.93));
   onStep && onStep('Đang ghép PDF…');
   const doc = new PDF({ orientation: a6 ? 'landscape' : 'portrait', unit: 'mm', format: 'a4', compress: true });
   const W = a6 ? 297 : 210, Hh = a6 ? 210 : 297, per = a6 ? 4 : 2, cw = a6 ? W / 2 : W, ch = a6 ? Hh / 2 : Hh / 2, k = a6 ? 0.67 : 0.95, pw = 210 * k, ph = 148 * k;
@@ -230,6 +280,7 @@ function bind(v) {
     if (e.target.id === 'pclr') { if (!confirm('Xoá hết danh sách popup?')) return; P.items = []; P.daXem = true; P.mau1 = false; save(); return render(v); }
     if (e.target.id === 'pprint') return inNgay(v);
     if (e.target.id === 'ppdf') return xuatPDF(v, e.target);
+    if (e.target.id === 'pquay') return inQuay(v, e.target);
     const fb = e.target.closest('[data-f]'); if (fb) { e.preventDefault(); return lenh(fb.dataset.f, v); }
     if (e.target.id === 'pca' || e.target.id === 'pcs') { luuChu(v); const c = nhap(); const tmp = document.createElement('div'); tmp.innerHTML = c.html; if (!tmp.textContent.trim()) return toast('Chưa có chữ trên popup', 'err');
       if (P.mau1) { P.items = []; P.mau1 = false; } P.daXem = true;
