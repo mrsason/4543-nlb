@@ -7,7 +7,8 @@ import { SUPABASE_ANON } from '../config.js';
 /* Mã sheet / thư mục Drive lưu trong Cài đặt máy chủ (settings.GS_IDS), không để trong mã nguồn */
 const ids = () => S.settings.GS_IDS || {};
 
-export async function render(v) {
+export async function render(v) { await render0(v); ctyCard(v); }
+async function render0(v) {
   const last = S.settings.LAST_SYNC, drive = S.settings.DRIVE_URL || '', tick = S.settings.LAST_TICK;
   const ps = await api.privateStatus().catch(() => ({}));
   const gn = S.settings.GS_NOI, cho = (S.settings.GS_CHO || []).length;
@@ -135,4 +136,26 @@ function nameOf_(m, i) {
   return safe_(m.d + ' ' + t + ' ' + m.ngan + n) + '.jpg';
 }
 `;
+}
+
+/* 📤 30/12 (Kha): ảnh roadshow / livestream / share bài → chép thêm vào Drive báo cáo công ty, mỗi ngày 1 thư mục */
+const CTY = [['roadshow', '🏃 Roadshow'], ['live', '🎥 Livestream'], ['share', '📣 Share bài (Truyền thông MXH)']];
+async function ctyCard(v) {
+  const cf = JSON.parse(JSON.stringify(S.settings.CTY_DRIVE || {})), fid = u => (String(u || '').match(/\/folders\/([\w-]{20,})/) || [])[1] || '';
+  const el = document.createElement('div');
+  const ve = st => { el.innerHTML = card('📤 Gửi ảnh lên Drive báo cáo công ty', `<p class="mut sm">NV nộp ảnh việc nào thì app chép thêm 1 bản vào thư mục công ty, mỗi ngày 1 thư mục con (vd <b>05 - Livestream / 30-12-2026</b>). Ảnh vẫn lưu Drive của shop như cũ. Livestream nhận theo tên việc có chữ "Livestream".</p>
+    ${CTY.map(([k, t]) => { const o = cf[k] || {}, l = st && st[fid(o.url)];
+      return `<div class="cty-it" data-k="${k}"><div class="cty-r"><b>${t}</b><label class="cty-sw"><input type="checkbox" data-on ${o.on ? 'checked' : ''}><i></i></label></div>
+      <div class="cty-l"><input data-url value="${esc(o.url || '')}" placeholder="Dán link thư mục Drive công ty…" readonly><button class="btn sm ghost" data-chep>📋 Chép</button><button class="btn sm ghost" data-doi>✏️ Đổi</button></div>
+      <div class="cty-s ${!o.on ? 'off' : l && l.loi ? 'err' : 'ok'}">${!o.url ? '⚠️ Chưa có link' : !o.on ? '⏸ Đang tắt · bật lại khi có chương trình' : l && l.loi ? '❌ Lỗi chép: ' + esc(l.loi) : '✅ Đang gửi' + (l ? ` · ${esc(l.ten || '')} · hôm nay ${l.n} ảnh` : '')}</div></div>`; }).join('')}`, 'b'); };
+  ve(null); v.prepend(el);
+  const luu = async () => { try { await api.setSetting('CTY_DRIVE', cf); S.settings.CTY_DRIVE = cf; toast('Đã lưu', 'ok'); } catch (e) { toast(errMsg(e), 'err'); } };
+  el.onclick = async e => { const it = e.target.closest('.cty-it'); if (!it) return; const k = it.dataset.k; cf[k] = cf[k] || {};
+    if (e.target.closest('[data-chep]')) { try { await navigator.clipboard.writeText(cf[k].url || ''); toast('Đã chép link', 'ok'); } catch (x) { toast('Không chép được', 'err'); } return; }
+    if (e.target.closest('[data-doi]')) { const u = prompt('Dán link thư mục Drive công ty mới:', cf[k].url || ''); if (u == null) return;
+      if (u.trim() && !fid(u)) return toast('Link phải là thư mục Drive (…/drive/folders/…)', 'err'); cf[k].url = u.trim(); await luu(); ve(ST); } };
+  el.onchange = async e => { const it = e.target.closest('.cty-it'); if (!it || !e.target.matches('[data-on]')) return; const k = it.dataset.k; cf[k] = { ...(cf[k] || {}), on: e.target.checked }; await luu(); ve(ST); };
+  let ST = null; const du = S.settings.DRIVE_URL;
+  if (du) try { const r = await (await fetch(du + (du.includes('?') ? '&' : '?') + 'act=cty')).json(); ST = r && r.cty || null;
+    if (ST && ST.d !== new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)) ST = {}; else if (ST) delete ST.d; ve(ST); } catch (e) { /* không đọc được trạng thái thì thôi */ }
 }
