@@ -10,6 +10,7 @@ import { treSheet, VOTAY } from './home.js';
 import { gom, inboxHTML, duyetSheet, bulk } from './duyet.js';
 import { aiBox, aiBind } from './troly.js';
 import { dangShare } from './bai.js';
+import { luoiCard, luoiTao } from '../luoi.js';
 
 const baiCard = L => { if (!L) return ''; const g = L.filter(b => b.status === 'giu').length, d = dangShare(L).length;
   return `<button class="note bs-qc" data-go="bai"><span>📣 <b>Bài share Facebook</b> · ${d} bài NV đang share${g ? ` · <b class="low-t">⚠️ ${g} bài chờ duyệt</b>` : ''}</span><b>›</b></button>`; };
@@ -84,6 +85,7 @@ export async function render(v) {
   const cuaToi = sortJobs(jobs.filter(j => j.staff_id === S.me.id && j.status === 'todo' && new Date(j.open_at) <= Date.now()));
   h += congNoCard(S.kv.congno, t, jobs);
   h += tuKiemCard(S.kv.tukiem);
+  h += luoiCard(jobs);
   if (cuaToi.length) h += card('Việc của anh', `<div class="jobs">${cuaToi.map(j => jobCard(j)).join('')}</div>`, 'g', `Còn ${cuaToi.length}`);
   // thứ tự: số nóng → cần duyệt → việc đang mở → trợ lý AI → bài share, vinh danh, trễ, sinh nhật
   h += `<div class="hot"><button class="h1 ${over.length ? 'low' : 'ok'} ${XEM === 'over' ? 'on' : ''}" data-xem="over"><b>${over.length}</b><span>Việc quá hạn</span></button>
@@ -129,6 +131,8 @@ export async function render(v) {
     if (e.target.closest('[data-sn]')) return snShow(sn.L, sn.chuc, () => render(v));
     const x = e.target.closest('[data-xem]'); if (x) { const n = x.dataset.xem || null; XEM = XEM === n ? null : n; return render(v).then(() => v.querySelector('[data-theo]')?.closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }
     const th = e.target.closest('[data-theo] [data-v]'); if (th) { THEO = th.dataset.v; return render(v); }
+    const lu = e.target.closest('[data-luoi]'); if (lu) return luoiTao(jobs, lu);
+    if (e.target.closest('.lu-out')) return;
     if (e.target.closest('[data-lai]')) return render(v);
     if (e.target.closest('[data-cd]')) return v.querySelector('.inbox')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go);

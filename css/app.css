@@ -768,3 +768,4 @@ body:has(.bg-bar) .toast{bottom:calc(var(--tab) + 98px + env(safe-area-inset-bot
 .pp-tram{font-size:13px;color:#d8e0ee;line-height:1.4}.pp-tram b{color:#fff}
 .btn.pp-quay{font-size:16px;padding:14px}.pp-stt.err{background:#fdeeee;border-color:#f0b9b9}
 .pp-ok .mut{color:#4b5563!important}
+.lu-img{width:100%;border-radius:10px;margin:10px 0;box-shadow:0 2px 8px rgba(0,0,0,.15)}
