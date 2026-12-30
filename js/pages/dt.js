@@ -1,7 +1,7 @@
 /* 💰 Doanh thu: Của tôi / Siêu thị */
 import { S, isPG, isQL, lk, myLK, today as todayDT, staffById } from '../state.js';
 import { E } from '../engine.js';
-import { reportImgs, bindReportImgs } from './anh.js';
+import { reportImgs } from './anh.js';
 import { esc, fmt, pct, dm, kpi, card, bar, cls, seg, empty, addDays, vnDate, dayLabel, sheet, zoom } from '../ui.js';
 
 let TAB = 'me';
@@ -9,14 +9,13 @@ const SUB = { hang: () => import('./rank.js'), cm: () => import('./commit.js').t
 export async function render(v, [sub, ...rest]) {
   let td = false;
   if (sub === 'td') { td = true; TAB = rest[0] === 'st' ? 'st' : 'me'; rest = []; } else if (sub === 'hang' && rest[0] === 'cm') TAB = 'cm'; else if (['me', 'st', 'hang', 'cm'].includes(sub)) TAB = sub;
-  if (isPG()) TAB = 'st'; else if (isQL() && TAB !== 'hang') TAB = 'st';
+  if (isPG()) TAB = 'st'; else if (isQL()) TAB = 'hang';   // số siêu thị của QL nằm ở tab Số liệu
   const c = lk();
-  let h = isPG() ? '' : seg('dt', isQL() ? [['st', 'Siêu thị'], ['hang', 'Xếp hạng']] : [['me', 'Của tôi'], ['st', 'Siêu thị'], ['hang', 'Xếp hạng'], ['cm', 'Cam kết']], TAB);
+  let h = isPG() || isQL() ? '' : seg('dt', [['me', 'Của tôi'], ['st', 'Siêu thị'], ['hang', 'Xếp hạng'], ['cm', 'Cam kết']], TAB);
   const doi = x => { TAB = x; history.replaceState(null, '', '#dt/' + x); render(v, []); };
   v.onclick = e => { const b = e.target.closest('[data-seg="dt"] button'); if (b) return doi(b.dataset.v); const g = e.target.closest('[data-hang]'); if (g) { TAB = 'hang'; history.replaceState(null, '', '#dt/hang/' + g.dataset.hang); render(v, ['hang', g.dataset.hang]); } };
   if (SUB[TAB]) { v.innerHTML = h + '<div id="dsub"></div>'; const d = v.querySelector('#dsub'), m = await SUB[TAB](); return d.isConnected ? m.render(d, rest) : null; }
-  if (TAB === 'st') h += isQL() ? reportImgs() : '<button class="btn ghost wide" id="xanh">🖼️ Xem ảnh báo cáo (LKNV · Realtime)</button>';
-  if (!v.__ri) { v.__ri = 1; bindReportImgs(v, () => render(v, [])); }
+  if (TAB === 'st') h += '<button class="btn ghost wide" id="xanh">🖼️ Xem ảnh báo cáo (LKNV · Realtime)</button>';
   if (!c) { v.innerHTML = h + empty('Chưa có số lũy kế. Số sẽ hiện sau khi quản lý cập nhật LKNV.'); return; }
   const T = await import('./td.js');
   h += TAB === 'me' ? tomTat(c) + mine(c) : store(c);
@@ -25,7 +24,7 @@ export async function render(v, [sub, ...rest]) {
   h += `<p class="mut sm c">Target tháng mỗi NV = ${fmt(E.cfg().mtNV, 1)} tr × ${E.pc(E.heSo().dt)} = ${fmt(c.nvT, 0)} tr · Siêu thị = ${fmt(c.st.tg, 0)} tr · % dự kiến = lũy kế × ${c.N}/${c.dq} ÷ target · vạch đứng trên thanh = tiến độ chuẩn hôm nay (${pct(c.dq / c.N * 100)})</p>`;
   v.innerHTML = h; if (td) v.querySelector('.tdct')?.scrollIntoView();
   const xa = v.querySelector('#xanh');
-  if (xa) xa.onclick = () => { const sh = sheet(reportImgs().replace(/<label[\s\S]*?<\/label>/g, ''), { title: 'Ảnh báo cáo mới nhất' });
+  if (xa) xa.onclick = () => { const sh = sheet(reportImgs(), { title: 'Ảnh báo cáo mới nhất' });
     (sh?.el || document.querySelector('.sheet-wrap:last-of-type'))?.addEventListener('click', e => { const z = e.target.closest('[data-rz]'); if (z) zoom(z.dataset.rz); }); };
 }
 const upd = c => `<div class="upd">🕒 Lũy kế đến hết ${dm(c.s.den)} · ${c.dq}/${c.N} ngày${c.s.luc ? ' · Cập nhật ' + esc(c.s.luc) : ''}</div>`;

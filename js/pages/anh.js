@@ -1,7 +1,6 @@
 /* 🖼️ Ảnh báo cáo LKNV / Realtime: lấy bản mới nhất (kho số Dữ Liệu 4543 hoặc QL tải lên trong app) */
-import { api } from '../api.js';
-import { S, isQL, loadAll } from '../state.js';
-import { esc, card, toast, errMsg, zoom } from '../ui.js';
+import { S } from '../state.js';
+import { esc, card } from '../ui.js';
 
 const NAME = { lk: 'Lũy kế (LKNV)', rt: 'Realtime' };
 // "5/12/2026 09:07" → số để so mới/cũ
@@ -12,23 +11,10 @@ export function latestImg(kind) {
 }
 
 export function reportImgs(kinds = ['rt', 'lk']) {
-  const ql = isQL();
   const items = kinds.map(k => { const x = latestImg(k);
     return `<div class="rimg">
       <div class="rimg-h"><b>${NAME[k]}</b><small>${x ? 'Cập nhật ' + esc(x.luc || '') : 'Chưa có ảnh'}</small></div>
       ${x && x.url ? `<img src="${esc(x.url)}" data-rz="${esc(x.url)}" alt="Ảnh ${NAME[k]}" loading="lazy">` : ''}
-      ${ql ? `<label class="btn ghost wide">⬆️ Tải ảnh ${NAME[k]} mới<input type="file" accept="image/*" data-up="${k}" hidden></label>` : ''}
     </div>`; }).join('');
-  return card('Ảnh báo cáo mới nhất', `<div class="rimgs">${items}</div><p class="mut sm">Chạm vào ảnh để phóng to.${ql ? ' Ảnh tự lấy từ trang Dữ Liệu 4543; anh tải ảnh mới ở đây thì app dùng ảnh mới nhất.' : ''}</p>`, 'b');
-}
-
-export function bindReportImgs(v, rerender) {
-  v.addEventListener('click', e => { const z = e.target.closest('[data-rz]'); if (z) zoom(z.dataset.rz); });
-  v.addEventListener('change', async e => {
-    const inp = e.target.closest('[data-up]'); if (!inp || !inp.files[0]) return;
-    const lb = inp.closest('label'); const old = lb.firstChild.textContent; lb.firstChild.textContent = 'Đang tải ảnh lên… ';
-    try { await api.imgUpload(inp.dataset.up, inp.files[0]); await loadAll(true); toast('Đã cập nhật ảnh ' + NAME[inp.dataset.up], 'ok'); rerender && rerender(); }
-    catch (err) { toast(errMsg(err), 'err'); lb.firstChild.textContent = old; }
-    inp.value = '';
-  });
+  return card('Ảnh báo cáo mới nhất', `<div class="rimgs">${items}</div><p class="mut sm">Chạm vào ảnh để phóng to.</p>`, 'b');
 }

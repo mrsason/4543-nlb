@@ -52,7 +52,7 @@ function loginView(pick) {
 }
 
 /* ---------------- khung chính ---------------- */
-let CUR = null;
+let CUR = null, DEM = null;
 function shell() {
   const tabs = TABS[S.me.role] || TABS.nv;
   app.innerHTML = `<header class="top"><div class="tl"><span class="logo sm">${ICON.logo}</span><b id="ttl"></b></div>
@@ -78,6 +78,7 @@ async function route() {
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('on', a.dataset.t === tk));
   $('#ttl').textContent = TITLES[k] || '';
   const cu = $('#view'), v = cu.cloneNode(false); cu.replaceWith(v); v.innerHTML = '<div class="loading"><i></i><i></i><i></i></div>'; window.scrollTo(0, 0);
+  const dm = k === 'kd' && rest[0] ? 'kd/' + rest[0] : k; if (dm !== DEM) { DEM = dm; api.luotMo(dm); }   // đếm lượt mở theo trang + vai trò, không ghi tên người
   try { const m = await PAGES[k](); await loadAll(); if (CUR !== k) return; await m.render(v, rest); }
   catch (e) { console.error(e); v.innerHTML = `<div class="empty">Lỗi tải trang: ${esc(errMsg(e))}<br><button class="btn" onclick="location.reload()">Tải lại</button></div>`; }
   bell();

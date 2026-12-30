@@ -264,6 +264,7 @@ async function real() {
     async pushKey() { const s = await api.settings(); return s.VAPID_PUBLIC || null; },
     async pushSave(sub) { const j = sub.toJSON(); chk(await sb.rpc('push_subscribe', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_ua: navigator.userAgent.slice(0, 120) })); },
     async pushTest() { return sb.functions.invoke('push', { body: { mode: 'test' } }); },
+    async luotMo(trang) { try { await sb.rpc('luot_mo', { p_trang: trang }); } catch (e) { /* không chặn */ } },
     async notifs() { return chk(await sb.from('push_log').select('*').eq('staff_id', ME.id).gte('created_at', new Date(Date.now() - 30 * 864e5).toISOString()).order('created_at', { ascending: false }).limit(100)); },
     async notifRead(id) { await sb.rpc('notif_read', { p_id: id || null }); },
     async pushStatus() { return chk(await sb.rpc('push_status')); },
@@ -301,11 +302,11 @@ async function demo() {
     { id: 4, title: 'Up hình tác phong', icon: '👔', cat: 'tacphong', who: 'all', dows: [1, 2, 3, 4, 5, 6, 7], open_hm: '06:00', due_hm: '09:00', proof: 'photo', min_photos: 1, max_photos: 3, due_mode: 'vao_ca', active: true, note: 'Chụp ảnh tác phong lúc vào ca: đầu tóc gọn gàng, đeo bảng tên, quần áo thẳng; nữ đánh son. Hạn là giờ vào ca theo lịch (không có giờ cụ thể: sáng 9h, chiều 15h).' },
   ];
   const CA = [['Chuyển kho Online / Giao hàng qua đối tác', '⛔', 'Đầu ca sáng', '07:30', '08:00', [1, 2]], ['Thay đổi giá · Sắp tủ Phone & khoá tủ', '⛔', 'Đầu ca sáng', '07:30', '08:30', [1, 2]],
-    ['Dọn dẹp quầy bàn ghế, sàn sau HTKT – Thu ngân', '📌', 'Đầu ca sáng', '07:30', '09:00', [1, 2]], ['Off đèn kho · bật Line tivi Vách + 2 line gần gương', '📌', 'Đầu ca sáng', '07:30', '09:00', [1, 2]],
-    ['Chuyển kho Online (ca chiều)', '⛔', 'Đầu ca chiều', '14:00', '15:30', [4]], ['Giao hàng qua đối tác (ca chiều)', '🚚', 'Đầu ca chiều', '14:00', '15:30', [4]],
-    ['Sắp tủ Phone & khoá tủ (ca chiều)', '⛔', 'Đầu ca chiều', '14:00', '15:30', [4]], ['Dọn dẹp quầy bàn ghế, sàn sau HTKT – Thu ngân (ca chiều)', '📌', 'Đầu ca chiều', '14:00', '15:30', [4]],
-    ['Cuối ngày · Chuyển kho online', '🌙', 'Cuối ngày', '20:30', '21:50', [5, 6]], ['Cuối ngày · Nhập PO', '🌙', 'Cuối ngày', '20:30', '21:50', [5, 6]], ['Cuối ngày · Up hình máy cũ', '🌙', 'Cuối ngày', '20:30', '21:50', [5, 6]],
-    ['Cuối ngày · Tạo Job chuyển kho + thống kê Job tồn', '🌙', 'Cuối ngày', '20:30', '21:50', [5, 6]], ['Cuối ngày · Dọn dẹp quầy bàn ghế', '🌙', 'Cuối ngày', '20:30', '21:50', [5, 6]]];
+    ['Dọn quầy, sàn sau HTKT · Tắt đèn kho, bật tivi',  '📌', 'Đầu ca sáng', '07:30', '09:00', [1, 2]],
+    ['Chuyển kho Online / Giao hàng qua đối tác (ca chiều)', '⛔', 'Đầu ca chiều', '14:00', '15:30', [4]],
+    ['Sắp tủ Phone, khoá tủ · Dọn quầy, sàn sau HTKT (ca chiều)', '⛔', 'Đầu ca chiều', '14:00', '15:30', [4]],
+    ['Cuối ngày · Up hình máy cũ', '🌙', 'Cuối ngày', '20:30', '21:50', [5, 6]],
+    ['Cuối ngày · Chuyển kho online + Job chuyển kho, Job tồn', '🌙', 'Cuối ngày', '20:30', '21:50', [5, 6]], ['Cuối ngày · Dọn dẹp quầy bàn ghế', '🌙', 'Cuối ngày', '20:30', '21:50', [5, 6]]];
   CA.forEach(([title, icon, nhom, open_hm, due_hm, slots], i) => T.push({ id: 10 + i, title, icon, cat: 'ca', who: 'nv', scope: 'shift', slots, nhom, dows: [1, 2, 3, 4, 5, 6, 7], open_hm, due_hm, proof: 'photo', min_photos: 1, max_photos: 3, note: 'Up ảnh để hoàn tất. Chỉ cần 1 người trong ca nộp.', ai_check: true, sort: 10 + i, active: true }));
   T.slice(0, 3).forEach(t => { t.nhom = 'Hằng ngày'; t.scope = 'each'; }); T[3].nhom = 'Vào ca'; T[3].scope = 'each';
   const ts = (d, hm) => new Date(d + 'T' + hm + ':00+07:00').toISOString();
@@ -475,7 +476,7 @@ async function demo() {
     async roundSave(r) { if (r.id) { Object.assign(rounds.find(x => x.id === r.id), r); return r; } const n = { ...r, id: rounds.length + 1 }; rounds.unshift(n); return n; },
     async roundDelete(id) { rounds.splice(rounds.findIndex(r => r.id === id), 1); }, async cmDon() { return 0; },
     async pushKey() { return null; }, async pushSave() { }, async pushTest() { },
-    async notifs() { return N; }, async notifRead() { N.forEach(n => n.read_at = n.read_at || new Date().toISOString()); },
+    async luotMo() { }, async notifs() { return N; }, async notifRead() { N.forEach(n => n.read_at = n.read_at || new Date().toISOString()); },
     async pushStatus() { return S.map((s, i) => ({ staff_id: s.id, n: i % 4 === 0 ? 0 : 1 })); },
     async syncSecret() { return 'demo-ma-dong-bo'; }, async staffSave() { }, async nvSo(id, ten, on) { return { on }; }, async resetPw() { },
     url: 'https://demo.supabase.co',

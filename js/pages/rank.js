@@ -1,14 +1,12 @@
-/* 🏅 Xếp hạng (mục nhỏ trong tab Doanh thu): Tổng / Doanh thu / Thi đua / Máy lọc nước / Cam kết */
+/* 🏅 Xếp hạng (mục nhỏ trong tab Doanh thu): Tổng / Doanh thu / Thi đua / Máy lọc nước */
 import { S, lk, ranking, staffById } from '../state.js';
 import { esc, fmt, pct, dm, card, seg, empty, cls, sheet, avatar, fold } from '../ui.js';
-import { board } from './commit.js';
 import { E } from '../engine.js';
 
 let TAB = 'tong';
 export async function render(v, [sub]) {
   if (sub) TAB = sub; if (TAB === 'cm') TAB = 'tong';
   let h = seg('rk', [['tong', 'Tổng'], ['dt', 'Doanh thu'], ['td', 'Thi đua'], ['mln', 'Lọc nước']], TAB).replace('class="seg"', 'class="seg sm"');
-  if (TAB === 'cm') { v.innerHTML = h + '<div id="cmb"></div>'; await board(v.querySelector('#cmb')); bindSeg(v); return; }
   const c = lk(); if (!c) { v.innerHTML = h + empty('Chưa có số lũy kế.'); bindSeg(v); return; }
   const R = ranking(c), meTen = staffById(S.me.id)?.ten;
   h += `<div class="upd">🕒 Lũy kế đến hết ${dm(c.s.den)} · ${c.dq}/${c.N} ngày</div>`;

@@ -1,20 +1,12 @@
-/* nút giữa thanh dưới: NV chọn việc để nộp · QL mở thẳng mục đang chờ duyệt */
+/* nút Nộp giữa thanh dưới (NV, PG): chọn việc để nộp */
 import { api } from '../api.js';
-import { S, isQL } from '../state.js';
+import { S } from '../state.js';
 import { esc, vnDate, toast, sheet, errMsg } from '../ui.js';
 import { openSubmit, openPhieu, nhomPhieu, sortJobs, isPending, jobCard } from '../jobs.js';
-import { gom, duyetSheet } from './duyet.js';
-import { go, refresh } from '../app.js';
+import { refresh } from '../app.js';
 
-async function hop() { const t = vnDate(), [jobs, can, bai] = await Promise.all([api.jobs(t), api.canDuyet(), api.baiList()]); return { jobs, IT: gom(jobs, can, bai) }; }
-let LUC = 0, SO = 0;
-/* số mục chờ duyệt trên nút giữa (QL), tối đa 1 phút tính lại 1 lần */
-export async function huyHieu(ep) { if (!isQL()) return; if (ep || Date.now() - LUC > 60e3) { LUC = Date.now(); try { SO = (await hop()).IT.length; } catch (e) { return; } }
-  const b = document.querySelector('.tabbar a.plus'); if (!b) return; let i = b.querySelector('i'); if (!i) { i = document.createElement('i'); b.appendChild(i); } i.hidden = !SO; i.textContent = SO > 9 ? '9+' : SO; }
 export async function run() {
   try {
-    if (isQL()) { const { jobs, IT } = await hop(); if (!IT.length) { huyHieu(true); return toast('Đã duyệt xong, không còn mục nào chờ 👍', 'ok'); }
-      return duyetSheet(IT, 0, jobs, () => { huyHieu(true); refresh(); }); }
     const t = vnDate(), jobs = sortJobs((await api.jobs(t)).filter(j => j.staff_id === S.me.id));
     const L = jobs.filter(isPending), PH = nhomPhieu(jobs); if (!L.length) return toast('Không còn việc nào cần nộp 🎉', 'ok');
     if (L.length === 1) return openSubmit(L[0], refresh);

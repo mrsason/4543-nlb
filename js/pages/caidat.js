@@ -41,7 +41,7 @@ async function render0(v) {
       ['FB_PAGE_TOKEN', 'Token trang Facebook không hết hạn (token đang dùng cho bot GitHub, xem Hướng dẫn bước 4)', 'EAA…']].map(([k, l, ph]) =>
       `<label class="fl">${l}</label><div class="bs-pinrow"><input data-pk="${k}" type="password" placeholder="${ph}" autocomplete="off"><button class="btn sm" data-pks="${k}">Lưu</button></div>`).join('')}</details>
     <p class="mut sm">Khoá lưu trên máy chủ, web không đọc lại được. Duyệt / sửa bài bị giữ ở 📣 Bài share Facebook.</p>`, 'g')
-  + card('ℹ️ Đăng nhập', `<p>NV/PG: chọn tên → mật khẩu mặc định <b>4543</b>, tự đổi trong ☰ Thêm.</p><p>Quản lý: chọn 🔑 Quản lý → mật khẩu chung của anh. Mật khẩu chung này cũng vào được tài khoản của mọi NV/PG.</p>`, 'b');
+  + card('ℹ️ Đăng nhập', `<p>NV/PG: chọn tên → lần đầu vào bằng <b>4543</b> rồi đặt mật khẩu riêng 4 số. Quên thì vào Hồ sơ NV đặt lại.</p><p>Quản lý: chọn 🔑 Quản lý → mật khẩu chung của anh. Mật khẩu chung này cũng vào được tài khoản của mọi NV/PG.</p>`, 'b');
   const gsr = v.querySelector('#gsr'); if (gsr) gsr.onclick = async () => { if (!await confirmBox('Xoá mã nối cũ? Sau đó chạy lại ketNoiApp4543 trong Apps Script.', 'Nối lại')) return;
     try { await api.gsNoiLai(); await loadAll(true); toast('Đã xoá mã nối cũ', 'ok'); render(v); } catch (e) { toast(errMsg(e), 'err'); } };
   v.querySelector('#gs').onclick = async () => {

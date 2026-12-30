@@ -63,7 +63,7 @@ export async function render(v) {
       ${moi ? '' : `<label class="hs-tg"><span>Đang làm tại shop</span><input type="checkbox" id="f-on" ${s.active ? 'checked' : ''}></label>`}
       <label class="hs-tg" id="f-sow" ${role === 'nv' ? '' : 'hidden'}><span>📊 Tính vào số liệu doanh thu<small class="mut">Lũy kế, realtime, BCCN, xếp hạng, cam kết. Tắt: đổ số bỏ qua bạn này, không báo lỗi.</small></span><input type="checkbox" id="f-so" ${soOn ? 'checked' : ''}></label>
       <button class="btn wide" id="f-save">💾 Lưu</button>
-      ${moi ? '<p class="mut sm">Bạn mới đăng nhập bằng mã NV, mật khẩu mặc định 4543.</p>' : `<div class="hs-2"><button class="btn ghost" id="f-thu">🎂 Gửi thử lời chúc cho anh</button><button class="btn ghost" id="f-pw">🔑 Đặt lại MK</button></div>
+      ${moi ? '<p class="mut sm">Bạn mới đăng nhập bằng mã NV, lần đầu dùng 4543 rồi tự đặt mật khẩu riêng 4 số.</p>' : `<div class="hs-2"><button class="btn ghost" id="f-thu">🎂 Gửi thử lời chúc cho anh</button><button class="btn ghost" id="f-pw">🔑 Đặt lại MK</button></div>
       <p class="mut sm">Nghỉ việc → tắt "Đang làm": ẩn khỏi app, tự huỷ việc chưa làm & nhắc việc của bạn này, giữ lịch sử.</p>`}</div>`, { title: moi ? '➕ Thêm nhân viên' : '✏️ ' + s.ten });
     const $ = q => sh.el.querySelector(q);
     mask($('#f-ns')); mask($('#f-nv'));
