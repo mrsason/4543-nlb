@@ -217,7 +217,7 @@ function rsTuan(after) {
     for (const x of L) { c.textContent = `Đang giao ${++n}/${L.length}…`;
       const ban = x.doi.map(s => s.ngan).join(' + ');
       try { await api.assign({ title: `Roadshow ${RS_TEN[x.ca]} · ${RS_KHUNG[x.ca]} · ${x.r.id}`, icon: '🏍', cat: 'roadshow', ref: x.r.id, staff: x.doi.map(s => s.id), days: [x.d], open_hm: x.gio, due_hm: '18:00', proof: 'photo', min_photos: 5, max_photos: 10, cap: '1', link: x.r.gm,
-        note: `Tuyến ${x.r.id} · ${x.r.n}\n👥 Đi chung tuyến: ${ban} (mỗi bạn 1 xe)\n🕒 Tự chọn giờ chạy trong khung ${RS_KHUNG[x.ca]}, nộp ảnh trước 18h.\n⏱ Chạy tối thiểu 20 phút, tốc độ ≤ 20 km/h, len thêm các kiệt quanh trục chính.\n📷 Nộp tối thiểu 5 ảnh hoặc clip ≤ 5 giây (tối đa 10), đủ 2 loại: ảnh Strava (thời gian + km + bản đồ) và ảnh / clip đang di chuyển. 1 bạn nộp là cả đôi xong.` }); }
+        note: `Tuyến ${x.r.id} · ${x.r.n}\n👥 Đi chung tuyến: ${ban} (mỗi bạn 1 xe)\n🎒 Chuẩn bị: 1 bảng địa chỉ siêu thị Tết · 1 bảng khuyến mãi Tết · loa · đồ người xanh.\n🕒 Tự chọn giờ chạy trong khung ${RS_KHUNG[x.ca]}, nộp ảnh trước 18h.\n⏱ Chạy tối thiểu 20 phút, tốc độ ≤ 20 km/h, len thêm các kiệt quanh trục chính.\n📷 Nộp tối thiểu 5 ảnh hoặc clip ≤ 5 giây (tối đa 10), đủ 2 loại: ảnh Strava (thời gian + km + bản đồ) và ảnh / clip đang di chuyển. 1 bạn nộp là cả đôi xong.` }); }
       catch (er) { toast(`Đợt ${dm(x.d)} ${RS_TEN[x.ca]}: ${errMsg(er)}`, 'err'); } }
     toast(`Đã giao ${L.length} đợt roadshow`, 'ok'); sh.close(); after && after(); };
 }
