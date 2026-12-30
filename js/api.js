@@ -123,10 +123,12 @@ async function real() {
       const photos = []; let tk = null;
       if (files.length) try { tk = chk(await sb.rpc('upload_ticket', { p_id: job.id })); } catch (e) { tk = null; }
       const one = async (f, i) => {
-        const blob = f.type === 'image/jpeg' && f.size < 120e3 ? f : await compress(f);
+        const vid = /^video/.test(f.type), blob = vid ? f : f.type === 'image/jpeg' && f.size < 120e3 ? f : await compress(f);
+        if (vid && !(tk && tk.url)) throw new Error('Clip chỉ lưu được vào Drive – báo quản lý kiểm Cài đặt lưu ảnh');
         if (tk && tk.url) { // lưu thẳng vào Google Drive của quản lý (đúng thư mục)
           const b = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
-          const res = await (await fetch(tk.url, { method: 'POST', body: JSON.stringify({ m: tk.m, h: tk.h, i, b }) })).json();
+          const res = await (await fetch(tk.url, { method: 'POST', body: JSON.stringify({ m: tk.m, h: tk.h, i, b, ...(vid ? { mt: f.type || 'video/mp4' } : {}) }) })).json();
+          if (vid && res.ok) return { u: 'https://drive.google.com/file/d/' + res.id + '/view', f: res.id, t: new Date().toISOString(), v: 1 };
           if (!res.ok) throw new Error('Lưu Drive lỗi: ' + res.error);
           return { u: res.u, f: res.id, t: new Date().toISOString() };
         }

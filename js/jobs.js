@@ -103,7 +103,7 @@ async function moViec(j, after) {
   const st = stateOf(j), mine = j.staff_id === S.me.id, ql = isQL();
   let mates = [];
   if (j.grp) try { mates = (await api.jobs(j.day)).filter(x => x.grp === j.grp).map(x => nameOf(x.staff_id)); } catch (e) { }
-  const photos = (j.photos || []).map(p => `<img src="${esc(p.u)}" data-z="${esc(p.u)}" alt="ảnh">`).join('');
+  const photos = (j.photos || []).map(p => p.v ? `<a class="th-clip" href="${esc(p.u)}" target="_blank" rel="noopener">🎬 Clip</a>` : `<img src="${esc(p.u)}" data-z="${esc(p.u)}" alt="ảnh">`).join('');
   const head = `<div class="jh"><span class="ji big">${esc(j.icon || '📌')}</span><div><b>${esc(j.title)}</b>
     <div class="mut">${esc(nameOf(j.staff_id))} · Mở ${vnHM(j.open_at)} · Hạn ${when(j.due_at)}</div></div><span class="chip ${st.c}">${esc(st.t)}</span></div>
     ${j.grp ? `<div class="note grp">👥 <b>${rieng(j) ? 'Việc chung' : 'Việc chung của ca'}</b>${mates.length ? ': ' + mates.map(esc).join(', ') : ''}. Chỉ cần 1 người ${j.proof === 'photo' ? 'nộp ảnh' : 'bấm xong'} là xong cho ${rieng(j) ? 'mọi người được giao' : 'cả ca'}.</div>` : ''}
@@ -131,8 +131,8 @@ async function moViec(j, after) {
   } else if (st.k === 'wait' && !ql) {
     body += `<div class="note">🔒 Chưa tới giờ nộp. Mở lúc ${vnHM(j.open_at)}.</div>`;
   } else if (mine || ql) {
-    if (j.proof === 'photo') body += `<label class="pick">📷 Chụp hoặc chọn ảnh <small>Từ ${minAnh(j)} đến ${j.max_photos} ảnh${j.cat === 'vesinh' && minAnh(j) > 1 ? ' · mỗi khu ít nhất 1 ảnh' : ''}</small>
-        <input type="file" accept="image/*" multiple hidden></label><div class="thumbs" id="pv"></div>`;
+    if (j.proof === 'photo') body += `<label class="pick">📷 Chụp hoặc chọn ${j.cat === 'roadshow' ? 'ảnh / clip ngắn' : 'ảnh'} <small>Từ ${minAnh(j)} đến ${j.max_photos} ${j.cat === 'roadshow' ? 'ảnh hoặc clip ≤ 5 giây' : 'ảnh'}${j.cat === 'vesinh' && minAnh(j) > 1 ? ' · mỗi khu ít nhất 1 ảnh' : ''}</small>
+        <input type="file" accept="image/*${j.cat === 'roadshow' ? ',video/*' : ''}" multiple hidden></label><div class="thumbs" id="pv"></div>`;
     body += `<textarea id="jn" rows="2" placeholder="Ghi chú (không bắt buộc)"></textarea>
       <button class="btn wide" id="go" ${j.proof === 'photo' ? 'disabled' : ''}>${j.proof === 'photo' ? 'Nộp ảnh' : '✅ Đã làm xong'}${!mine ? ' (nộp hộ)' : ''}</button>`;
   }
@@ -147,10 +147,13 @@ async function moViec(j, after) {
     xb.disabled = true; try { await api.xinMien(j.id, ly); toast('Đã gửi quản lý duyệt', 'ok'); sh.close(); after && after(); } catch (err) { toast(errMsg(err), 'err'); xb.disabled = false; } });
   let gui = false; const files = []; const inp = sh.el.querySelector('input[type=file]'), go = sh.el.querySelector('#go');
   const draw = () => { const pv = sh.el.querySelector('#pv'); if (!pv || gui) return;
-    pv.innerHTML = files.map((f, i) => `<span class="th"><img src="${URL.createObjectURL(f)}" alt=""><b data-rm="${i}">✕</b></span>`).join('');
+    pv.innerHTML = files.map((f, i) => `<span class="th">${/^video/.test(f.type) ? `<video src="${URL.createObjectURL(f)}" muted playsinline></video><i class="th-v">▶</i>` : `<img src="${URL.createObjectURL(f)}" alt="">`}<b data-rm="${i}">✕</b></span>`).join('');
     const thieu = minAnh(j) - files.length; go.disabled = thieu > 0; go.textContent = !files.length ? 'Nộp ảnh' : thieu > 0 ? `Còn thiếu ${thieu} ảnh` : `Nộp ${files.length} ảnh`; };
-  inp && inp.addEventListener('change', () => { const du = files.length + inp.files.length > j.max_photos; for (const f of inp.files) if (files.length < j.max_photos) files.push(f);
-    if (du) toast('Tối đa ' + j.max_photos + ' ảnh'); inp.value = ''; draw(); });
+  inp && inp.addEventListener('change', async () => { const du = files.length + inp.files.length > j.max_photos;
+    for (const f of [...inp.files]) { if (files.length >= j.max_photos) break;
+      if (/^video/.test(f.type)) { const g = await clipGiay(f); if (g > 6.5) { toast(`Clip dài ${Math.round(g)} giây – chỉ nhận clip ≤ 5 giây`, 'err'); continue; } if (f.size > 20e6) { toast('Clip quá nặng (trên 20MB) – quay lại độ phân giải thấp hơn', 'err'); continue; } }
+      files.push(f); }
+    if (du) toast('Tối đa ' + j.max_photos + ' ảnh / clip'); inp.value = ''; draw(); });
   sh.el.addEventListener('click', e => { const r = e.target.closest('[data-rm]'); if (r && !gui) { files.splice(+r.dataset.rm, 1); draw(); } });
   go && go.addEventListener('click', async () => {
     if (gui) return; gui = true; go.disabled = true; go.textContent = 'Đang gửi…';
@@ -224,3 +227,7 @@ function yeuCauBox(j, box, sh, after) {
     catch (e) { toast(errMsg(e), 'err'); bt.disabled = false; bt.textContent = '📨 Gửi nhân viên'; } };
 }
 export { compress };
+
+/* 🎬 30/12: độ dài clip (giây) – roadshow nhận clip ngắn ≤ 5 giây */
+function clipGiay(f) { return new Promise(ok => { const v = document.createElement('video'), u = URL.createObjectURL(f); v.preload = 'metadata';
+  v.onloadedmetadata = () => { URL.revokeObjectURL(u); ok(isFinite(v.duration) ? v.duration : 0); }; v.onerror = () => { URL.revokeObjectURL(u); ok(0); }; v.src = u; setTimeout(() => ok(0), 5000); }); }

@@ -50,7 +50,7 @@ export function duyetSheet(it, i, today, after) {
     i = Math.min(i, left.length - 1); const x = left[i], j = x.j;
     head.textContent = `🔔 Cần anh duyệt · ${i + 1}/${left.length}`;
     if (x.k === 'bai') { sh.close(); return go('bai'); }
-    const anh = (j.photos || []).map(p => `<img src="${esc(p.u)}" data-z="${esc(p.u)}" alt="ảnh">`).join('');
+    const anh = (j.photos || []).map(p => p.v ? `<a class="th-clip" href="${esc(p.u)}" target="_blank" rel="noopener">🎬 Clip</a>` : `<img src="${esc(p.u)}" data-z="${esc(p.u)}" alt="ảnh">`).join('');
     const tt = `<div class="dv-t"><b>${esc(j.icon || '📌')} ${esc(j.title)}</b><small>${dm(j.day)} · hạn ${vnHM(j.due_at)}</small></div>`;
     let h = '';
     if (x.k === 'ai') h = tt + `<div class="dv-who">👤 Người nộp: <b>${esc(ten(j.done_by || j.staff_id))}</b> · nộp ${vnHM(j.done_at)} · ${j.late ? '<b class="mid-t">trễ ' + phutTxt(phut(j)) + '</b>' : 'đúng hạn'}</div>
