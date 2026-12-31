@@ -29,11 +29,13 @@ export const isPending = j => ['over', 'soon', 'open'].includes(stateOf(j).k);
 export const khuDong = j => { if (j.cat !== 'vesinh') return ''; const d = khuCua(j.staff_id).ds; return d.length ? '📍 ' + d.join(', ') : ''; };
 /* số ảnh tối thiểu: việc Vệ sinh = số cụm khu phụ trách */
 const minAnh = j => j.cat === 'vesinh' ? Math.max(j.min_photos, Math.min(khuCua(j.staff_id).ds.length, j.max_photos)) : j.min_photos;
+const doi = j => String(j.grp || '').startsWith('cap:'), tenBan = j => (j.ban || []).map(nameOf).join(' + ');   // roadshow đi đôi
+const nhanNhom = j => rieng(j) ? 'Làm chung' : doi(j) ? (tenBan(j) ? 'Đi chung với ' + tenBan(j) : 'Đi theo đôi') : 'Cả ca';
 export function jobCard(j, { who = false } = {}) {
   const st = stateOf(j);
   return `<button class="job ${st.k}" data-job="${j.id}">
     <span class="ji">${esc(j.icon || '📌')}</span>
-    <span class="jt"><b>${esc(j.title)}</b><small>${who ? esc(nameOf(j.staff_id)) + ' · ' : ''}${j.grp ? (rieng(j) ? '👥 Làm chung · ' : '👥 Cả ca · ') : ''}${j.proof === 'photo' ? '📷 Ảnh' : '☑️ Bấm xong'} · Hạn ${vnHM(j.due_at)}</small>${khuDong(j) ? `<small style="display:block;color:#0B4EA2;font-weight:700;margin-top:2px">${esc(khuDong(j))}</small>` : ''}</span>
+    <span class="jt"><b>${esc(j.title)}</b><small>${who ? esc(nameOf(j.staff_id)) + ' · ' : ''}${j.grp ? '👥 ' + esc(nhanNhom(j)) + ' · ' : ''}${j.proof === 'photo' ? '📷 Ảnh' : '☑️ Bấm xong'} · Hạn ${vnHM(j.due_at)}</small>${khuDong(j) ? `<small style="display:block;color:#0B4EA2;font-weight:700;margin-top:2px">${esc(khuDong(j))}</small>` : ''}</span>
     <span class="chip ${st.c}">${esc(st.t)}</span></button>`;
 }
 
@@ -106,7 +108,7 @@ async function moViec(j, after) {
   const photos = (j.photos || []).map(p => p.v ? `<a class="th-clip" href="${esc(p.u)}" target="_blank" rel="noopener">🎬 Clip</a>` : `<img src="${esc(p.u)}" data-z="${esc(p.u)}" alt="ảnh">`).join('');
   const head = `<div class="jh"><span class="ji big">${esc(j.icon || '📌')}</span><div><b>${esc(j.title)}</b>
     <div class="mut">${esc(nameOf(j.staff_id))} · Mở ${vnHM(j.open_at)} · Hạn ${when(j.due_at)}</div></div><span class="chip ${st.c}">${esc(st.t)}</span></div>
-    ${j.grp ? `<div class="note grp">👥 <b>${rieng(j) ? 'Việc chung' : 'Việc chung của ca'}</b>${mates.length ? ': ' + mates.map(esc).join(', ') : ''}. Chỉ cần 1 người ${j.proof === 'photo' ? 'nộp ảnh' : 'bấm xong'} là xong cho ${rieng(j) ? 'mọi người được giao' : 'cả ca'}.</div>` : ''}
+    ${j.grp ? `<div class="note grp">👥 <b>${doi(j) ? 'Đi chung đôi' : rieng(j) ? 'Việc chung' : 'Việc chung của ca'}</b>${mates.length ? ': ' + mates.map(esc).join(', ') : ''}. Chỉ cần 1 người ${j.proof === 'photo' ? 'nộp ảnh' : 'bấm xong'} là xong cho ${doi(j) ? 'cả đôi' : rieng(j) ? 'mọi người được giao' : 'cả ca'}.</div>` : ''}
     ${j.note ? `<div class="note">${esc(j.note).replace(/\n/g, '<br>')}</div>` : ''}
     ${j.cat === 'vesinh' ? khuHtml(j.staff_id, mine) : ''}
     ${j.ql_yc ? `<div class="note yc">✍️ <b>Quản lý nhận xét${j.ql_yc_at ? ' ' + vnHM(j.ql_yc_at) : ''}:</b> ${esc(j.ql_yc).replace(/\n/g, '<br>')}${j.status !== 'done' ? '<br><small>Sửa đúng theo nhận xét rồi nộp lại.</small>' : ''}</div>` : ''}
@@ -213,7 +215,7 @@ function yeuCauBox(j, box, sh, after) {
   f.innerHTML = `<textarea rows="3" placeholder="Chỗ nào sai, cần làm thế nào cho đúng… (vd: chưa lau sàn góc trái, ảnh phải thấy toàn quầy)"></textarea>
     <label class="yc-c"><input type="checkbox" checked> Bắt nộp lại (hạn thêm 1 giờ)</label>
     <button class="btn wide">📨 Gửi nhân viên</button>
-    <p class="mut sm">Nhận xét gửi thẳng tới ${j.grp ? (rieng(j) ? 'các bạn làm chung' : 'các bạn trong ca') : esc(nameOf(j.done_by || j.staff_id))}. AI ghi nhớ để soát kỹ lỗi này ở việc này từ lần sau.</p>`;
+    <p class="mut sm">Nhận xét gửi thẳng tới ${j.grp ? (rieng(j) || doi(j) ? 'các bạn làm chung' : 'các bạn trong ca') : esc(nameOf(j.done_by || j.staff_id))}. AI ghi nhớ để soát kỹ lỗi này ở việc này từ lần sau.</p>`;
   box.querySelector('.yc-b').after(f); const ta = f.querySelector('textarea'); ta.focus();
   const bt = f.querySelector('button');
   bt.onclick = async () => { const t = ta.value.trim(); if (!t) return toast('Nhập nhận xét trước'); const lai = f.querySelector('input').checked;

@@ -25,7 +25,7 @@ async function hom(w) {
     ppl.map(s => { const list = sortJobs(jobs.filter(j => j.staff_id === s.id)); const live = list.filter(j => j.status !== 'off');
       const n = live.filter(j => j.status === 'done').length, o = live.filter(j => stateOf(j).k === 'over').length;
       return `<section class="card pr"><div class="pr-h">${avatar(s.ngan, s.id)}<b>${esc(s.ngan)}</b><small>${n}/${live.length} xong${o ? ` · <b class="low-t">${o} quá hạn</b>` : ''}</small></div>
-      <div class="names">${list.map(j => { const st = stateOf(j); return `<button class="nm ${st.c}" data-job="${j.id}">${esc(j.icon)} ${esc(j.title)}</button>`; }).join('') || '<span class="mut">Không có việc</span>'}</div></section>`; }).join('');
+      <div class="names">${list.map(j => { const st = stateOf(j); return `<button class="nm ${st.c}" data-job="${j.id}">${esc(j.icon)} ${esc(j.title)}${j.ban?.length ? ' · 👥 với ' + esc(j.ban.map(nameOf).join(' + ')) : ''}</button>`; }).join('') || '<span class="mut">Không có việc</span>'}</div></section>`; }).join('');
   w.onclick = e => {
     if (e.target.closest('[data-moi]')) return go('giao/new');
     const d = e.target.closest('[data-d]'); if (d) { DAY = addDays(DAY, +d.dataset.d); return hom(w); }

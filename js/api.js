@@ -12,6 +12,9 @@ const pwOf = (id, input) => 'dmx4543#' + fold(input);
 const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(new Error('Không đọc được ảnh')); r.readAsDataURL(blob); });
 /* đăng nhập bằng mật khẩu chung của quản lý → bật quyền quản lý trong tài khoản Thực tập (lưu trên máy này) */
 export const MASTER_KEY = 'dmx4543-qlpw';
+/* 🏍 việc đi đôi (roadshow, grp "cap:…"): gắn j.ban = mã các bạn đi chung để thẻ việc ghi tên */
+const ganBan = L => { const N = {}; for (const j of L) if (String(j.grp || '').startsWith('cap:') && j.status !== 'off') (N[j.grp] ||= []).push(j.staff_id);
+  for (const j of L) if (String(j.grp || '').startsWith('cap:')) j.ban = (N[j.grp] || []).filter(id => id !== j.staff_id); return L; };
 const masterFlag = on => { try { on ? localStorage.setItem(MASTER_KEY, '1') : localStorage.removeItem(MASTER_KEY); } catch (e) { } };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
@@ -120,7 +123,7 @@ async function real() {
       return o;
     },
     async generate(day) { try { await sb.rpc('rt_generate', { p_day: day }); } catch (e) { /* không chặn */ } },
-    async jobs(from, to = from) { return chk(await sb.from('jobs').select('*').gte('day', from).lte('day', to).order('due_at')); },
+    async jobs(from, to = from) { return ganBan(chk(await sb.from('jobs').select('*').gte('day', from).lte('day', to).order('due_at'))); },
     async seen(ids) { if (ids.length) await sb.rpc('job_seen', { p_ids: ids }); },
     async submit(job, files, note, onStep) {
       const photos = []; let tk = null;
@@ -411,7 +414,7 @@ async function demo() {
     async ttAll() { return Object.entries(TT).map(([key, val]) => ({ key, val: JSON.parse(JSON.stringify(val)) })); }, async ttSet(key, val) { TT[key] = JSON.parse(JSON.stringify(val)); await wait(0, 60); }, async ttDel(key) { delete TT[key]; },
     async ttHoi(q) { await wait(0, 500); if (/loi/.test(q)) throw new Error('503 quá tải'); return { tra_loi: 'Bản xem thử: AI trả lời câu “' + q + '” dựa trên tài liệu.', nguon: ['Bản xem thử'] }; }, async settings() { return { LAST_SYNC: new Date().toISOString(), LINKS: { diemDanh: 'https://is.gd/diemdanh4543', toRoi: 'https://tinyurl.com/toroi4543', baoCao: 'https://is.gd/dmxhkb' } }; },
     async kv() { return wait(KV); }, async generate() { },
-    async jobs(from, to = from) { return wait(J.filter(j => j.day >= from && j.day <= to).sort((a, b) => a.due_at.localeCompare(b.due_at))); },
+    async jobs(from, to = from) { return wait(ganBan(J.filter(j => j.day >= from && j.day <= to).sort((a, b) => a.due_at.localeCompare(b.due_at)))); },
     async seen() { },
     async submit(job, files, note) {
       const j = J.find(x => x.id === job.id); const photos = files.map(f => ({ u: URL.createObjectURL(f) }));
@@ -422,7 +425,7 @@ async function demo() {
     },
     async dayOff(on, day = today) { if (on) OFF.add(ME.id + day); else OFF.delete(ME.id + day); J.filter(j => j.staff_id === ME.id && j.day === day && j.template_id).forEach(j => { if (on && j.status === 'todo') { j.status = 'off'; j.off_reason = 'Nghỉ'; } if (!on && j.off_reason === 'Nghỉ') { j.status = 'todo'; j.off_reason = null; } }); },
     async isOff(day = today) { return OFF.has(ME.id + day); },
-    async assign(p) { const b = uid(); for (const s of p.staff) for (const d of p.days) J.push({ id: seq++, title: p.title, icon: p.icon || '📌', cat: p.cat || 'khac', staff_id: s, day: d, open_at: ts(d, p.open_hm || '00:00'), due_at: ts(d, p.due_hm || '21:30'), proof: p.proof || 'photo', min_photos: +p.min_photos || 1, max_photos: +p.max_photos || 5, note: p.note, link: p.link, route_id: p.route_id, ref: p.ref, nhom: p.cat === 'toroi' ? 'Tờ rơi' : p.cat === 'roadshow' ? 'Roadshow' : 'Việc được giao', status: 'todo', photos: [], batch: b });
+    async assign(p) { const b = uid(); for (const s of p.staff) for (const d of p.days) J.push({ id: seq++, title: p.title, icon: p.icon || '📌', cat: p.cat || 'khac', staff_id: s, day: d, open_at: ts(d, p.open_hm || '00:00'), due_at: ts(d, p.due_hm || '21:30'), proof: p.proof || 'photo', min_photos: +p.min_photos || 1, max_photos: +p.max_photos || 5, note: p.note, link: p.link, route_id: p.route_id, ref: p.ref, nhom: p.cat === 'toroi' ? 'Tờ rơi' : p.cat === 'roadshow' ? 'Roadshow' : 'Việc được giao', status: 'todo', photos: [], batch: b, grp: p.cap ? 'cap:' + b : null });
       if (p.route_id) { /* demo: đánh dấu khi xong */ } return { batch: b, n: p.staff.length * p.days.length }; },
     async notify() { }, async updateJob(id, patch, grp) { J.filter(j => grp ? j.grp === grp : j.id === id).forEach(j => Object.assign(j, patch)); }, async huyTuNay(j, all, ly) { const L = J.filter(x => x.day >= j.day && x.status === 'todo' && (j.template_id ? x.template_id === j.template_id : !x.template_id && x.title === j.title && (all || x.staff_id === j.staff_id))); L.forEach(x => { x.status = 'off'; x.off_reason = ly; }); return L.length; }, async deleteJob(id) { J = J.filter(j => j.id !== id); },
     async setSetting() { }, async setPrivate() { }, async privateStatus() { return { GEMINI_KEY: false, APIFY_TOKEN: true, APIFY_TOKEN_2: false, FB_PAGE_TOKEN: false }; },
