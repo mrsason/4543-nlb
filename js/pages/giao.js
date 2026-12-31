@@ -87,7 +87,7 @@ async function form(w, pre = {}) {
 async function roadshow(w) {
   const runsAll = await api.jobsBy({ from: addDays(vnDate(), -120), cat: 'roadshow' }), tuyen = RS.filter(r => !RS_NAM.includes(r.id));
   w.innerHTML = `<button class="btn wide" id="rsw" style="margin-bottom:12px">🗓️ Xếp lịch roadshow tuần</button>
-    <p class="mut sm">Mỗi ngày 4 đợt, mỗi đợt 2 bạn. Tự chọn giờ chạy: ca sáng 7h–18h, ca chiều 14h30–18h.</p>
+    <p class="mut sm">Mỗi ngày đủ 4 đợt, mỗi đợt 2 bạn (thiếu người thì 1 bạn). Chỉ giao phần còn thiếu. Tự chọn giờ chạy: ca sáng 7h–18h, ca chiều 14h30–18h.</p>
     <div class="sec-h">🏃 Tuyến đang dùng <small class="mut">${tuyen.length} tuyến</small></div>
     ${tuyen.map(r => { const runs = runsAll.filter(j => j.ref === r.id), last = runs.filter(j => j.status === 'done').map(j => j.day).sort().pop(), next = runs.filter(j => j.status === 'todo').map(j => j.day).sort()[0];
       return `<div class="rs"><h4>${r.id} · ${esc(r.n)}</h4><div class="m"><span>🛵 ${fmt(r.km, 1)} km</span><span>⏱ ~${r.min} phút</span><span>${last ? 'Chạy gần nhất ' + dm(last) : 'Chưa chạy'}</span>${next ? `<span class="ok-t">Đã lên lịch ${dm(next)}</span>` : ''}</div>
@@ -96,7 +96,7 @@ async function roadshow(w) {
   w.onchange = null;
   w.onclick = e => {
     const st = e.target.closest('[data-st]'); if (st) { const ol = st.closest('.rs').querySelector('ol'); ol.hidden = !ol.hidden; return; }
-    if (e.target.closest('#rsw')) return rsTuan(() => roadshow(w));
+    if (e.target.closest('#rsw')) return rsTuan(() => roadshow(w)).catch(er => toast(errMsg(er), 'err'));
   };
 }
 
@@ -179,45 +179,54 @@ const RS_GIO = { chieu: '14:30', sang: '07:00' }, RS_TEN = { sang: 'ca sáng', c
 function caRS(s, d) { const sh = shiftOf(s, d); if (!sh || sh.off) return null;
   if (s.role === 'pg') return sh.label === 'Sáng' ? 'sang' : (sh.label === 'Chiều' || sh.label === 'Gãy') ? 'chieu' : null;
   const a = sh.slots || []; return a.includes(1) && !(a.includes(1) && a.includes(5) && !a.includes(3)) ? 'sang' : a.some(x => x >= 4) ? 'chieu' : null; }
-function xepRS(days) {
-  const tuyen = RS.filter(r => !RS_NAM.includes(r.id)), dem = {}, daDi = {}, out = {}, loi = []; let k = Math.floor(Math.random() * tuyen.length);
+const RS_NGAY = 4;   // 31/12 (Kha): từ 1/1 mỗi ngày đủ 4 đợt, mỗi đợt 1 hình Strava
+const dotRS = co => { const G = {}; co.filter(j => j.status !== 'off').forEach(j => (G[j.grp || j.id] ||= []).push(j));   // việc roadshow đã giao → gom theo đợt
+  return Object.values(G).map(L => ({ d: L[0].day, ca: /ca sáng/i.test(L[0].title) ? 'sang' : 'chieu', rid: L[0].ref, ids: L.map(j => j.staff_id) })); };
+/* chỉ xếp phần còn thiếu của mỗi ngày: 2 sáng + 2 chiều → ca nào thiếu thì ca kia bù → hết đôi mới để 1 bạn chạy */
+export function xepRS(days, co = []) {
+  const tuyen = RS.filter(r => !RS_NAM.includes(r.id)), cu = dotRS(co), dem = {}, daDi = {}, out = {}, loi = []; let k = Math.floor(Math.random() * tuyen.length);
+  const ghi = (id, rid) => { dem[id] = (dem[id] || 0) + 1; (daDi[id] ||= []).push(rid); };
+  cu.forEach(x => x.ids.forEach(id => ghi(id, x.rid)));
   const ppl = workers().filter(s => s.role === 'nv' || s.role === 'pg');
-  const boc = (pool, n) => pool.map(s => [s, (dem[s.id] || 0) + Math.random()]).sort((a, b) => a[1] - b[1]).slice(0, n).map(x => x[0]);
   for (const d of days) { out[d] = [];
-    for (const ca of ['sang', 'chieu']) {
-      const pool = ppl.filter(s => caRS(s, d) === ca), chon = boc(pool, 4);
-      if (chon.length < 4) loi.push(`${dm(d)} ca ${ca === 'sang' ? 'sáng' : 'chiều'} chỉ có ${pool.length} người`);
-      for (let i = 0; i + 1 < chon.length; i += 2) { const doi = [chon[i], chon[i + 1]];
-        let r = null; for (let t = 0; t < tuyen.length; t++) { const c = tuyen[(k + t) % tuyen.length]; if (!doi.some(s => (daDi[s.id] || []).includes(c.id)) && !out[d].some(x => x.r.id === c.id)) { r = c; k = (k + t + 1) % tuyen.length; break; } }
-        if (!r) { r = tuyen[k % tuyen.length]; k++; }
-        doi.forEach(s => { dem[s.id] = (dem[s.id] || 0) + 1; (daDi[s.id] ||= []).push(r.id); });
-        out[d].push({ ca, gio: RS_GIO[ca], r, doi }); } } }
+    const co1 = cu.filter(x => x.d === d), ban = co1.flatMap(x => x.ids), P = {};
+    for (const ca of ['sang', 'chieu']) P[ca] = ppl.filter(s => caRS(s, d) === ca && !ban.includes(s.id)).map(s => [s, (dem[s.id] || 0) + Math.random()]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+    const con = () => RS_NGAY - co1.length - out[d].length;
+    const them = (ca, n) => { const doi = P[ca].splice(0, n), trung = c => co1.some(x => x.rid === c.id) || out[d].some(x => x.r.id === c.id);
+      const vong = tuyen.map((_, t) => tuyen[(k + t) % tuyen.length]);
+      const r = vong.find(c => !trung(c) && !doi.some(s => (daDi[s.id] || []).includes(c.id))) || vong.find(c => !trung(c)) || vong[0];
+      k = (tuyen.indexOf(r) + 1) % tuyen.length; doi.forEach(s => ghi(s.id, r.id)); out[d].push({ ca, gio: RS_GIO[ca], r, doi }); };
+    for (const ca of ['sang', 'chieu']) for (let n = 2 - co1.filter(x => x.ca === ca).length; n > 0 && con() > 0 && P[ca].length > 1; n--) them(ca, 2);
+    for (const n of [2, 1]) for (const ca of ['chieu', 'sang']) while (con() > 0 && P[ca].length >= n) them(ca, n);
+    if (con() > 0) loi.push(`${dm(d)} thiếu ${con()} đợt vì không đủ người đi làm`);
+    out[d].sort((a, b) => (a.ca === 'sang' ? 0 : 1) - (b.ca === 'sang' ? 0 : 1)); }
   return { out, loi, dem };
 }
-function rsTuan(after) {
-  const t = vnDate(), now = new Date(), gioVN = (now.getUTCHours() + 7) % 24;
+async function rsTuan(after) {
+  const t = vnDate(), CO = await api.jobsBy({ from: weekDays(t)[0], cat: 'roadshow' }), now = new Date(), gioVN = (now.getUTCHours() + 7) % 24;
   const nay = weekDays(t).filter(d => d > t || (d === t && gioVN < 14)), sau = weekDays(addDays(t, 7));
   let W = nay.length ? 'nay' : 'sau', X = null;
   const sh = sheet('<div id="rsb"></div>', { title: '🗓️ Lịch roadshow tuần' }), box = sh.el.querySelector('#rsb');
-  const ve = () => { const days = W === 'nay' ? nay : sau; if (!X) X = xepRS(days);
+  const ve = () => { const days = W === 'nay' ? nay : sau; if (!X) X = xepRS(days, CO.filter(j => weekDays(days[0]).includes(j.day)));
+    const cu = dotRS(CO), them = Object.values(X.out).flat().length;
     const tong = Object.values(X.dem), it = tong.length ? Math.min(...tong) : 0, nh = tong.length ? Math.max(...tong) : 0;
     box.innerHTML = `<div class="seg sm" id="rsk">${nay.length ? `<button class="${W === 'nay' ? 'on' : ''}" data-k="nay">Tuần này (${dm(nay[0])}–${dm(nay[nay.length - 1])})</button>` : ''}<button class="${W === 'sau' ? 'on' : ''}" data-k="sau">Tuần sau (${dm(sau[0])}–${dm(sau[6])})</button></div>
       <p class="mut sm">Tự chọn giờ chạy: ca sáng <b>7h–18h</b> · ca chiều <b>14h30–18h</b> · chạy ≥ 20 phút, ≤ 20 km/h · nộp tối thiểu 5 ảnh / clip ≤ 5 giây. Mỗi bạn ${it}–${nh} lượt/tuần.</p>
-      ${X.loi.length ? `<div class="note warn">⚠️ ${X.loi.length > 6 ? 'Nhiều ngày chưa có lịch làm việc / thiếu người – cập nhật lịch tuần trước khi xếp' : X.loi.map(esc).join(' · ') + ' – đợt thiếu người sẽ bỏ bớt'}.</div>` : ''}
-      ${days.map(d => `<div class="rsd"><div class="rsd-n">${esc(dayLabel(d))}</div><div class="rsd-g">${(X.out[d] || []).map(x => `<div class="rsd-c"><b>${x.ca === 'sang' ? 'Sáng' : 'Chiều'}</b> <span class="rsd-r">${x.r.id}</span><br><small>${x.doi.map(s => esc(s.ngan)).join(' + ')}</small></div>`).join('') || '<span class="mut sm">Chưa có lịch làm việc</span>'}</div></div>`).join('')}
-      <div class="row2" style="margin-top:10px"><button class="btn ghost" id="rsx">🔀 Xếp lại ngẫu nhiên</button><button class="btn" id="rsc">✅ Chốt & gửi NV</button></div>`; };
+      ${X.loi.length ? `<div class="note warn">⚠️ ${X.loi.length > 6 ? 'Nhiều ngày chưa có lịch làm việc / thiếu người – cập nhật lịch tuần trước khi xếp' : X.loi.map(esc).join(' · ')}.</div>` : ''}
+      ${days.map(d => `<div class="rsd"><div class="rsd-n">${esc(dayLabel(d))}</div><div class="rsd-g">${cu.filter(x => x.d === d).map(x => `<div class="rsd-c" style="opacity:.6"><b>${x.ca === 'sang' ? 'Sáng' : 'Chiều'}</b> <span class="rsd-r">${esc(x.rid || '')}</span> ✓ đã giao<br><small>${x.ids.map(i => esc(nameOf(i))).join(' + ')}</small></div>`).join('') + (X.out[d] || []).map(x => `<div class="rsd-c"><b>${x.ca === 'sang' ? 'Sáng' : 'Chiều'}</b> <span class="rsd-r">${x.r.id}</span><br><small>${x.doi.map(s => esc(s.ngan)).join(' + ')}</small></div>`).join('') || '<span class="mut sm">Chưa có lịch làm việc</span>'}</div></div>`).join('')}
+      ${them ? `<div class="row2" style="margin-top:10px"><button class="btn ghost" id="rsx">🔀 Xếp lại ngẫu nhiên</button><button class="btn" id="rsc">✅ Giao ${them} đợt & gửi NV</button></div>` : X.loi.length ? '' : `<div class="note">✅ Các ngày này đã giao đủ ${RS_NGAY} đợt, không cần xếp thêm.</div>`}`; };
   ve();
   box.onclick = async e => { const kk = e.target.closest('[data-k]'); if (kk) { W = kk.dataset.k; X = null; return ve(); }
     if (e.target.closest('#rsx')) { X = null; return ve(); }
     const c = e.target.closest('#rsc'); if (!c) return;
     const L = Object.entries(X.out).flatMap(([d, a]) => a.map(x => ({ d, ...x })));
     if (!L.length) return toast('Chưa có đợt nào để giao', 'err');
-    if (!await confirmBox(`Giao ${L.length} đợt roadshow (${L.length * 2} việc) và báo nhân viên?`, 'Chốt & gửi')) return;
+    if (!await confirmBox(`Giao ${L.length} đợt roadshow (${L.flatMap(x => x.doi).length} việc) và báo nhân viên?`, 'Chốt & gửi')) return;
     c.disabled = true; let n = 0;
     for (const x of L) { c.textContent = `Đang giao ${++n}/${L.length}…`;
       const ban = x.doi.map(s => s.ngan).join(' + ');
-      try { await api.assign({ title: `Roadshow ${RS_TEN[x.ca]} · ${RS_KHUNG[x.ca]} · ${x.r.id}`, icon: '🏍', cat: 'roadshow', ref: x.r.id, staff: x.doi.map(s => s.id), days: [x.d], open_hm: x.gio, due_hm: '18:00', proof: 'photo', min_photos: 5, max_photos: 10, cap: '1', link: x.r.gm,
-        note: `Tuyến ${x.r.id} · ${x.r.n}\n👥 Đi chung tuyến: ${ban} (mỗi bạn 1 xe)\n🎒 Chuẩn bị: 1 bảng địa chỉ siêu thị Tết · 1 bảng khuyến mãi Tết · loa · đồ người xanh.\n🕒 Tự chọn giờ chạy trong khung ${RS_KHUNG[x.ca]}, nộp ảnh trước 18h.\n⏱ Chạy tối thiểu 20 phút, tốc độ ≤ 20 km/h, len thêm các kiệt quanh trục chính.\n📷 Nộp tối thiểu 5 ảnh hoặc clip ≤ 5 giây (tối đa 10), đủ 2 loại: ảnh Strava (thời gian + km + bản đồ) và ảnh / clip đang di chuyển. 1 bạn nộp là cả đôi xong.` }); }
+      try { await api.assign({ title: `Roadshow ${RS_TEN[x.ca]} · ${RS_KHUNG[x.ca]} · ${x.r.id}`, icon: '🏍', cat: 'roadshow', ref: x.r.id, staff: x.doi.map(s => s.id), days: [x.d], open_hm: x.gio, due_hm: '18:00', proof: 'photo', min_photos: 5, max_photos: 10, ...(x.doi.length > 1 ? { cap: '1' } : {}), link: x.r.gm,
+        note: `Tuyến ${x.r.id} · ${x.r.n}\n${x.doi.length > 1 ? `👥 Đi chung tuyến: ${ban} (mỗi bạn 1 xe)` : `👤 Chạy 1 mình: ${ban}`}\n🎒 Chuẩn bị: 1 bảng địa chỉ siêu thị Tết · 1 bảng khuyến mãi Tết · loa · đồ người xanh.\n🕒 Tự chọn giờ chạy trong khung ${RS_KHUNG[x.ca]}, nộp ảnh trước 18h.\n⏱ Chạy tối thiểu 20 phút, tốc độ ≤ 20 km/h, len thêm các kiệt quanh trục chính.\n📷 Nộp tối thiểu 5 ảnh hoặc clip ≤ 5 giây (tối đa 10), đủ 2 loại: ảnh Strava (thời gian + km + bản đồ) và ảnh / clip đang di chuyển.${x.doi.length > 1 ? ' 1 bạn nộp là cả đôi xong.' : ''}` }); }
       catch (er) { toast(`Đợt ${dm(x.d)} ${RS_TEN[x.ca]}: ${errMsg(er)}`, 'err'); } }
     toast(`Đã giao ${L.length} đợt roadshow`, 'ok'); sh.close(); after && after(); };
 }

@@ -14,6 +14,12 @@ import { luoiCard, luoiTao } from '../luoi.js';
 
 const baiCard = L => { if (!L) return ''; const g = L.filter(b => b.status === 'giu').length, d = dangShare(L).length;
   return `<button class="note bs-qc" data-go="bai"><span>📣 <b>Bài share Facebook</b> · ${d} bài NV đang share${g ? ` · <b class="low-t">⚠️ ${g} bài chờ duyệt</b>` : ''}</span><b>›</b></button>`; };
+/* 🏍 31/12 (Kha): từ 1/1 mỗi ngày đủ 4 đợt roadshow, mỗi đợt 1 hình Strava → đếm đợt đã giao / đã nộp, thiếu thì báo đỏ */
+const RS_NGAY = 4;
+const rsCard = (jobs, t) => { if (t < '2027-01-01') return '';
+  const G = {}; jobs.filter(j => j.cat === 'roadshow' && j.status !== 'off').forEach(j => (G[j.grp || j.id] ||= []).push(j));
+  const D = Object.values(G), xong = D.filter(L => L.some(j => j.status === 'done')).length, thieu = RS_NGAY - D.length, cho = D.filter(L => !L.some(j => j.status === 'done')).map(L => L.map(j => nameOf(j.staff_id)).join(' + '));
+  return `<button class="note bs-qc" data-go="giao/rs"><span>🏍 <b>Roadshow hôm nay</b> · ${xong}/${RS_NGAY} đợt đã nộp${thieu > 0 ? ` · <b class="low-t">⚠️ Mới giao ${D.length}/${RS_NGAY} đợt, bấm để giao thêm</b>` : cho.length ? ` · <b class="${vnHM(new Date().toISOString()) >= '16:30' ? 'low-t' : ''}">Chờ: ${esc(cho.join(', '))}</b>` : ' ✅'}</span><b>›</b></button>`; };
 /* việc giao riêng (cam kết số…): gom theo từng NV, bấm để mở */
 const riengNV = list => { const by = {}; list.forEach(j => (by[j.staff_id] ||= []).push(j));
   return Object.entries(by).sort((a, b) => S.staff.findIndex(x => x.id === a[0]) - S.staff.findIndex(x => x.id === b[0])).map(([id, L]) => {
@@ -85,6 +91,7 @@ export async function render(v) {
   const cuaToi = sortJobs(jobs.filter(j => j.staff_id === S.me.id && j.status === 'todo' && new Date(j.open_at) <= Date.now()));
   h += congNoCard(S.kv.congno, t, jobs);
   h += tuKiemCard(S.kv.tukiem);
+  h += rsCard(jobs, t);
   h += luoiCard(jobs);
   if (cuaToi.length) h += card('Việc của anh', `<div class="jobs">${cuaToi.map(j => jobCard(j)).join('')}</div>`, 'g', `Còn ${cuaToi.length}`);
   // thứ tự: số nóng → cần duyệt → việc đang mở → trợ lý AI → bài share, vinh danh, trễ, sinh nhật
