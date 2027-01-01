@@ -1,19 +1,21 @@
 /* 📋 Giao việc (QL): Hôm nay · Giao mới · Roadshow · Việc cố định · Thống kê */
 import { api } from '../api.js';
 import { S, workers, nameOf } from '../state.js';
-import { esc, fmt, vnDate, addDays, dm, dayLabel, DOW, seg, card, empty, toast, errMsg, sheet, confirmBox, avatar, pct, cls } from '../ui.js';
+import { laQC } from '../qc.js';
+import { zoom, esc, fmt, vnDate, addDays, dm, dayLabel, DOW, seg, card, empty, toast, errMsg, sheet, confirmBox, avatar, pct, cls } from '../ui.js';
 import { stateOf, openSubmit, sortJobs, trungMau } from '../jobs.js';
 import { go } from '../app.js';
 import { RS, RS_NAM } from '../roadshow-routes.js';
 import { shiftOf, weekDays } from '../state.js';
 
 let TAB = 'hom', DAY = null;
-export async function render(v, [sub]) {
-  if (sub === 'toroi') sub = 'rs'; TAB = sub || (['hom', 'mau'].includes(TAB) ? TAB : 'hom'); DAY ||= vnDate(); const phu = { new: 'Giao việc mới', rs: 'Lịch roadshow', tk: 'Thống kê việc' }[TAB];
+export async function render(v, [sub, them]) {
+  if (sub === 'toroi') sub = 'rs'; TAB = sub || (['hom', 'mau'].includes(TAB) ? TAB : 'hom'); DAY ||= vnDate(); const phu = { new: 'Giao việc mới', rs: 'Lịch roadshow', qc: 'Quảng cáo có phí', tk: 'Thống kê việc' }[TAB];
   v.innerHTML = (phu ? `<div data-seg="gv" class="gv-b"><button data-v="hom">‹ Theo ngày</button><b>${phu}</b></div>` : seg('gv', [['hom', 'Theo ngày'], ['mau', 'Việc cố định']], TAB)) + '<div id="gvv"></div>';
   v.querySelector('[data-seg="gv"]').onclick = e => { const b = e.target.closest('button'); if (b) { TAB = b.dataset.v; history.replaceState(null, '', '#giao/' + TAB); render(v, []); } };
   const w = v.querySelector('#gvv');
-  await ({ hom, new: form, rs: roadshow, mau, tk })[TAB](w);
+  if (TAB === 'new') return form(w, them === 'qc' ? PRESET.quangcao : {});
+  await ({ hom, rs: roadshow, qc: quangcao, mau, tk })[TAB](w);
 }
 
 /* ---------- bảng hôm nay: từng NV, chip từng việc ---------- */
@@ -34,9 +36,10 @@ async function hom(w) {
 }
 
 /* ---------- giao việc mới ---------- */
-const ICONS = ['📌', '🧹', '📣', '📄', '🏃', '📦', '🎯', '📸', '🛒', '📞'];
+const ICONS = ['📌', '🧹', '📣', '📄', '🏃', '📦', '🎯', '📸', '🛒', '📞', '📢'];
 const PRESET = {
   kiemke: { title: 'Kiểm kê', icon: '📦', note: '', due: '17:00' },
+  quangcao: { title: 'Quảng cáo có phí', icon: '📢', cat: 'quangcao', note: 'Chụp màn hình kết quả quảng cáo trong ngày, thấy rõ tên bài, số tiền đã chi và kết quả.', due: '21:00' },
 };
 const quaHan = (day, hm) => day === vnDate() && new Date(day + 'T' + hm + ':00+07:00') < new Date();
 async function form(w, pre = {}) {
@@ -54,17 +57,19 @@ async function form(w, pre = {}) {
     <label class="fl">Cách báo cáo</label>
     <div class="seg sm" id="fp"><button class="on" data-v="photo">📷 Nộp ảnh</button><button data-v="tick">☑️ Bấm xong</button></div>
     <p id="fpn" class="mut sm">Nhân viên nộp ít nhất 1 ảnh.</p>
+    <p id="fqc" class="note" hidden>📁 Ảnh nộp tự lưu vào thư mục <b>Quảng cáo có phí</b>, chia theo nhân viên / tháng / ngày.</p>
     <label class="fl">Hướng dẫn</label><textarea id="fn" rows="3" placeholder="Làm gì, ở đâu, chụp ảnh thế nào">${esc(pre.note || '')}</textarea>
     <label class="fl">Link (tuỳ chọn)</label><input id="fl" value="${esc(pre.link || '')}" placeholder="https://…">
     <button class="btn wide" id="fs">Giao việc & báo ngay</button>
     <p class="mut sm c">NV được giao nhận thông báo ngay trên điện thoại, nhắc khi còn 30 phút và báo khi trễ hạn.</p></div></section>`;
   let icon = pre.icon || '📌', proof = 'photo';
-  const box = w.querySelector('.pick-ppl');
+  const box = w.querySelector('.pick-ppl'), laQc = () => pre.cat === 'quangcao' || laQC(w.querySelector('#ft').value);
+  const veQc = () => { w.querySelector('#fqc').hidden = !(proof === 'photo' && laQc()); }; veQc(); w.querySelector('#ft').addEventListener('input', veQc);
   w.onclick = e => {
-    const p = e.target.closest('[data-pre]'); if (p) { const x = PRESET[p.dataset.pre]; return form(w, { staff: [...box.querySelectorAll('input:checked')].map(i => i.value), day: w.querySelector('#fd').value, title: x.title, icon: x.icon, note: x.note, min: x.min, max: x.max, due: x.due }); }
+    const p = e.target.closest('[data-pre]'); if (p) { const x = PRESET[p.dataset.pre]; return form(w, { staff: [...box.querySelectorAll('input:checked')].map(i => i.value), day: w.querySelector('#fd').value, title: x.title, icon: x.icon, cat: x.cat, note: x.note, min: x.min, max: x.max, due: x.due }); }
     const ic = e.target.closest('[data-ic]'); if (ic) { icon = ic.dataset.ic; w.querySelectorAll('[data-ic]').forEach(b => b.classList.toggle('on', b === ic)); }
     const a = e.target.closest('[data-all]'); if (a) box.querySelectorAll('input').forEach(i => { const s = ppl.find(x => x.id === i.value); i.checked = a.dataset.all === 'all' || s.role === a.dataset.all; });
-    const pv = e.target.closest('#fp button'); if (pv) { proof = pv.dataset.v; w.querySelectorAll('#fp button').forEach(b => b.classList.toggle('on', b === pv)); w.querySelector('#fpn').hidden = proof !== 'photo'; }
+    const pv = e.target.closest('#fp button'); if (pv) { proof = pv.dataset.v; w.querySelectorAll('#fp button').forEach(b => b.classList.toggle('on', b === pv)); w.querySelector('#fpn').hidden = proof !== 'photo'; veQc(); }
   };
   w.querySelector('#fe').addEventListener('change', () => { const e2 = w.querySelector('#fe').value; w.querySelector('#fdw').hidden = !(e2 && e2 > w.querySelector('#fd').value); });
   w.querySelector('#fs').onclick = async ev => { const nut = ev.currentTarget;
@@ -74,7 +79,7 @@ async function form(w, pre = {}) {
     const days = []; for (let d = d0; d && d <= (lap ? d1 : d0) && days.length < 31; d = addDays(d, 1)) if (!lap || dw.has(thu(d))) days.push(d);
     const p = { title: w.querySelector('#ft').value.trim(), icon, staff, days, open_hm: w.querySelector('#fo').value, due_hm: w.querySelector('#fh').value || '21:00', proof,
       min_photos: proof === 'photo' ? 1 : 0, max_photos: proof === 'photo' ? 20 : 0,
-      note: w.querySelector('#fn').value.trim(), link: w.querySelector('#fl').value.trim(), cat: icon === '🏃' ? 'roadshow' : 'khac' };
+      note: w.querySelector('#fn').value.trim(), link: w.querySelector('#fl').value.trim(), cat: laQc() ? 'quangcao' : icon === '🏃' ? 'roadshow' : 'khac' };
     if (!p.title) return toast('Nhập tên việc', 'err'); if (!staff.length) return toast('Chọn người làm', 'err'); if (!days.length) return toast('Chọn ngày', 'err');
     if (quaHan(d0, p.due_hm)) return toast('Hạn ' + p.due_hm + ' hôm nay đã qua, chọn giờ khác', 'err');
     nut.disabled = true; const tr = trungMau(p.title, await api.templates().catch(() => []));
@@ -98,6 +103,40 @@ async function roadshow(w) {
     const st = e.target.closest('[data-st]'); if (st) { const ol = st.closest('.rs').querySelector('ol'); ol.hidden = !ol.hidden; return; }
     if (e.target.closest('#rsw')) return rsTuan(() => roadshow(w)).catch(er => toast(errMsg(er), 'err'));
   };
+}
+
+/* ---------- 📢 quảng cáo có phí: xem lại theo tháng, gom theo nhân viên hoặc theo ngày (ảnh gốc nằm ở Drive) ---------- */
+let QT = null, QK = 'nv', QN = '';
+const thangKe = (t, n) => { const d = new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+/* việc chung ca: cả nhóm cùng 1 bộ ảnh → chỉ giữ 1 dòng, tính cho người nộp (giống thư mục Drive) */
+export function gomQC(jobs, laNV) { const seen = new Set(), out = [];
+  for (const j of jobs) { if (j.status === 'off') continue; if (j.grp) { if (seen.has(j.grp)) continue; seen.add(j.grp); }
+    out.push({ ...j, nv: j.grp && j.done_by && laNV(j.done_by) ? j.done_by : j.staff_id }); }
+  return out; }
+async function quangcao(w) {
+  QT ||= vnDate().slice(0, 7);
+  const [jobs, all] = await Promise.all([api.jobsBy({ from: QT + '-01', cat: 'quangcao' }), api.staffAll()]);
+  const ng = id => all.find(s => s.id === id), L = gomQC(jobs.filter(j => j.day.slice(0, 7) === QT), id => !!ng(id));
+  const nvs = [...new Set(L.map(j => j.nv))]; if (!nvs.includes(QN)) QN = '';
+  const X = L.filter(j => !QN || j.nv === QN), xong = X.filter(j => j.status === 'done'), anh = xong.reduce((a, j) => a + (j.photos || []).length, 0);
+  const nho = u => /lh3\.googleusercontent\.com\/d\/[^=?/]+$/.test(u) ? u + '=w240' : u, ten = id => ng(id)?.ngan || nameOf(id);
+  const dong = j => { const st = stateOf(j); return `<div class="qc-r"><div class="qc-h"><b>${QK === 'nv' ? dayLabel(j.day) : esc(ten(j.nv))}</b><span class="qc-t">${esc(j.title)}</span><span class="chip ${st.c}">${esc(st.t)}</span></div>
+    ${j.done_note ? `<div class="qc-n">📝 ${esc(j.done_note).replace(/\n/g, '<br>')}</div>` : ''}
+    ${(j.photos || []).length ? `<div class="thumbs">${j.photos.map(p => p.v ? `<a class="th-clip" href="${esc(p.u)}" target="_blank" rel="noopener">🎬 Clip</a>` : `<img src="${esc(nho(p.u))}" data-z="${esc(p.u)}" alt="Ảnh quảng cáo" loading="lazy">`).join('')}</div>` : ''}</div>`; };
+  const G = {}; X.forEach(j => (G[QK === 'nv' ? j.nv : j.day] ||= []).push(j));
+  const khoa = Object.keys(G).sort((a, b) => QK === 'nv' ? ten(a).localeCompare(ten(b), 'vi') : b.localeCompare(a)), dr = S.settings.QC_DRIVE;
+  w.innerHTML = `<div class="row2" style="margin-bottom:12px"><button class="btn" data-qm>➕ Giao việc</button>${dr ? `<a class="btn ghost" href="${esc(dr)}" target="_blank" rel="noopener">📁 Mở Drive ↗</a>` : '<span></span>'}</div>
+    <div class="dnav"><button data-qt="-1" aria-label="Tháng trước">‹</button><b>Tháng ${QT.slice(5)}/${QT.slice(0, 4)}</b><button data-qt="1" aria-label="Tháng sau">›</button></div>
+    <div class="seg sm" id="qk"><button class="${QK === 'nv' ? 'on' : ''}" data-k="nv">👤 Theo nhân viên</button><button class="${QK === 'ngay' ? 'on' : ''}" data-k="ngay">📅 Theo ngày</button></div>
+    ${nvs.length > 1 ? `<div class="chips qc-c">${[['', 'Tất cả'], ...nvs.map(id => [id, ten(id)]).sort((a, b) => a[1].localeCompare(b[1], 'vi'))].map(([id, t]) => `<button class="chip-b ${id === QN ? 'on' : ''}" data-qn="${esc(id)}">${esc(t)}</button>`).join('')}</div>` : ''}
+    ${X.length ? `<p class="mut sm">Đã nộp <b>${xong.length}/${X.length}</b> việc · <b>${anh}</b> ảnh. Chạm ảnh để phóng to.</p>` : ''}
+    ${khoa.map(k => `<section class="card pr"><div class="pr-h">${QK === 'nv' ? avatar(ten(k), k) + `<b>${esc(ng(k)?.ten || ten(k))}</b>` : `<b>${dayLabel(k)}</b>`}<small>${G[k].filter(j => j.status === 'done').length}/${G[k].length} đã nộp</small></div>
+      ${G[k].sort((a, b) => b.day.localeCompare(a.day) || ten(a.nv).localeCompare(ten(b.nv), 'vi')).map(dong).join('')}</section>`).join('') || empty('Tháng này chưa giao việc quảng cáo có phí')}`;
+  w.onclick = e => { const z = e.target.closest('[data-z]'); if (z) return zoom(z.dataset.z);
+    if (e.target.closest('[data-qm]')) return go('giao/new/qc');
+    const t = e.target.closest('[data-qt]'), k = e.target.closest('[data-k]'), n = e.target.closest('[data-qn]'); if (!t && !k && !n) return;
+    if (t) QT = thangKe(QT, +t.dataset.qt); if (k) QK = k.dataset.k; if (n) QN = n.dataset.qn;
+    quangcao(w).catch(er => toast(errMsg(er), 'err')); };
 }
 
 /* ---------- việc lặp lại ---------- */

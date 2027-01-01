@@ -29,7 +29,7 @@ async function render0(v) {
     <button class="btn wide" id="gs">📋 Chép mã Apps Script</button><pre class="code" id="code" hidden></pre>
     <label class="fl">URL ứng dụng web (…/exec)</label><input id="du" value="${esc(drive)}" placeholder="https://script.google.com/macros/s/…/exec">
     <button class="btn wide ghost" id="ds">Lưu URL</button>
-    <p class="mut sm">Ảnh lưu: share bài / vệ sinh → <b>Pic_DiemDanh4543 / tháng / ngày / Share bài | Vệ sinh</b> · Tờ rơi, roadshow → <b>Ảnh Tờ rơi & Roadshow 4543 / tháng / …</b> · Việc khác → <b>Ảnh công việc 4543 / Mã - Tên NV / Tên việc</b>. Chưa nối thì ảnh tạm lưu trên Supabase.</p></details>`, 'g')
+    <p class="mut sm">Ảnh lưu: share bài / vệ sinh → <b>Pic_DiemDanh4543 / tháng / ngày / Share bài | Vệ sinh</b> · Tờ rơi, roadshow → <b>Ảnh Tờ rơi & Roadshow 4543 / tháng / …</b> · Quảng cáo có phí → <b>Quảng cáo có phí 4543 / Mã - Tên NV / tháng / ngày</b> · Việc khác → <b>Ảnh công việc 4543 / Mã - Tên NV / Tên việc</b>. Chưa nối thì ảnh tạm lưu trên Supabase.</p></details>`, 'g')
   + card('2 · AI kiểm ảnh (Gemini)', `<p>AI xem ảnh các việc cố định có đúng việc không. Ảnh sai → báo anh và người nộp, anh bấm <b>✅ Ảnh đúng</b> hoặc <b>↩️ Bắt nộp lại</b>.</p>
     <div class="kp ${ps.GEMINI_KEY ? 'ok' : 'low'}"><div class="l">Khoá Gemini</div><div class="v sm">${ps.GEMINI_KEY ? 'Đã có' : 'Chưa có'}${tick ? ' · Máy chủ chạy ' + when(tick) : ''}</div></div>
     <details class="kt"><summary>Đổi khoá</summary><label class="fl">Dán khoá Gemini (lấy ở aistudio.google.com → Get API key, hoặc khoá đang dùng cho web Dữ Liệu 4543)</label>
@@ -126,6 +126,8 @@ function folderOf_(m) {
     return sub_(sub_(sub_(DriveApp.getFolderById(TR_ROOT), ym), 'Tờ rơi'), safe_(dm + ' ' + (m.r || m.t) + ' - ' + m.ngan));
   if (m.c === 'roadshow')                            // … / 2026-12 / Roadshow
     return sub_(sub_(DriveApp.getFolderById(TR_ROOT), ym), 'Roadshow');
+  if (m.c === 'quangcao')                            // Quảng cáo có phí 4543 / <mã> - <họ tên> / 2027-01 / 2027-01-05
+    return sub_(sub_(sub_(sub_(DriveApp.getFolderById(DD_ROOT).getParents().next(), 'Quảng cáo có phí 4543'), safe_(m.ma + ' - ' + m.ten)), ym), m.d);
   const root = sub_(DriveApp.getFolderById(DD_ROOT).getParents().next(), CV_ROOT);   // Ảnh công việc 4543 / <mã> - <họ tên> / <tên việc>
   return sub_(sub_(root, safe_(m.ma + ' - ' + m.ten)), safe_(m.t));
 }

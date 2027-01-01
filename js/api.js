@@ -2,6 +2,7 @@
 import { SUPABASE_URL, SUPABASE_ANON, QL_LOGIN, TRE_TU } from './config.js';
 export const treTu = (t = vnDate()) => { const m = t.slice(0, 8) + '01'; return m > TRE_TU ? m : TRE_TU; };
 import { fold, vnDate, addDays, compress } from './ui.js';
+import { ganQC } from './qc.js';
 
 const DEMO = new URLSearchParams(location.search).has('demo') || SUPABASE_URL.startsWith('__');
 export const isDemo = DEMO;
@@ -163,7 +164,7 @@ async function real() {
     async bbList(from) { return chk(await sb.from('bb_luu').select('*').eq('from_d', from).order('at')); },
     async dayOff(on, day) { chk(await sb.rpc('day_off', { p_day: day || null, p_on: on })); },
     async isOff(day) { return !!chk(await sb.from('day_offs').select('day').eq('staff_id', ME.id).eq('day', day)).length; },
-    async assign(p) { const r = chk(await sb.rpc('job_assign', { p })); api.notify(r.batch).catch(() => {}); return r; },
+    async assign(p) { const r = chk(await sb.rpc('job_assign', { p: ganQC(p) })); api.notify(r.batch).catch(() => {}); return r; },
     async notify(batch) { return sb.functions.invoke('push', { body: { mode: 'notify', batch } }); },
     async updateJob(id, patch, grp) { chk(grp ? await sb.from('jobs').update(patch).eq('grp', grp) : await sb.from('jobs').update(patch).eq('id', id)); },
     async setSetting(key, val) { chk(await sb.from('settings').upsert({ key, val, updated_at: new Date().toISOString() })); },
@@ -189,7 +190,7 @@ async function real() {
       if (j.template_id) q = q.eq('template_id', j.template_id); else { q = q.is('template_id', null).eq('title', j.title); if (!all) q = q.eq('staff_id', j.staff_id); }
       const r = chk(await q.select('id')); if (j.template_id) chk(await sb.from('job_templates').update({ active: false }).eq('id', j.template_id)); return r.length; },
     async templates() { return chk(await sb.from('job_templates').select('*').order('sort')); },
-    async saveTemplate(t) { const { id, ...rest } = t; if (id) { const r = chk(await sb.from('job_templates').update(rest).eq('id', id).select('id')); if (!r || !r.length) throw new Error('Không tìm thấy việc cố định #' + id); } else chk(await sb.from('job_templates').insert(rest)); },
+    async saveTemplate(t) { const { id, ...rest } = ganQC(t); if (id) { const r = chk(await sb.from('job_templates').update(rest).eq('id', id).select('id')); if (!r || !r.length) throw new Error('Không tìm thấy việc cố định #' + id); } else chk(await sb.from('job_templates').insert(rest)); },
     async deleteTemplate(id) { chk(await sb.from('job_templates').delete().eq('id', id)); },
     async routes() { return chk(await sb.from('routes').select('*').eq('active', true).order('km')); },
     async sinhNhat() { return chk(await sb.rpc('sinh_nhat')) || []; },
@@ -425,7 +426,7 @@ async function demo() {
     },
     async dayOff(on, day = today) { if (on) OFF.add(ME.id + day); else OFF.delete(ME.id + day); J.filter(j => j.staff_id === ME.id && j.day === day && j.template_id).forEach(j => { if (on && j.status === 'todo') { j.status = 'off'; j.off_reason = 'Nghỉ'; } if (!on && j.off_reason === 'Nghỉ') { j.status = 'todo'; j.off_reason = null; } }); },
     async isOff(day = today) { return OFF.has(ME.id + day); },
-    async assign(p) { const b = uid(); for (const s of p.staff) for (const d of p.days) J.push({ id: seq++, title: p.title, icon: p.icon || '📌', cat: p.cat || 'khac', staff_id: s, day: d, open_at: ts(d, p.open_hm || '00:00'), due_at: ts(d, p.due_hm || '21:30'), proof: p.proof || 'photo', min_photos: +p.min_photos || 1, max_photos: +p.max_photos || 5, note: p.note, link: p.link, route_id: p.route_id, ref: p.ref, nhom: p.cat === 'toroi' ? 'Tờ rơi' : p.cat === 'roadshow' ? 'Roadshow' : 'Việc được giao', status: 'todo', photos: [], batch: b, grp: p.cap ? 'cap:' + b : null });
+    async assign(p) { p = ganQC(p); const b = uid(); for (const s of p.staff) for (const d of p.days) J.push({ id: seq++, title: p.title, icon: p.icon || '📌', cat: p.cat || 'khac', staff_id: s, day: d, open_at: ts(d, p.open_hm || '00:00'), due_at: ts(d, p.due_hm || '21:30'), proof: p.proof || 'photo', min_photos: +p.min_photos || 1, max_photos: +p.max_photos || 5, note: p.note, link: p.link, route_id: p.route_id, ref: p.ref, nhom: p.cat === 'toroi' ? 'Tờ rơi' : p.cat === 'roadshow' ? 'Roadshow' : 'Việc được giao', status: 'todo', photos: [], batch: b, grp: p.cap ? 'cap:' + b : null });
       if (p.route_id) { /* demo: đánh dấu khi xong */ } return { batch: b, n: p.staff.length * p.days.length }; },
     async notify() { }, async updateJob(id, patch, grp) { J.filter(j => grp ? j.grp === grp : j.id === id).forEach(j => Object.assign(j, patch)); }, async huyTuNay(j, all, ly) { const L = J.filter(x => x.day >= j.day && x.status === 'todo' && (j.template_id ? x.template_id === j.template_id : !x.template_id && x.title === j.title && (all || x.staff_id === j.staff_id))); L.forEach(x => { x.status = 'off'; x.off_reason = ly; }); return L.length; }, async deleteJob(id) { J = J.filter(j => j.id !== id); },
     async setSetting() { }, async setPrivate() { }, async privateStatus() { return { GEMINI_KEY: false, APIFY_TOKEN: true, APIFY_TOKEN_2: false, FB_PAGE_TOKEN: false }; },
