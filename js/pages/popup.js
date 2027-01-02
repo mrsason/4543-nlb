@@ -3,6 +3,7 @@
 import { api } from '../api.js';
 import { esc, fmt, fold, seg, toast, errMsg, empty } from '../ui.js';
 import { toB64 } from '../so-nhap.js';
+import { tramChu, theoDoi } from '../inquay.js';
 
 const LS = 'dmx4543-popup';
 const D = { title: 'GIÁ SỐC CUỐI TUẦN', time: '', store: 'Điện Máy Xanh 251 Nguyễn Lương Bằng', size: 'a5', mau: 'trang', items: [] };
@@ -196,9 +197,6 @@ async function taoTrang(onStep) {
     g.putImageData(d, 0, 0); pages.push(c.toDataURL('image/jpeg', 0.82).split(',')[1]); }
   return { pages, n: list.length, a6 };
 }
-const tramChu = t => { const on = (t?.tram || []).filter(x => x.tt === 'ok'), loi = (t?.tram || []).filter(x => x.tt !== 'ok');
-  return on.length ? `🟢 Trạm in sẵn sàng: <b>${esc(on.map(x => x.ten).join(', '))}</b> · ${esc(on[0].may || '')}`
-    : loi.length ? `🟠 Trạm in <b>${esc(loi[0].ten)}</b> đang báo: ${esc(loi[0].tt || 'lỗi')}` : '🔴 Chưa có trạm in nào bật – lệnh sẽ chờ đến khi máy thu ngân mở, hoặc bấm Xuất PDF'; };
 async function tramTT(v) { const el = v.querySelector('#ptram'); if (!el) return; try { el.innerHTML = tramChu(await api.inTt(null)); } catch (e) { el.textContent = ''; } }
 async function inQuay(v, btn) {
   const out = btn.parentElement, goc = btn.textContent; btn.disabled = true;
@@ -208,17 +206,8 @@ async function inQuay(v, btn) {
     const ten = (P.items.find(i => i.on)?.ten || 'Popup').slice(0, 50);
     const r = await api.inGui(`${n} popup ${P.size.toUpperCase()} · ${ten}`, pages);
     btn.textContent = goc; btn.disabled = false;
-    out.querySelector('.pp-ok')?.remove(); const box = document.createElement('div'); box.className = 'pp-ok pp-stt'; out.appendChild(box);
-    const ve = s => { const st = s.status, tr = tramChu(s);
-      box.innerHTML = st === 'xong' ? `<b>✅ Đã in xong ${s.so_trang || pages.length} tờ A4</b> tại ${esc(s.tram_in || '')} · ${esc(s.may_in || '')}<br><span class="mut sm">Ra máy in thu ngân lấy giấy, cắt theo nét đứt.</span>`
-        : st === 'loi' ? `<b>❌ Máy in báo lỗi:</b> ${esc(s.loi || '')}<br><span class="mut sm">Kiểm giấy / máy in rồi bấm "In tại quầy" lại, hoặc Xuất PDF.</span>`
-        : st === 'dang' ? `<b>🖨️ Đang in…</b> ${esc(s.tram_in || '')}` : `<b>⏳ Đang chờ in</b>${s.truoc ? ` · còn ${s.truoc} lệnh trước` : ''}<br><span class="mut sm">${tr}</span>`;
-      box.classList.toggle('err', st === 'loi'); };
-    ve(r); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    const t0 = Date.now(); let s = r;
-    while (!['xong', 'loi', 'mat'].includes(s.status) && Date.now() - t0 < 6 * 60e3 && document.body.contains(box)) {
-      await new Promise(ok => setTimeout(ok, 3000)); try { s = await api.inTt(r.id); ve(s); } catch (e) { /* mạng chập chờn: thử lại */ } }
-    if (s.status === 'xong') { P.xong = Date.now(); save(); toast('Đã in xong', 'ok'); }
+    const st = await theoDoi(out, r, pages.length, 'Ra máy in thu ngân lấy giấy, cắt theo nét đứt.');
+    if (st === 'xong') { P.xong = Date.now(); save(); toast('Đã in xong', 'ok'); }
   } catch (e) { toast(errMsg(e), 'err'); btn.textContent = goc; btn.disabled = false; }
 }
 

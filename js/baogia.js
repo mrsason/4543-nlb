@@ -7,7 +7,7 @@ const fmt = tien;
 /* thư viện chỉ tải khi cần */
 const LIB = { XLSX: ['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', 'bộ đọc Excel'], JSZip: ['https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', 'bộ đọc hình'],
   ExcelJS: ['https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js', 'bộ tạo Excel'], jspdf: ['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'bộ tạo PDF'] }, LP = {};
-const lib = k => window[k] ? Promise.resolve(window[k]) : LP[k] ||= new Promise((ok, no) => { const e = document.createElement('script'); e.src = LIB[k][0]; e.onload = () => ok(window[k]);
+export const lib = k => window[k] ? Promise.resolve(window[k]) : LP[k] ||= new Promise((ok, no) => { const e = document.createElement('script'); e.src = LIB[k][0]; e.onload = () => ok(window[k]);
   e.onerror = () => { delete LP[k]; e.remove(); no(new Error('Không tải được ' + LIB[k][1] + ', kiểm tra mạng rồi thử lại')); }; document.head.appendChild(e); });
 export const LOGO_URL = new URL('../icons/bao-gia-logo.png', import.meta.url).href;
 let LOGO = '';
