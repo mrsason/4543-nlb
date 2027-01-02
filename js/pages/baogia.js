@@ -74,16 +74,15 @@ function capNhat() {
     <button data-md="unit" aria-pressed="${B.mode === 'unit'}"><b>Giá 1 cái</b>${x ? `<small>${x.q} cái thành ${G.tien(x.p * x.q)}đ</small>` : ''}</button>
     <button data-md="total" aria-pressed="${B.mode === 'total'}"><b>Giá tổng</b>${x ? `<small>mỗi cái ${G.tien(x.p / x.q)}đ</small>` : ''}</button></div>
     ${x ? `<small class="mut">Ví dụ: ${esc(x.n)}, số lượng ${x.q}, giá ghi ${G.tien(x.p)}đ</small>` : ''}</div>`;
-  const so = biet && Number.isFinite(G.tong(B)), vat = (k, t, n) => `<button data-vat="${k}" aria-pressed="${G.chuaVat(B) === (k === 'chua')}"><b>${t}</b><small>${n}</small></button>`;
-  q('#bg-vat').innerHTML = `<div class="bg-md"><b>Giá đang ghi có VAT ${G.VAT}% chưa?</b><div class="bg-2">
-    ${vat('gom', 'Đã gồm VAT', 'Giữ nguyên tổng tiền')}${vat('chua', 'Chưa gồm VAT', `Cộng thêm ${so ? G.tien(G.thue({ ...B, vat: 'chua' })) + 'đ' : G.VAT + '%'} thuế`)}</div></div>`;
+  const vat = (k, t, n) => `<button data-vat="${k}" aria-pressed="${G.chuaVat(B) === (k === 'chua')}"><b>${t}</b><small>${n}</small></button>`;
+  q('#bg-vat').innerHTML = `<div class="bg-md"><b>Giá đang ghi có VAT ${G.VAT}% chưa?</b><div class="bg-2">${vat('gom', 'Đã gồm VAT', 'Báo giá ghi "đã gồm VAT"')}${vat('chua', 'Chưa gồm VAT', 'Báo giá ghi "chưa gồm VAT"')}</div></div>`;
   q('#bg-w').innerHTML = [...(B.warn || []), ...w].map(t => `<p class="bg-wn">${esc(t)}</p>`).join('');
   V.querySelectorAll('.bg-it').forEach((d, k) => { const i = B.items[k], ok = G.dung.q(i) && G.dung.p(i);
     d.querySelector('.bg-lb').textContent = B.mode === 'total' && i.q > 1 ? `Giá tổng ${i.q} cái` : !biet && i.q > 1 ? 'Giá' : 'Giá 1 cái';
     d.querySelector('[data-k=q]').classList.toggle('loi', !G.dung.q(i)); d.querySelector('[data-k=p]').classList.toggle('loi', !G.dung.p(i)); d.querySelector('[data-k=n]').classList.toggle('loi', !G.clean(i.n));
     d.querySelector('.bg-tt').textContent = ok && biet && i.q > 1 ? `${i.q} × ${G.tien(G.donGia(B, i))}đ = ${G.tien(G.thanhTien(B, i))}đ` : ''; });
   q('#bg-pv .bg-a4').innerHTML = to(biet); tiLe(q('#bg-pv'));
-  q('#bg-bar').innerHTML = `<div><small>${biet && !e.length ? `${B.items.reduce((a, i) => a + i.q, 0)} sản phẩm · Gồm VAT` : biet ? 'Tạm tính' : 'Tổng cộng'}</small><b>${so ? G.tien(G.tongCong(B)) + 'đ' : '…'}</b></div>
+  q('#bg-bar').innerHTML = `<div><small>${biet && !e.length ? `SL ${B.items.reduce((a, i) => a + i.q, 0)} · ${G.chuaVat(B) ? 'chưa' : 'đã'} gồm VAT` : biet ? 'Tạm tính' : 'Tổng cộng'}</small><b>${biet && Number.isFinite(G.tong(B)) ? G.tien(G.tong(B)) + 'đ' : '…'}</b></div>
     ${e.length ? `<button class="btn bg-loi" data-toi="${esc(e[0].s)}"><span>${esc(e[0].t)}</span>${e.length > 1 ? `<small>và ${e.length - 1} chỗ nữa</small>` : ''}</button>` : `<button class="btn ghost" data-x="xlsx">Excel</button><button class="btn" data-x="pdf">Xuất PDF</button>`}`;
   if (!KQ) q('#bg-kq').innerHTML = '';
 }
@@ -94,7 +93,7 @@ function to(biet) {
   <span class="bgb w">Kính gửi Quý khách:</span><span class="kh"><i>Đơn vị:</i><b>${esc(k.n)}</b><i>Ngày báo giá:</i><i>Địa chỉ:</i><b>${esc(k.a)}</b><i>Hiệu lực đến:</i><i>Mã số thuế:</i><b>${esc(k.t)}</b></span>
   <span class="r bgh"><b>STT</b><b>TÊN SẢN PHẨM</b><b>SỐ LƯỢNG</b><b>ĐƠN GIÁ (VNĐ)</b><b>THÀNH TIỀN (VNĐ)</b></span>
   ${B.items.map((i, n) => `<span class="r${pic ? ' p' : ''}"><b>${n + 1}</b><b class="n">${pic ? `<span class="im">${i.img ? `<img src="${i.img.d}" alt="">` : ''}</span>` : ''}<span>${esc(i.n)}${i.g ? `<em>Quà tặng: ${esc(i.g)}</em>` : ''}</span></b><b>${Number.isFinite(i.q) ? i.q : ''}</b><b>${m(G.donGia(B, i))}</b><b class="e">${m(G.thanhTien(B, i))}</b></span>`).join('')}
-  ${G.dongTong(B).map(([l, x]) => `<span class="r tg"><b>${l}</b><b class="e">${m(x)}</b></span>`).join('')}<span class="bgb">Các điều khoản lưu ý:</span><span class="dk">${G.dieuKhoan(B, c).map((d, n) => `${n + 1}. ${esc(d)}`).join('<br>')}</span>
+  <span class="r tg"><b>${G.nhanTong(B)}</b><b class="e">${m(G.tong(B))}</b></span><span class="bgb">Các điều khoản lưu ý:</span><span class="dk">${G.dieuKhoan(B, c).map((d, n) => `${n + 1}. ${esc(d)}`).join('<br>')}</span>
   <span class="lh">Nếu quý khách cần hỗ trợ thêm thông tin, vui lòng liên hệ với ${esc(c.lh)}<br>Số điện thoại: ${esc(c.dt)}<br>Số tài khoản Công Ty Cổ Phần Đầu Tư Điện Máy Xanh: ${esc(c.tk)}<br>Ngân hàng: ${esc(c.nh)}</span>
   <span class="lh"><b><em>Cảm ơn Quý Khách đã cộng tác với Điện Máy Xanh.</em></b><br>Đại diện cửa hàng ký đóng dấu:</span></span>`;
 }
