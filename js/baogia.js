@@ -118,6 +118,7 @@ export function docChu(t){
   return{notes:[],...table(t.split(/\r?\n/).filter(l=>l.trim()).map(l=>l.replace(/^\s*\|/,'').split(sep).map(clean)))};
 }
 export function parseCust(t){
+  if(!/\n/.test(t.trim()))t=t.replace(/[,;.\-–]?\s*(?=(?:mst|mã số thuế|địa chỉ))/gi,'\n'); // dán 1 dòng liền: tự ngắt trước mã số thuế, địa chỉ
   const L=t.split(/\r?\n/).map(clean).filter(Boolean),o={n:'',t:'',a:''};
   for(const l of L){const p=plain(l);let m;
     if(/ma so thue|\bmst\b/.test(p)&&(m=l.match(/\d{10}(?:-?\d{3})?/)))o.t=m[0];
@@ -140,15 +141,15 @@ export function dieuKhoan(B,cfg){ // điều khoản 1 luôn nói đúng lựa c
 export const dung={q:i=>Number.isInteger(i.q)&&i.q>0,p:i=>Number.isFinite(i.p)&&i.p>0};
 export function kiem(B){ // e: lỗi phải sửa (kèm chỗ cần sửa), w: nhắc xem lại
   const e=[],w=[],E=(t,s)=>e.push({t,s});
-  if(!B.items.length)E('Chưa có sản phẩm','#bg-nhap');
-  if(!B.mode&&B.items.some(i=>i.q>1))E('Chọn giá đang ghi là giá 1 cái hay giá tổng','#bg-mode');
+  if(!B.items.length)E('Nhập món hàng','#bg-nhap');
+  if(!B.mode&&B.items.some(i=>i.q>1))E('Chọn giá 1 cái hay giá tất cả','#bg-mode');
   const seen={};B.items.forEach((i,k)=>{const n=`Món ${k+1}`,s=c=>`[data-i="${k}"] ${c}`;
-    if(!clean(i.n))E(`${n}: thiếu tên`,s('[data-k=n]'));if(!dung.q(i))E(`${n}: số lượng chưa đúng`,s('[data-k=q]'));
-    if(!dung.p(i))E(`${n}: thiếu giá`,s('[data-k=p]'));else if(i.p%1)E(`${n}: giá có số lẻ`,s('[data-k=p]'));
+    if(!clean(i.n))E(`${n}: gõ tên`,s('[data-k=n]'));if(!dung.q(i))E(`${n}: gõ số lượng`,s('[data-k=q]'));
+    if(!dung.p(i))E(`${n}: gõ giá`,s('[data-k=p]'));else if(i.p%1)E(`${n}: giá có số lẻ`,s('[data-k=p]'));
     else if(B.mode==='total'&&dung.q(i)&&i.p%i.q)E(`${n}: ${fmt(i.p)}đ không chia hết cho ${i.q}`,s('[data-k=p]'));
     else if(dung.q(i)&&donGia(B,i)<10000)w.push(`${n}: đơn giá chỉ ${fmt(donGia(B,i))}đ, xem lại giá.`);
     const p=plain(i.n);if(p&&seen[p])w.push(`${n} trùng tên với món ${seen[p]}.`);else if(p)seen[p]=k+1});
-  if(!clean(B.cust.n))E('Chưa có tên công ty','#bg-cn');
+  if(!clean(B.cust.n))E('Gõ tên công ty khách','#bg-cn');
   if(B.cust.t&&!/^\d{10}(-?\d{3})?$/.test(B.cust.t))E('Mã số thuế phải 10 hoặc 13 số','#bg-ct');
   if(clean(B.cust.n)&&(!B.cust.t||!B.cust.a))w.push('Khách còn thiếu '+[!B.cust.t&&'mã số thuế',!B.cust.a&&'địa chỉ'].filter(Boolean).join(' và ')+'.');
   return{e,w};

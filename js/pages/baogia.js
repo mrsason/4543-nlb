@@ -16,7 +16,7 @@ const CFG = () => ({ ten: 'CHI NHÁNH CÔNG TY CỔ PHẦN ĐẦU TƯ ĐIỆN M�
   dk4: 'Hàng hóa được giao tại 34 tỉnh thành, thời gian sau khi khách hàng thanh toán 8h làm việc của Điện Máy Xanh', ...(S.settings.BAO_GIA || {}) });
 
 const O = [['dt', 'Điện thoại'], ['lh', 'Người liên hệ'], ['mst', 'Mã số thuế bên bán'], ['tk', 'Số tài khoản'], ['nh', 'Ngân hàng'], ['dk1', 'Điều khoản 1'], ['dk2', 'Điều khoản 2'], ['dk3', 'Điều khoản 3'], ['dk4', 'Điều khoản 4']];
-let B = null, TAB = 'file', HIST = [], KQ = null, V = null;
+let B = null, TAB = 'tay', HIST = [], KQ = null, V = null;
 const luu = () => { if (!B.mau) put(LS + '|' + S.me.id, B); };
 const nho = () => { HIST.push(structuredClone(B)); if (HIST.length > 20) HIST.shift(); KQ = null; };
 const q = s => V.querySelector(s);
@@ -30,26 +30,28 @@ export async function render(v) {
 /* ---------------- vẽ ---------------- */
 function ve() {
   const co = B.items.length;
-  V.innerHTML = `  <section class="card" id="bg-nhap"><div class="band b"><span>1 · Sản phẩm và giá</span></div><div class="cb">
-    ${seg('bg', [['file', 'Từ file Excel'], ['chu', 'Dán chữ']], TAB)}
-    ${TAB === 'file' ? `<label class="pick" id="bg-drop">📄 Chọn file Excel<small>Tự nhận tên, số lượng, giá, khuyến mãi và hình · .xlsx .xls .csv</small><input type="file" id="bg-f" accept=".xlsx,.xls,.xlsm,.csv" hidden></label>
-      <button class="link-btn" id="bg-tai">Tải file nhập mẫu</button>`
+  V.innerHTML = `<div class="bg-b" id="bg-b"></div>
+  <section class="card" id="bg-nhap"><div class="band b"><span>Bước 1 · Nhập món hàng</span>${co ? '<button class="bg-ht" data-xem>👀 Xem mẫu</button>' : ''}</div><div class="cb">
+    ${co ? '' : '<p class="mut sm bg-c">Chọn 1 cách nhập. Chưa quen thì để nguyên <b>Gõ tay</b>.</p>'}${seg('bg', [['tay', 'Gõ tay'], ['file', 'File Excel'], ['chu', 'Dán chữ']], TAB)}
+    ${co ? '' : huongDan(TAB)}
+    ${TAB === 'tay' ? `<button class="btn wide" data-them>${co ? '+ Thêm món' : '✍️ Nhập món đầu tiên'}</button>` : TAB === 'file' ? `<label class="pick" id="bg-drop">📄 Chọn file Excel<small>Tự nhận tên, số lượng, giá, khuyến mãi và hình · .xlsx .xls .csv</small><input type="file" id="bg-f" accept=".xlsx,.xls,.xlsm,.csv" hidden></label>
+      <button class="link-btn" id="bg-tai">Chưa có file? Tải file mẫu về điền</button>`
     : `<textarea id="bg-t" rows="4" placeholder="Mỗi dòng 1 món:&#10;Nồi cơm Sunhouse SHD8823 | 2 | 1955000 | Bếp từ"></textarea><p class="mut sm bg-h">Thứ tự: tên | số lượng | giá | quà tặng. Chép thẳng từ bảng Excel cũng được.</p><button class="btn wide" id="bg-dua">Đưa vào danh sách</button>`}
   </div></section>
-  ${co ? `<section class="card"><div class="band p"><span>2 · Kiểm tra lại · ${co} món</span><button class="bg-ht" id="bg-ht" hidden>↶ Hoàn tác</button></div><div class="cb">
+  ${co ? `<section class="card"><div class="band p"><span>Bước 1 · ${co} món đã nhập</span><button class="bg-ht" id="bg-ht" hidden>↶ Hoàn tác</button></div><div class="cb">
     ${B.mau ? '<p class="bg-note">Đang hiện 3 món mẫu, tự thay khi nhập file.</p>' : ''}
     <div id="bg-mode"></div><div id="bg-vat"></div>
     ${B.notes.length ? `<details class="bg-gc"><summary>💬 File có ${B.notes.length} ghi chú của khách / shop</summary>${B.notes.map(n => `<div><b>${esc(n.sp || 'Ô ' + n.o)}</b>${esc(n.t)}</div>`).join('')}</details>` : ''}
     <div id="bg-w"></div></div>
     <div class="bg-ls">${B.items.map(mon).join('')}</div>
-    <div class="cb pp-act"><button class="btn ghost" id="bg-them">+ Thêm món</button><button class="btn ghost danger" id="bg-moi">Làm mới</button></div></section>` : ''}
-  <section class="card"><div class="band g"><span>${co ? 3 : 2} · Công ty khách</span></div><div class="cb">
+    <div class="cb pp-act"><button class="btn ghost" data-them>+ Thêm món</button><button class="btn ghost danger" id="bg-moi">Làm mới</button></div></section>` : ''}
+  <section class="card" id="bg-k"><div class="band g"><span>Bước 2 · Công ty khách</span></div><div class="cb">
     ${(get(LK) || []).length ? `<div class="chips bg-kh">${get(LK).slice(0, 6).map((c, i) => `<button class="chip-b" data-kh="${i}">${esc(gon(c.n))}</button>`).join('')}</div>` : ''}
-    <textarea id="bg-kd" rows="2" placeholder="Dán cả khối: tên công ty, mã số thuế, địa chỉ. App tự tách xuống dưới"></textarea>
+    <label class="fld">Dán cả khối vào đây, app tự tách xuống 3 ô dưới<textarea id="bg-kd" rows="3" placeholder="VD: CÔNG TY TNHH ABC&#10;MST: 0400000000&#10;Địa chỉ: 12 Nguyễn Văn Linh, Đà Nẵng"></textarea></label>
     <label class="fld">Tên công ty<textarea id="bg-cn" data-c="n" rows="1">${esc(B.cust.n)}</textarea></label>
     <label class="fld">Mã số thuế<input id="bg-ct" data-c="t" inputmode="numeric" autocomplete="off" value="${esc(B.cust.t)}"></label>
     <label class="fld">Địa chỉ<textarea id="bg-ca" data-c="a" rows="1">${esc(B.cust.a)}</textarea></label></div></section>
-  ${co ? `<section class="card pp-proof"><div class="band g"><span>4 · Xem trước</span><small>Bấm để phóng to</small></div><button class="bg-pv" id="bg-pv" aria-label="Phóng to báo giá"><span class="bg-a4"></span></button></section>` : ''}
+  ${co ? `<section class="card pp-proof" id="bg-x"><div class="band g"><span>Bước 3 · Xem lại rồi xuất</span><small>Bấm để phóng to</small></div><button class="bg-pv" id="bg-pv" aria-label="Phóng to báo giá"><span class="bg-a4"></span></button></section>` : ''}
   ${isQL() ? `<details class="card bg-cf"${CFG().dt ? '' : ' open'}><summary>⚙️ Thông tin in trên báo giá</summary><div class="cb"><p class="mut sm">Chỉ quản lý sửa được. Lưu xong áp dụng cho mọi tài khoản. Chữ về VAT ở Điều khoản 1 tự đổi theo lựa chọn khi lập báo giá.</p>
     ${O.map(([k, l]) => `<label class="fld">${l}<input data-cf="${k}" value="${esc(CFG()[k])}"></label>`).join('')}<button class="btn wide" id="bg-cfl">Lưu thông tin</button></div></details>` : ''}
   <div id="bg-kq"></div>
@@ -60,31 +62,49 @@ function ve() {
 const gon = n => n.replace(/^công ty\s*(tnhh|cổ phần|cp)?\s*(mtv|một thành viên)?\s*/i, '') || n;
 const cao = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 3 + 'px'; };
 const mon = (i, k) => `<div class="bg-it" data-i="${k}"><button class="bg-im" data-a="img" aria-label="Hình món ${k + 1}"${i.img ? ` style="background-image:url(${i.img.d})"` : ''}>${i.img ? '' : '+ Hình'}</button>
-  <div class="bg-m"><textarea data-k="n" rows="1" aria-label="Tên món ${k + 1}" placeholder="Tên sản phẩm">${esc(i.n)}</textarea></div><button class="x" data-a="xoa" aria-label="Xoá món ${k + 1}">×</button>
-  <div class="bg-2"><label>Số lượng<input data-k="q" inputmode="numeric" value="${Number.isFinite(i.q) ? i.q : ''}"></label><label><span class="bg-lb"></span><input data-k="p" inputmode="numeric" value="${G.tien(i.p)}"></label></div>
-  <label class="bg-g">Quà tặng<textarea data-k="g" rows="1" placeholder="Không có">${esc(i.g)}</textarea></label><div class="bg-tt"></div></div>`;
+  <div class="bg-m"><textarea data-k="n" rows="1" aria-label="Tên món ${k + 1}" placeholder="VD: Nồi cơm Sunhouse 1.5 lít">${esc(i.n)}</textarea></div><button class="x" data-a="xoa" aria-label="Xoá món ${k + 1}">×</button>
+  <div class="bg-2"><label>Số lượng<input data-k="q" inputmode="numeric" placeholder="VD: 2" value="${Number.isFinite(i.q) ? i.q : ''}"></label><label><span class="bg-lb"></span><input data-k="p" inputmode="numeric" placeholder="VD: 1.950.000" value="${G.tien(i.p)}"></label></div>
+  <label class="bg-g">Quà tặng<textarea data-k="g" rows="1" placeholder="Không có thì để trống">${esc(i.g)}</textarea></label><div class="bg-tt"></div></div>`;
 
+/* thanh 3 bước: xong thì ✓, bước đang làm thì tô đậm kèm 1 câu chỉ việc */
+function buoc() {
+  const loi = G.kiem(B).e, mon = !B.items.length || loi.some(x => x.s !== '#bg-cn' && x.s !== '#bg-ct'), nay = mon ? 1 : loi.length ? 2 : 3;
+  const viec = { 1: B.items.length ? 'Gõ cho đủ các ô màu vàng của từng món.' : TAB === 'tay' ? 'Nhìn hình mẫu, rồi bấm nút xanh <b>Nhập món đầu tiên</b> bên dưới.' : TAB === 'file' ? 'Nhìn hình mẫu, rồi bấm <b>Chọn file Excel</b>.' : 'Nhìn hình mẫu, dán chữ vào ô, rồi bấm <b>Đưa vào danh sách</b>.',
+    2: 'Dán hoặc gõ tên công ty khách, mã số thuế, địa chỉ.', 3: 'Xem lại tờ báo giá, đúng rồi thì bấm <b>Xuất PDF</b>.' }[nay];
+  q('#bg-b').innerHTML = `<div>${[['Món hàng', '#bg-nhap'], ['Công ty khách', '#bg-k'], ['Xuất file', '#bg-x']].map(([t, s], i) => `<button data-toi="${s}" class="${i + 1 < nay ? 'xong' : i + 1 === nay ? 'nay' : ''}"${i + 1 === nay ? ' aria-current="step"' : ''}><i>${i + 1 < nay ? '✓' : i + 1}</i>${t}</button>`).join('')}</div><p>👉 ${viec}</p>`;
+}
 /* cập nhật phần tính toán, không vẽ lại ô đang gõ */
 function capNhat() {
-  luu(); if (!B.items.length || !q('#bg-mode')) return; q('#bg-ht').hidden = !HIST.length;
+  luu(); buoc(); if (!B.items.length || !q('#bg-mode')) return; q('#bg-ht').hidden = !HIST.length;
   const { e, w } = G.kiem(B); if (!CFG().dt || !CFG().tk) e.push({ t: isQL() ? 'Điền thông tin cửa hàng' : 'Quản lý chưa điền thông tin cửa hàng', s: isQL() ? '.bg-cf' : '#bg-bar' });
   const nhieu = B.items.some(i => i.q > 1), biet = B.mode || !nhieu;
   const x = B.items.find(i => i.q > 1 && G.dung.p(i));
-  q('#bg-mode').innerHTML = !nhieu ? '' : `<div class="bg-md${B.mode ? '' : ' can'}"><b>Giá đang ghi là giá gì?</b><div class="bg-2">
+  q('#bg-mode').innerHTML = !nhieu ? '' : `<div class="bg-md${B.mode ? '' : ' can'}"><b>Giá đã gõ là giá 1 cái hay giá tất cả?</b><div class="bg-2">
     <button data-md="unit" aria-pressed="${B.mode === 'unit'}"><b>Giá 1 cái</b>${x ? `<small>${x.q} cái thành ${G.tien(x.p * x.q)}đ</small>` : ''}</button>
-    <button data-md="total" aria-pressed="${B.mode === 'total'}"><b>Giá tổng</b>${x ? `<small>mỗi cái ${G.tien(x.p / x.q)}đ</small>` : ''}</button></div>
+    <button data-md="total" aria-pressed="${B.mode === 'total'}"><b>Giá tất cả</b>${x ? `<small>mỗi cái ${G.tien(x.p / x.q)}đ</small>` : ''}</button></div>
     ${x ? `<small class="mut">Ví dụ: ${esc(x.n)}, số lượng ${x.q}, giá ghi ${G.tien(x.p)}đ</small>` : ''}</div>`;
   const vat = (k, t, n) => `<button data-vat="${k}" aria-pressed="${G.chuaVat(B) === (k === 'chua')}"><b>${t}</b><small>${n}</small></button>`;
-  q('#bg-vat').innerHTML = `<div class="bg-md"><b>Giá đang ghi có VAT ${G.VAT}% chưa?</b><div class="bg-2">${vat('gom', 'Đã gồm VAT', 'Báo giá ghi "đã gồm VAT"')}${vat('chua', 'Chưa gồm VAT', 'Báo giá ghi "chưa gồm VAT"')}</div></div>`;
+  q('#bg-vat').innerHTML = `<div class="bg-md"><b>Giá đã gõ có thuế VAT ${G.VAT}% chưa?</b><div class="bg-2">${vat('gom', 'Đã gồm VAT', 'Báo giá ghi "đã gồm VAT"')}${vat('chua', 'Chưa gồm VAT', 'Báo giá ghi "chưa gồm VAT"')}</div><small class="mut">Không rõ thì hỏi Quản lý trước khi gửi khách.</small></div>`;
   q('#bg-w').innerHTML = [...(B.warn || []), ...w].map(t => `<p class="bg-wn">${esc(t)}</p>`).join('');
   V.querySelectorAll('.bg-it').forEach((d, k) => { const i = B.items[k], ok = G.dung.q(i) && G.dung.p(i);
-    d.querySelector('.bg-lb').textContent = B.mode === 'total' && i.q > 1 ? `Giá tổng ${i.q} cái` : !biet && i.q > 1 ? 'Giá' : 'Giá 1 cái';
-    d.querySelector('[data-k=q]').classList.toggle('loi', !G.dung.q(i)); d.querySelector('[data-k=p]').classList.toggle('loi', !G.dung.p(i)); d.querySelector('[data-k=n]').classList.toggle('loi', !G.clean(i.n));
+    d.querySelector('.bg-lb').textContent = B.mode === 'total' && i.q > 1 ? `Giá của cả ${i.q} cái` : !biet && i.q > 1 ? 'Giá' : 'Giá 1 cái';
+    for (const [k, dung] of [['n', G.clean(i.n)], ['q', G.dung.q(i)], ['p', G.dung.p(i)]]) { const o = d.querySelector(`[data-k=${k}]`), trong = !o.value.trim(); o.classList.toggle('trong', trong); o.classList.toggle('loi', !dung && !trong); }   // ô còn trống: vàng, gõ sai: đỏ
     d.querySelector('.bg-tt').textContent = ok && biet && i.q > 1 ? `${i.q} × ${G.tien(G.donGia(B, i))}đ = ${G.tien(G.thanhTien(B, i))}đ` : ''; });
   q('#bg-pv .bg-a4').innerHTML = to(biet); tiLe(q('#bg-pv'));
   q('#bg-bar').innerHTML = `<div><small>${biet && !e.length ? `SL ${B.items.reduce((a, i) => a + i.q, 0)} · ${G.chuaVat(B) ? 'chưa' : 'đã'} gồm VAT` : biet ? 'Tạm tính' : 'Tổng cộng'}</small><b>${biet && Number.isFinite(G.tong(B)) ? G.tien(G.tong(B)) + 'đ' : '…'}</b></div>
-    ${e.length ? `<button class="btn bg-loi" data-toi="${esc(e[0].s)}"><span>${esc(e[0].t)}</span>${e.length > 1 ? `<small>và ${e.length - 1} chỗ nữa</small>` : ''}</button>` : `<button class="btn ghost" data-x="xlsx">Excel</button><button class="btn" data-x="pdf">Xuất PDF</button>`}`;
+    ${e.length ? `<button class="btn bg-loi" data-toi="${esc(e[0].s)}"><span>👉 ${esc(e[0].t)}</span>${e.length > 1 ? `<small>còn ${e.length} chỗ</small>` : ''}</button>` : `<button class="btn ghost" data-x="xlsx">Excel</button><button class="btn" data-x="pdf">Xuất PDF</button>`}`;
   if (!KQ) q('#bg-kq').innerHTML = '';
+}
+/* hình minh họa: cùng số, cùng màu = nhập ở đâu thì ra chỗ đó trên báo giá */
+function huongDan(tab) {
+  const s = n => `<i class="s${n}">${n}</i>`, TEN = 'Nồi cơm 1.5 lít', GIA = '1.950.000', QUA = 'Bếp từ đơn';
+  const nhap = { tay: `<div class="hd-f"><span class="c1"><small>${s(1)} Tên sản phẩm</small>${TEN}</span><span class="c2"><small>${s(2)} Số lượng</small>2<em>mua mấy cái</em></span><span class="c3"><small>${s(3)} Giá 1 cái</small>${GIA}<em>đừng nhân số lượng</em></span><span class="c4"><small>${s(4)} Quà tặng</small>${QUA}<em>không có thì bỏ trống</em></span></div>`,
+    file: `<div class="hd-x">${[['Tên sản phẩm', TEN], ['Số lượng', 2], ['Đơn giá', GIA], ['Khuyến mãi', QUA]].map(([h, x], n) => `<span class="c${n + 1}"><b>${s(n + 1)} ${h}</b>${x}</span>`).join('')}</div>`,
+    chu: `<div class="hd-d">${[TEN, 2, GIA, QUA].map((x, n) => `<span class="c${n + 1}">${s(n + 1)} ${x}</span>`).join('<b>|</b>')}</div>` }[tab];
+  const noi = { tay: 'Mỗi món gõ 4 ô như hình này', file: 'File Excel có 4 cột, dòng đầu là tiêu đề', chu: 'Mỗi món 1 dòng, cách nhau bằng dấu |' }[tab];
+  return `<div class="bg-hd" role="img" aria-label="Minh họa: tên, số lượng, giá, quà tặng nhập vào sẽ ra đúng chỗ trên báo giá"><p>${noi}</p>${nhap}<p>⬇️ Khách sẽ thấy như vầy</p>
+    <div class="hd-o"><b>Tên sản phẩm</b><b>SL</b><b>Đơn giá</b><b>Thành tiền</b><span>${s(1)} <b>${TEN}</b><br>${s(4)} <em>Quà tặng: ${QUA}</em></span><span>${s(2)}<br>2</span><span>${s(3)}<br>${GIA}</span><span class="tu"><small>app tự tính</small>3.900.000</span></div>
+    <p class="nh">Giá gõ <b>1950000</b>, <b>1950k</b> hay <b>1tr95</b> đều được.</p></div>`;
 }
 /* tờ báo giá, dựng ở bề rộng A4 thật rồi thu nhỏ */
 function to(biet) {
@@ -111,7 +131,7 @@ async function docF(f) { if (!f) return; const p = q('#bg-drop'); if (p) p.first
 function ketQua(f) {
   if (KQ?.url) URL.revokeObjectURL(KQ.url); const url = URL.createObjectURL(f); KQ = { f, url };
   const share = navigator.canShare && navigator.canShare({ files: [f] }), o = q('#bg-kq');
-  o.innerHTML = `<div class="pp-ok bg-ok"><b>✅ ${esc(f.name)}</b><div class="pp-2b">${share ? '<button class="btn" data-share>📤 Gửi / In / Lưu</button>' : ''}<a class="btn ${share ? 'ghost' : ''}" href="${url}" download="${esc(f.name)}">⬇️ Tải về</a>${f.type.includes('pdf') ? `<a class="btn ghost bg-mo" href="${url}" target="_blank" rel="noopener">👁️ Mở xem</a>` : ''}</div></div>`;
+  o.innerHTML = `<div class="pp-ok bg-ok"><b>✅ ${esc(f.name)}</b><p class="mut sm">👉 ${share ? 'Bấm <b>Gửi</b>, rồi chọn Zalo hoặc nơi muốn gửi.' : 'Bấm <b>Tải về</b>, rồi gửi file cho khách.'}</p><div class="pp-2b">${share ? '<button class="btn" data-share>📤 Gửi / In / Lưu</button>' : ''}<a class="btn ${share ? 'ghost' : ''}" href="${url}" download="${esc(f.name)}">⬇️ Tải về</a>${f.type.includes('pdf') ? `<a class="btn ghost bg-mo" href="${url}" target="_blank" rel="noopener">👁️ Mở xem</a>` : ''}</div></div>`;
   o.scrollIntoView({ block: 'center' });
 }
 async function xuat(kieu, b) {
@@ -124,6 +144,10 @@ async function xuat(kieu, b) {
   b.disabled = false; b.textContent = t;
 }
 
+function tachKhach(t, them) { // them: chỉ điền ô tìm thấy, giữ nguyên ô khác
+  const c = G.parseCust(t.value); B.cust = them ? { n: c.n || B.cust.n, t: c.t || B.cust.t, a: c.a || B.cust.a } : c;
+  ['n', 't', 'a'].forEach(k => { const o = q(`[data-c=${k}]`); o.value = B.cust[k]; if (k !== 't') cao(o); }); t.value = ''; toast('Đã tách thông tin công ty', 'ok');
+}
 let anhCho = 0;
 function bind(v) {
   v.onclick = async e => { const T = s => e.target.closest(s); let t;
@@ -133,7 +157,8 @@ function bind(v) {
     if (t = T('[data-md]')) { nho(); B.mode = t.dataset.md; return capNhat(); }
     if (t = T('[data-vat]')) { nho(); B.vat = t.dataset.vat; return capNhat(); }
     if (T('#bg-ht')) { B = HIST.pop(); KQ = null; ve(); return toast('Đã hoàn tác'); }
-    if (T('#bg-them')) { nho(); B.mau = false; B.items.push({ n: '', q: 1, p: NaN, g: '' }); ve(); return q('.bg-it:last-child [data-k=n]').focus(); }
+    if (T('[data-xem]')) return sheet(`<div class="scroll">${huongDan(TAB)}</div>`, { title: 'Nhập sao cho đúng' });
+    if (T('[data-them]')) { nho(); B.mau = false; if (!B.items.length) B.mode = 'unit'; B.items.push({ n: '', q: 1, p: NaN, g: '' }); ve(); return q('.bg-it:last-child [data-k=n]').focus(); }
     if (T('#bg-moi')) { if (await confirmBox('Xoá danh sách và khách đang nhập để làm báo giá mới?', 'Làm mới')) { nho(); B = RONG(); put(LS + '|' + S.me.id, B); ve(); scrollTo(0, 0); } return; }
     if (t = T('[data-a=xoa]')) { nho(); B.mau = false; B.items.splice(+t.closest('[data-i]').dataset.i, 1); ve(); return toast('Đã xoá 1 món. Bấm Hoàn tác nếu lỡ tay'); }
     if (t = T('[data-a=img]')) { anhCho = +t.closest('[data-i]').dataset.i; return q('#bg-img').click(); }
@@ -146,13 +171,14 @@ function bind(v) {
     if (T('#bg-pv')) { const s = sheet(`<div class="scroll bg-to"><span class="bg-a4">${q('#bg-pv .bg-a4').innerHTML}</span></div>`, { title: 'Báo giá' }); return s; }
   };
   v.oninput = e => { const t = e.target, i = B.items[t.closest('[data-i]')?.dataset.i]; if (t.matches('textarea[rows="1"]')) cao(t); KQ = null;
-    if (t.id === 'bg-kd') { if (!/\n/.test(t.value.trim())) return; B.cust = G.parseCust(t.value); ['n', 't', 'a'].forEach(k => { const o = q(`[data-c=${k}]`); o.value = B.cust[k]; if (k !== 't') cao(o); }); t.value = ''; toast('Đã tách thông tin công ty', 'ok'); }
+    if (t.id === 'bg-kd') { if (!/\n/.test(t.value.trim())) return; tachKhach(t); }
     else if (t.dataset.c) B.cust[t.dataset.c] = t.dataset.c === 't' ? t.value.trim() : t.value.replace(/\n/g, ' ');
     else if (i && t.dataset.k) i[t.dataset.k] = /[qp]/.test(t.dataset.k) ? G.num(t.value) : t.value.replace(/\n/g, ' '); else return;
     if (B.mau && i) B.mau = false; capNhat(); };
   v.onfocusin = e => { if (e.target.dataset?.k && e.target.dataset.moc !== '1') { e.target.dataset.moc = '1'; nho(); } };
   v.addEventListener('focusin', v.onfocusin);
   v.onchange = async e => { const t = e.target;
+    if (t.id === 'bg-kd' && t.value.trim()) { KQ = null; tachKhach(t, true); return capNhat(); }   // dán 1 dòng: tách khi rời ô
     if (t.id === 'bg-f') { const f = t.files[0]; t.value = ''; return docF(f); }
     if (t.id === 'bg-img') { const f = t.files[0]; t.value = ''; if (!f) return; const im = await G.shrink(f); if (!im) return toast('Không đọc được hình này', 'err'); nho(); B.items[anhCho].img = im; return ve(); }
     if (t.dataset.k === 'p') { const i = B.items[t.closest('[data-i]').dataset.i]; if (G.dung.p(i)) t.value = G.tien(i.p); } };
