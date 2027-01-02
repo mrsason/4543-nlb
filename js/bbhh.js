@@ -7,7 +7,7 @@ export const MAC_DINH = { nn: 'Lỗi do nhà sản xuất', xl: 'Chuyển trạn
 export const MO_TA = ['Không lên nguồn', 'Sọc màn hình', 'Không hoạt động', 'Móp méo', 'Trầy xước', 'Bể vỡ', 'Thiếu phụ kiện'];
 export const MON = () => ({ n: '', ma: '', q: 1, mt: '', ...MAC_DINH, hd: '', nhd: '' });
 const W = 297, H = 210, L = 15, R = W - 15, DAY = H - 12, PT = 25.4 / 72, KY = 44;   // mm; KY: chiều cao khối ký
-const LOGO_URL = new URL('../icons/bbhh-logo.png', import.meta.url).href, LOGO_TL = 272 / 35;
+const LOGO_URL = new URL('../icons/bbhh-logo.png', import.meta.url).href, LOGO_TL = 722 / 143;
 const COT = [10, 66, 16, 46, 40, 43, 22, 24].reduce((a, w) => [...a, a[a.length - 1] + w], [L]);
 
 /* chữ: dùng đúng bộ chữ của Báo giá cho cả màn hình lẫn PDF, để ngắt dòng giống nhau */
@@ -37,7 +37,7 @@ function boCuc(B, { ngay, ql }) {
     for (const d of ds) { t += d.z * .43; chu(d.s, a === 'left' ? x + 2 : x + w / 2, t - d.z * .1, { ...d, a }); } };
   const dong = (s, w, f = 'normal', z = 11) => ngat(s, w - 4, f, z).map(t => ({ s: t, f, z }));
 
-  cur().push({ k: 'i', x: L, y: y - 3, w: 46, h: 46 / LOGO_TL });
+  cur().push({ k: 'i', x: L, y: y - 5, w: 48, h: 48 / LOGO_TL });
   chu(`Ngày lập: ${ngay}`, R, y + 1.2, { a: 'right' });
   chu('BIÊN BẢN GHI NHẬN TÌNH TRẠNG HÀNG HÓA', W / 2, y + 13, { f: 'bold', z: 17, a: 'center' }); y += 23;
   const X = [L, 104, 120, 152, 174];
