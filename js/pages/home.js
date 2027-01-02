@@ -34,7 +34,7 @@ export async function render(v) {
   h += cnNV(S.kv.congno, t, me, mine);
   if (next) { const st = stateOf(next);
     h += `<section class="next ${st.k}"><div class="nx-l"><span class="nx-tag">Việc tiếp theo</span><b>${esc(next.icon)} ${esc(next.title)}</b><small>${esc(st.t)}</small>${JB.khuDong?.(next) ? `<small style="display:block;font-weight:700;color:#0B4EA2;margin-top:2px">${esc(JB.khuDong(next))}</small>` : ''}</div>
-      <button class="btn" data-job="${next.id}">${next.proof === 'photo' ? '📷 Nộp ngay' : '✅ Xong'}</button>${phN ? `<button class="btn ghost ph-n" data-ph="${esc(phN)}">📋 Nộp chung ${PH[phN].length} việc ${esc(phN.toLowerCase())}</button>` : ''}</section>`; }
+      <button class="btn" data-job="${next.id}">${next.proof === 'photo' ? '📷 Nộp ngay' : next.cat === 'nhamoi' ? '🏠 Xem' : '✅ Xong'}</button>${phN ? `<button class="btn ghost ph-n" data-ph="${esc(phN)}">📋 Nộp chung ${PH[phN].length} việc ${esc(phN.toLowerCase())}</button>` : ''}</section>`; }
 
   const NH = ['Vào ca', 'Đầu ca sáng', 'Hằng ngày', 'Đầu ca chiều', 'Định kỳ tuần', 'Cuối ngày'];
   const todo = mine.filter(j => j.status !== 'done' && j.status !== 'off' && ngoaiCN(j)), khac = todo.filter(j => j !== next), rest = khac.filter(j => stateOf(j).k !== 'wait'), cho = khac.filter(j => stateOf(j).k === 'wait');

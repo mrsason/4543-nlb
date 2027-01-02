@@ -112,11 +112,11 @@ export async function render(v) {
     byNhom[nh].sort((a, b) => a[0].due_at.localeCompare(b[0].due_at)).map(list => {
       const j0 = list[0]; list.sort((a, b) => ord.indexOf(a.staff_id) - ord.indexOf(b.staff_id));
       if (j0.grp) { const st = stateOf(j0), d = j0.status === 'done';
-        return `<div class="tg"><div class="tg-h"><b>${esc(j0.icon)} ${esc(j0.title)}</b><small>Hạn ${vnHM(j0.due_at)}</small></div>
+        return `<div class="tg"><div class="tg-h"><b>${esc(j0.icon)} ${esc(j0.title)}</b><small>Hạn ${j0.cat === 'nhamoi' ? dm(j0.due_at.slice(0, 10)) + ' ' : ''}${vnHM(j0.due_at)}</small></div>
           <div class="names"><button class="nm ${st.c}" data-job="${j0.id}">${d ? (j0.ai_status === 'bad' ? '🤖⚠️ ' : '✓ ') + esc(nameOf(j0.done_by)) + ' ' + vnHM(j0.done_at) : esc(st.t)}</button>
           ${list.map(j => `<span class="nm ${d && j.staff_id === j0.done_by ? 'ok me' : ''}">${esc(nameOf(j.staff_id))}</span>`).join('')}</div></div>`; }
       const n = list.filter(j => j.status === 'done').length, m = list.filter(j => j.status !== 'off').length;
-      return `<div class="tg"><div class="tg-h"><b>${esc(j0.icon)} ${esc(j0.title)}</b><small>Hạn ${vnHM(j0.due_at)} · ${n}/${m}</small></div>
+      return `<div class="tg"><div class="tg-h"><b>${esc(j0.icon)} ${esc(j0.title)}</b><small>Hạn ${j0.cat === 'nhamoi' ? dm(j0.due_at.slice(0, 10)) + ' ' : ''}${vnHM(j0.due_at)} · ${n}/${m}</small></div>
         <div class="names">${list.map(j => { const st = stateOf(j); return `<button class="nm ${st.c}" data-job="${j.id}" title="${esc(st.t)}">${esc(nameOf(j.staff_id))}</button>`; }).join('')}</div></div>`;
     }).join('')).join('');
   const theoNguoi = THEO === 'nguoi' ? riengNV(jobs.filter(j => j.status !== 'off' && hien(j))) : '';

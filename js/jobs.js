@@ -31,11 +31,16 @@ export const khuDong = j => { if (j.cat !== 'vesinh') return ''; const d = khuCu
 const minAnh = j => j.cat === 'vesinh' ? Math.max(j.min_photos, Math.min(khuCua(j.staff_id).ds.length, j.max_photos)) : j.min_photos;
 const doi = j => String(j.grp || '').startsWith('cap:'), tenBan = j => (j.ban || []).map(nameOf).join(' + ');   // roadshow đi đôi
 const nhanNhom = j => rieng(j) ? 'Làm chung' : doi(j) ? (tenBan(j) ? 'Đi chung với ' + tenBan(j) : 'Đi theo đôi') : 'Cả ca';
+/* 🏠 Combo nhà mới: tiến độ do trang tờ rơi gửi sang, đủ nhà thì tự hoàn tất (không bấm xong tay) */
+export const laNhaMoi = j => j.cat === 'nhamoi';
+export const hanOf = j => laNhaMoi(j) ? dm(vnDay(j.due_at)) + ' ' + vnHM(j.due_at) : vnHM(j.due_at);
+const vnDay = t => new Date(new Date(t).getTime() + 7 * 3600e3).toISOString().slice(0, 10);
+const tienDo = j => (String(j.note || '').match(/^Tiến độ: (\d+\/\d+)/) || [])[1] || '';
 export function jobCard(j, { who = false } = {}) {
   const st = stateOf(j);
   return `<button class="job ${st.k}" data-job="${j.id}">
     <span class="ji">${esc(j.icon || '📌')}</span>
-    <span class="jt"><b>${esc(j.title)}</b><small>${who ? esc(nameOf(j.staff_id)) + ' · ' : ''}${j.grp ? '👥 ' + esc(nhanNhom(j)) + ' · ' : ''}${j.proof === 'photo' ? '📷 Ảnh' : '☑️ Bấm xong'} · Hạn ${vnHM(j.due_at)}</small>${khuDong(j) ? `<small style="display:block;color:#0B4EA2;font-weight:700;margin-top:2px">${esc(khuDong(j))}</small>` : ''}</span>
+    <span class="jt"><b>${esc(j.title)}</b><small>${who ? esc(nameOf(j.staff_id)) + ' · ' : ''}${j.grp ? '👥 ' + esc(nhanNhom(j)) + ' · ' : ''}${laNhaMoi(j) ? '🏠 ' + tienDo(j) + ' nhà' : j.proof === 'photo' ? '📷 Ảnh' : '☑️ Bấm xong'} · Hạn ${hanOf(j)}</small>${khuDong(j) ? `<small style="display:block;color:#0B4EA2;font-weight:700;margin-top:2px">${esc(khuDong(j))}</small>` : ''}</span>
     <span class="chip ${st.c}">${esc(st.t)}</span></button>`;
 }
 
@@ -114,25 +119,25 @@ async function moViec(j, after) {
     ${j.ql_yc ? `<div class="note yc">✍️ <b>Quản lý nhận xét${j.ql_yc_at ? ' ' + vnHM(j.ql_yc_at) : ''}:</b> ${esc(j.ql_yc).replace(/\n/g, '<br>')}${j.status !== 'done' ? '<br><small>Sửa đúng theo nhận xét rồi nộp lại.</small>' : ''}</div>` : ''}
     ${j.status !== 'done' && j.status !== 'off' ? '<div id="ycc"></div>' : ''}
     ${j.ai_check && j.status !== 'done' ? `<div class="mut sm">🤖 AI sẽ xem ảnh có đúng việc không. Chụp rõ nội dung công việc.</div>` : ''}
-    ${j.cat === 'share' ? `<div class="ddp" id="ddp"><div class="mut sm">⏳ Đang lấy 5 bài mới nhất…</div></div>` : j.link ? `<a class="btn ghost wide" href="${esc(j.link)}" target="_blank" rel="noopener">🔗 Mở link ${j.cat === 'toroi' ? 'bản đồ tuyến' : ''} ↗</a>` : ''}`;
+    ${j.cat === 'share' ? `<div class="ddp" id="ddp"><div class="mut sm">⏳ Đang lấy 5 bài mới nhất…</div></div>` : laNhaMoi(j) ? `<a class="btn wide" href="${esc(j.link)}" target="_blank" rel="noopener">🏠 Mở trang tờ rơi để thêm nhà ↗</a>${j.status === 'todo' ? '<p class="mut sm c">Nhập đủ nhà, đủ thông tin thì việc tự hoàn tất.</p>' : ''}` : j.link ? `<a class="btn ghost wide" href="${esc(j.link)}" target="_blank" rel="noopener">🔗 Mở link ${j.cat === 'toroi' ? 'bản đồ tuyến' : ''} ↗</a>` : ''}`;
   let body = head;
   if (j.status === 'done') {
-    const ai = j.ai_status === 'bad' ? `<div class="ai bad">🤖 AI thấy bất thường — ${esc(j.ai_note || '')}</div>` : j.ai_status === 'ok' ? `<div class="ai ok">🤖 AI: báo cáo đúng việc ✓</div>` : j.ai_status === 'ok_ql' ? `<div class="ai ok">✅ Quản lý xác nhận ảnh đúng</div>` : j.status === 'done' && !j.ai_status ? `<div class="ai">🤖 AI đang soát báo cáo…</div>` : '';
+    const ai = j.ai_status === 'bad' ? `<div class="ai bad">🤖 AI thấy bất thường — ${esc(j.ai_note || '')}</div>` : j.ai_status === 'ok' ? `<div class="ai ok">🤖 AI: báo cáo đúng việc ✓</div>` : j.ai_status === 'ok_ql' ? `<div class="ai ok">✅ Quản lý xác nhận ảnh đúng</div>` : j.status === 'done' && !j.ai_status && !laNhaMoi(j) ? `<div class="ai">🤖 AI đang soát báo cáo…</div>` : '';
     body += `<div class="done-box"><div class="ok-t">✅ ${j.done_by && j.done_by !== j.staff_id ? esc(nameOf(j.done_by)) + ' đã nộp' : 'Đã nộp'} lúc ${when(j.done_at)}${j.late ? ' · <b class="low-t">trễ</b>' : ''}</div>${ai}
       ${photos ? `<div class="thumbs">${photos}</div>` : ''}${j.done_note ? `<div class="mut">📝 ${esc(j.done_note)}</div>` : ''}</div>`;
     const toi = mine || j.done_by === S.me.id;
     if (toi && !ql && j.late) body += j.xin_mien ? `<div class="note">🙏 Đã xin bỏ trễ: "${esc(j.xin_mien)}" · ${j.xin_kq === 'ok' ? '<b class="ok-t">QL đã đồng ý</b>' : j.xin_kq === 'no' ? '<b class="low-t">QL không đồng ý</b>' : 'chờ quản lý duyệt'}</div>`
       : `<div class="xin"><textarea id="xly" rows="2" placeholder="Lý do nộp trễ (vd: kẹt khách, hàng về muộn…)"></textarea><button class="btn ghost wide" id="xin">🙏 Xin bỏ trễ</button></div>`;
     // 🔁 NV tự báo cáo lại: khi AI / QL báo bất thường, hoặc trong 60 phút sau khi nộp (nộp nhầm)
-    const canBL = toi && !ql && (j.ai_status === 'bad' || j.ai_status === 'ql_sai' || (j.done_at && Date.now() - new Date(j.done_at).getTime() < 3600e3));
+    const canBL = toi && !ql && !laNhaMoi(j) && (j.ai_status === 'bad' || j.ai_status === 'ql_sai' || (j.done_at && Date.now() - new Date(j.done_at).getTime() < 3600e3));
     if (canBL) body += `<div class="bl"><button class="btn wide bl-b" id="bl">🔁 Báo cáo lại · hạn 60 phút</button>
       <small>${j.ai_status === 'bad' || j.ai_status === 'ql_sai' ? 'Sửa đúng chỗ bị báo rồi nộp lại.' : 'Nộp nhầm ảnh / ghi chú? Bấm để nộp lại.'} Việc mở lại ngay, hạn nộp ${hm60()}. Quá hạn chưa nộp sẽ tính trễ.</small></div>`;
-    else if (mine && !ql) body += `<p class="mut c">Đã quá 60 phút sau khi nộp. Cần nộp lại thì báo quản lý mở lại.</p>`;
+    else if (mine && !ql && !laNhaMoi(j)) body += `<p class="mut c">Đã quá 60 phút sau khi nộp. Cần nộp lại thì báo quản lý mở lại.</p>`;
   } else if (j.status === 'off') {
     body += `<div class="note">Việc này đã được miễn (${esc(j.off_reason || '')}).</div>`;
   } else if (st.k === 'wait' && !ql) {
     body += `<div class="note">🔒 Chưa tới giờ nộp. Mở lúc ${vnHM(j.open_at)}.</div>`;
-  } else if (mine || ql) {
+  } else if ((mine || ql) && !laNhaMoi(j)) {
     if (j.proof === 'photo') body += `<label class="pick">📷 Chụp hoặc chọn ${j.cat === 'roadshow' ? 'ảnh / clip ngắn' : 'ảnh'} <small>Từ ${minAnh(j)} đến ${j.max_photos} ${j.cat === 'roadshow' ? 'ảnh hoặc clip ≤ 5 giây' : 'ảnh'}${j.cat === 'vesinh' && minAnh(j) > 1 ? ' · mỗi khu ít nhất 1 ảnh' : ''}</small>
         <input type="file" accept="image/*${j.cat === 'roadshow' ? ',video/*' : ''}" multiple hidden></label><div class="thumbs" id="pv"></div>`;
     body += `<textarea id="jn" rows="2" placeholder="Ghi chú (không bắt buộc)"></textarea>
@@ -172,7 +177,7 @@ function manageButtons(j, sh, after) {
   box.innerHTML = `<div class="sec-t">Quản lý</div>${j.status === 'done' ? '<button class="btn yc-b wide" data-a="yc">✍️ Yêu cầu · nhận xét chỗ sai</button>' : ''}<div class="row3">
     ${j.ai_status === 'bad' || j.ai_status === 'ql_sai' ? '<button class="btn" data-a="aiok">✅ Báo cáo đúng (AI học)</button>' : ''}
     ${j.status !== 'off' ? '<button class="btn ghost" data-a="off">🚫 Huỷ / Miễn</button>' : '<button class="btn ghost" data-a="reopen">↩️ Bỏ miễn</button>'}
-    ${j.status === 'done' ? `<button class="btn ghost" data-a="reopen">${j.ai_status === 'bad' ? '↩️ Bắt nộp lại' : '↩️ Mở lại'}</button>` : '<button class="btn ghost" data-a="due">⏰ Đổi hạn</button>'}
+    ${j.status === 'done' ? `<button class="btn ghost" data-a="reopen">${j.ai_status === 'bad' ? '↩️ Bắt nộp lại' : '↩️ Mở lại'}</button>` : laNhaMoi(j) ? '' : '<button class="btn ghost" data-a="due">⏰ Đổi hạn</button>'}
     <button class="btn ghost danger" data-a="del">🗑️ Xoá</button></div>`;
   sh.el.appendChild(box);
   box.addEventListener('click', async e => {
