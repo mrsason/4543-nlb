@@ -7,8 +7,8 @@ import * as G from '../baogia.js';
 const LS = 'dmx4543-baogia', LK = 'dmx4543-baogia-kh';
 const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* đầy bộ nhớ: bỏ qua */ } };
-const RONG = () => ({ items: [], mode: null, cust: { n: '', t: '', a: '' }, warn: [], notes: [] });
-const MAU = () => ({ mau: true, mode: 'total', warn: [], notes: [], cust: { n: 'CÔNG TY TNHH KHÁCH HÀNG MẪU', t: '0100000000', a: 'Khu công nghiệp Hòa Khánh, Phường Liên Chiểu, TP Đà Nẵng' },
+const RONG = () => ({ items: [], mode: null, vat: 'gom', cust: { n: '', t: '', a: '' }, warn: [], notes: [] });
+const MAU = () => ({ mau: true, mode: 'total', vat: 'gom', warn: [], notes: [], cust: { n: 'CÔNG TY TNHH KHÁCH HÀNG MẪU', t: '0100000000', a: 'Khu công nghiệp Hòa Khánh, Phường Liên Chiểu, TP Đà Nẵng' },
   items: [{ n: 'Google Tivi 4K 55 inch (mẫu)', q: 1, p: 8500000, g: 'Máy hút bụi' }, { n: 'Nồi cơm điện tử 1.5 lít (mẫu)', q: 2, p: 3900000, g: 'Bếp điện từ đơn (2 cái)' }, { n: 'Tai nghe Bluetooth chụp tai (mẫu)', q: 3, p: 1650000, g: '' }] });
 /* Thông tin bên bán: phần riêng (điện thoại, tài khoản, người liên hệ) lấy từ Cài đặt máy chủ settings.BAO_GIA, không để trong mã nguồn */
 const CFG = () => ({ ten: 'CHI NHÁNH CÔNG TY CỔ PHẦN ĐẦU TƯ ĐIỆN MÁY XANH', dt: '', mst: '0303217354', lh: 'BP Quản lý', tk: '', nh: '',
@@ -38,7 +38,7 @@ function ve() {
   </div></section>
   ${co ? `<section class="card"><div class="band p"><span>2 · Kiểm tra lại · ${co} món</span><button class="bg-ht" id="bg-ht" hidden>↶ Hoàn tác</button></div><div class="cb">
     ${B.mau ? '<p class="bg-note">Đang hiện 3 món mẫu, tự thay khi nhập file.</p>' : ''}
-    <div id="bg-mode"></div>
+    <div id="bg-mode"></div><div id="bg-vat"></div>
     ${B.notes.length ? `<details class="bg-gc"><summary>💬 File có ${B.notes.length} ghi chú của khách / shop</summary>${B.notes.map(n => `<div><b>${esc(n.sp || 'Ô ' + n.o)}</b>${esc(n.t)}</div>`).join('')}</details>` : ''}
     <div id="bg-w"></div></div>
     <div class="bg-ls">${B.items.map(mon).join('')}</div>
@@ -50,7 +50,7 @@ function ve() {
     <label class="fld">Mã số thuế<input id="bg-ct" data-c="t" inputmode="numeric" autocomplete="off" value="${esc(B.cust.t)}"></label>
     <label class="fld">Địa chỉ<textarea id="bg-ca" data-c="a" rows="1">${esc(B.cust.a)}</textarea></label></div></section>
   ${co ? `<section class="card pp-proof"><div class="band g"><span>4 · Xem trước</span><small>Bấm để phóng to</small></div><button class="bg-pv" id="bg-pv" aria-label="Phóng to báo giá"><span class="bg-a4"></span></button></section>` : ''}
-  ${isQL() ? `<details class="card bg-cf"${CFG().dt ? '' : ' open'}><summary>⚙️ Thông tin in trên báo giá</summary><div class="cb"><p class="mut sm">Chỉ quản lý sửa được. Lưu xong áp dụng cho mọi tài khoản.</p>
+  ${isQL() ? `<details class="card bg-cf"${CFG().dt ? '' : ' open'}><summary>⚙️ Thông tin in trên báo giá</summary><div class="cb"><p class="mut sm">Chỉ quản lý sửa được. Lưu xong áp dụng cho mọi tài khoản. Chữ về VAT ở Điều khoản 1 tự đổi theo lựa chọn khi lập báo giá.</p>
     ${O.map(([k, l]) => `<label class="fld">${l}<input data-cf="${k}" value="${esc(CFG()[k])}"></label>`).join('')}<button class="btn wide" id="bg-cfl">Lưu thông tin</button></div></details>` : ''}
   <div id="bg-kq"></div>
   ${co ? '<div class="bg-bar" id="bg-bar"></div>' : ''}
@@ -74,13 +74,16 @@ function capNhat() {
     <button data-md="unit" aria-pressed="${B.mode === 'unit'}"><b>Giá 1 cái</b>${x ? `<small>${x.q} cái thành ${G.tien(x.p * x.q)}đ</small>` : ''}</button>
     <button data-md="total" aria-pressed="${B.mode === 'total'}"><b>Giá tổng</b>${x ? `<small>mỗi cái ${G.tien(x.p / x.q)}đ</small>` : ''}</button></div>
     ${x ? `<small class="mut">Ví dụ: ${esc(x.n)}, số lượng ${x.q}, giá ghi ${G.tien(x.p)}đ</small>` : ''}</div>`;
+  const so = biet && Number.isFinite(G.tong(B)), vat = (k, t, n) => `<button data-vat="${k}" aria-pressed="${G.chuaVat(B) === (k === 'chua')}"><b>${t}</b><small>${n}</small></button>`;
+  q('#bg-vat').innerHTML = `<div class="bg-md"><b>Giá đang ghi có VAT ${G.VAT}% chưa?</b><div class="bg-2">
+    ${vat('gom', 'Đã gồm VAT', 'Giữ nguyên tổng tiền')}${vat('chua', 'Chưa gồm VAT', `Cộng thêm ${so ? G.tien(G.thue({ ...B, vat: 'chua' })) + 'đ' : G.VAT + '%'} thuế`)}</div></div>`;
   q('#bg-w').innerHTML = [...(B.warn || []), ...w].map(t => `<p class="bg-wn">${esc(t)}</p>`).join('');
   V.querySelectorAll('.bg-it').forEach((d, k) => { const i = B.items[k], ok = G.dung.q(i) && G.dung.p(i);
     d.querySelector('.bg-lb').textContent = B.mode === 'total' && i.q > 1 ? `Giá tổng ${i.q} cái` : !biet && i.q > 1 ? 'Giá' : 'Giá 1 cái';
     d.querySelector('[data-k=q]').classList.toggle('loi', !G.dung.q(i)); d.querySelector('[data-k=p]').classList.toggle('loi', !G.dung.p(i)); d.querySelector('[data-k=n]').classList.toggle('loi', !G.clean(i.n));
     d.querySelector('.bg-tt').textContent = ok && biet && i.q > 1 ? `${i.q} × ${G.tien(G.donGia(B, i))}đ = ${G.tien(G.thanhTien(B, i))}đ` : ''; });
   q('#bg-pv .bg-a4').innerHTML = to(biet); tiLe(q('#bg-pv'));
-  q('#bg-bar').innerHTML = `<div><small>${biet && !e.length ? `${B.items.reduce((a, i) => a + i.q, 0)} sản phẩm · Tổng cộng` : biet ? 'Tạm tính' : 'Tổng cộng'}</small><b>${biet && Number.isFinite(G.tong(B)) ? G.tien(G.tong(B)) + 'đ' : '…'}</b></div>
+  q('#bg-bar').innerHTML = `<div><small>${biet && !e.length ? `${B.items.reduce((a, i) => a + i.q, 0)} sản phẩm · Gồm VAT` : biet ? 'Tạm tính' : 'Tổng cộng'}</small><b>${so ? G.tien(G.tongCong(B)) + 'đ' : '…'}</b></div>
     ${e.length ? `<button class="btn bg-loi" data-toi="${esc(e[0].s)}"><span>${esc(e[0].t)}</span>${e.length > 1 ? `<small>và ${e.length - 1} chỗ nữa</small>` : ''}</button>` : `<button class="btn ghost" data-x="xlsx">Excel</button><button class="btn" data-x="pdf">Xuất PDF</button>`}`;
   if (!KQ) q('#bg-kq').innerHTML = '';
 }
@@ -91,7 +94,7 @@ function to(biet) {
   <span class="bgb w">Kính gửi Quý khách:</span><span class="kh"><i>Đơn vị:</i><b>${esc(k.n)}</b><i>Ngày báo giá:</i><i>Địa chỉ:</i><b>${esc(k.a)}</b><i>Hiệu lực đến:</i><i>Mã số thuế:</i><b>${esc(k.t)}</b></span>
   <span class="r bgh"><b>STT</b><b>TÊN SẢN PHẨM</b><b>SỐ LƯỢNG</b><b>ĐƠN GIÁ (VNĐ)</b><b>THÀNH TIỀN (VNĐ)</b></span>
   ${B.items.map((i, n) => `<span class="r${pic ? ' p' : ''}"><b>${n + 1}</b><b class="n">${pic ? `<span class="im">${i.img ? `<img src="${i.img.d}" alt="">` : ''}</span>` : ''}<span>${esc(i.n)}${i.g ? `<em>Quà tặng: ${esc(i.g)}</em>` : ''}</span></b><b>${Number.isFinite(i.q) ? i.q : ''}</b><b>${m(G.donGia(B, i))}</b><b class="e">${m(G.thanhTien(B, i))}</b></span>`).join('')}
-  <span class="r tg"><b>TỔNG CỘNG:</b><b class="e">${m(G.tong(B))}</b></span><span class="bgb">Các điều khoản lưu ý:</span><span class="dk">${[1, 2, 3, 4].map(n => `${n}. ${esc(c['dk' + n])}`).join('<br>')}</span>
+  ${G.dongTong(B).map(([l, x]) => `<span class="r tg"><b>${l}</b><b class="e">${m(x)}</b></span>`).join('')}<span class="bgb">Các điều khoản lưu ý:</span><span class="dk">${G.dieuKhoan(B, c).map((d, n) => `${n + 1}. ${esc(d)}`).join('<br>')}</span>
   <span class="lh">Nếu quý khách cần hỗ trợ thêm thông tin, vui lòng liên hệ với ${esc(c.lh)}<br>Số điện thoại: ${esc(c.dt)}<br>Số tài khoản Công Ty Cổ Phần Đầu Tư Điện Máy Xanh: ${esc(c.tk)}<br>Ngân hàng: ${esc(c.nh)}</span>
   <span class="lh"><b><em>Cảm ơn Quý Khách đã cộng tác với Điện Máy Xanh.</em></b><br>Đại diện cửa hàng ký đóng dấu:</span></span>`;
 }
@@ -100,7 +103,7 @@ addEventListener('resize', () => V?.isConnected && tiLe(V.querySelector('#bg-pv'
 
 /* ---------------- nhập ---------------- */
 function nhan(r, tu) { nho(); const kh = B.mau ? RONG().cust : B.cust;
-  B = { items: r.items.map(({ row, ...x }) => x), mode: r.mode, cust: kh, warn: r.warn, notes: r.notes }; ve(); toast(`Đã đọc ${B.items.length} món từ ${tu}`, 'ok');
+  B = { items: r.items.map(({ row, ...x }) => x), mode: r.mode, vat: B.vat, cust: kh, warn: r.warn, notes: r.notes }; ve(); toast(`Đã đọc ${B.items.length} món từ ${tu}`, 'ok');
   q('#bg-mode').closest('.card').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
 async function docF(f) { if (!f) return; const p = q('#bg-drop'); if (p) p.firstChild.textContent = '⏳ Đang đọc file…';
   try { nhan(await G.docFile(f), 'file'); } catch (e) { toast(errMsg(e), 'err'); if (p?.isConnected) p.firstChild.textContent = '📄 Chọn file Excel'; } }
@@ -129,6 +132,7 @@ function bind(v) {
     if (T('#bg-dua')) { try { return nhan(G.docChu(q('#bg-t').value), 'chữ dán'); } catch (x) { return toast(q('#bg-t').value.trim() ? errMsg(x) : 'Chưa dán nội dung', 'err'); } }
     if (T('#bg-tai')) { try { return ketQua(new File([await G.fileMau()], 'Mau_nhap_san_pham.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); } catch (x) { return toast(errMsg(x), 'err'); } }
     if (t = T('[data-md]')) { nho(); B.mode = t.dataset.md; return capNhat(); }
+    if (t = T('[data-vat]')) { nho(); B.vat = t.dataset.vat; return capNhat(); }
     if (T('#bg-ht')) { B = HIST.pop(); KQ = null; ve(); return toast('Đã hoàn tác'); }
     if (T('#bg-them')) { nho(); B.mau = false; B.items.push({ n: '', q: 1, p: NaN, g: '' }); ve(); return q('.bg-it:last-child [data-k=n]').focus(); }
     if (T('#bg-moi')) { if (await confirmBox('Xoá danh sách và khách đang nhập để làm báo giá mới?', 'Làm mới')) { nho(); B = RONG(); put(LS + '|' + S.me.id, B); ve(); scrollTo(0, 0); } return; }

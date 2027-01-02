@@ -129,8 +129,16 @@ export function parseCust(t){
 }
 
 
-/* ---------- tính và kiểm. B = {items:[{n,q,p,g,img}], mode:'unit'|'total'|null, cust:{n,t,a}} ---------- */
+/* ---------- tính và kiểm. B = {items:[{n,q,p,g,img}], mode:'unit'|'total'|null, vat:'gom'|'chua', cust:{n,t,a}} ---------- */
 export const donGia=(B,i)=>B.mode==='total'?i.p/i.q:i.p,thanhTien=(B,i)=>B.mode==='total'?i.p:i.p*i.q,tong=B=>B.items.reduce((a,i)=>a+thanhTien(B,i),0);
+/* VAT: 'gom' = giá nhập đã có thuế, tổng giữ nguyên; 'chua' = giá nhập chưa thuế, cộng thêm dòng thuế. Bản nháp cũ không có vat thì tính là 'gom' */
+export const VAT=10,chuaVat=B=>B.vat==='chua',thue=B=>chuaVat(B)?Math.round(tong(B)*VAT/100):0,tongCong=B=>tong(B)+thue(B);
+export const dongTong=B=>chuaVat(B)?[['CỘNG TIỀN HÀNG (CHƯA GỒM VAT):',tong(B)],[`THUẾ VAT ${VAT}%:`,thue(B)],[`TỔNG CỘNG (ĐÃ GỒM VAT ${VAT}%):`,tongCong(B)]]:[[`TỔNG CỘNG (ĐÃ GỒM VAT ${VAT}%):`,tong(B)]];
+export function dieuKhoan(B,cfg){ // điều khoản 1 luôn nói đúng lựa chọn VAT, kể cả khi quản lý sửa câu chữ
+  const c=`${chuaVat(B)?'chưa':'đã'} bao gồm VAT ${VAT}%`,s=clean(cfg.dk1).normalize('NFC'),re=/(đã|chưa)\s+(bao\s+)?gồm\s+(thuế\s+)?(VAT|GTGT)(\s*\(?\d+\s*%\)?)?/i;
+  const d=re.test(s)?s.replace(re,c):`Giá trên ${c}${s?'. '+s:''}`;
+  return[chuaVat(B)?d.replace(/^Giá trên/i,'Đơn giá trên'):d,cfg.dk2,cfg.dk3,cfg.dk4];
+}
 export const dung={q:i=>Number.isInteger(i.q)&&i.q>0,p:i=>Number.isFinite(i.p)&&i.p>0};
 export function kiem(B){ // e: lỗi phải sửa (kèm chỗ cần sửa), w: nhắc xem lại
   const e=[],w=[],E=(t,s)=>e.push({t,s});
@@ -155,7 +163,7 @@ export async function fileMau(){
   return new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 export async function taoExcel(B,cfg){
-  await lib('ExcelJS');const LOGO=await logo();
+  await lib('ExcelJS');const LOGO=await logo(),dk=dieuKhoan(B,cfg);
   const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Báo giá',{views:[{showGridLines:false}]});wb.creator='Điện Máy Xanh 251 Nguyễn Lương Bằng';
   ws.columns=[2.84,16,110,14.4,22.4,26].map(width=>({width}));
   const N=B.items.length,F=(o={})=>({name:'Times New Roman',size:15,color:{argb:'FF000000'},...o}),T={style:'thin',color:{argb:'FF000000'}},box={top:T,left:T,bottom:T,right:T},blk={type:'pattern',pattern:'solid',fgColor:{argb:'FF000000'}},W={argb:'FFFFFFFF'};
@@ -172,15 +180,16 @@ export async function taoExcel(B,cfg){
     put('D'+r,i.q,{bold:true},{horizontal:'center'});put('E'+r,donGia(B,i),{bold:true},{horizontal:'center'}).numFmt='#,##0';put('F'+r,{formula:`D${r}*E${r}`,result:thanhTien(B,i)},{bold:true},{horizontal:'right',indent:1}).numFmt='#,##0';
     for(const c of'BCDEF')ws.getCell(c+r).border=box;
     if(i.img){const z=Math.min(100/i.img.w,78/i.img.h),w=i.img.w*z|0,h=i.img.h*z|0;ws.addImage(wb.addImage({base64:i.img.d,extension:'jpeg'}),{tl:{nativeCol:2,nativeColOff:(8+(100-w>>1))*9525,nativeRow:r-1,nativeRowOff:(88-h>>1)*9525},ext:{width:w,height:h}})}});
-  let r=11+N;ws.mergeCells(`B${r}:E${r}`);put('B'+r,'TỔNG CỘNG:',{bold:true},{horizontal:'left'});put('F'+r,{formula:`SUM(F11:F${r-1})`,result:tong(B)},{bold:true},{horizontal:'right',indent:1}).numFmt='#,##0';for(const c of'BCDEF')ws.getCell(c+r).border=box;ht(r,40);
-  r++;put('B'+r,'Các điều khoản lưu ý:',{bold:true,color:W});for(const c of'BCDEF')ws.getCell(c+r).fill=blk;ht(r,20);
-  for(let n=1;n<5;n++){r++;put('B'+r,`${n}. ${cfg['dk'+n]}`);ht(r,21);ws.getCell('B'+r).border={left:T,...(n===4&&{bottom:T})};if(n===4)for(const c of'CDE')ws.getCell(c+r).border={bottom:T};ws.getCell('F'+r).border={right:T,...(n===4&&{bottom:T})}}
+  let r=11+N;const r0=r,ct=[`SUM(F11:F${r0-1})`,`ROUND(F${r0}*${VAT}%,0)`,`F${r0}+F${r0+1}`];
+  dongTong(B).forEach(([l,v],i,a)=>{ws.mergeCells(`B${r}:E${r}`);put('B'+r,l,{bold:true},{horizontal:'left'});put('F'+r,{formula:ct[i],result:v},{bold:true},{horizontal:'right',indent:1}).numFmt='#,##0';for(const c of'BCDEF')ws.getCell(c+r).border=box;ht(r,i===a.length-1?40:28);r++});
+  put('B'+r,'Các điều khoản lưu ý:',{bold:true,color:W});for(const c of'BCDEF')ws.getCell(c+r).fill=blk;ht(r,20);
+  for(let n=1;n<5;n++){r++;put('B'+r,`${n}. ${dk[n-1]}`);ht(r,21);ws.getCell('B'+r).border={left:T,...(n===4&&{bottom:T})};if(n===4)for(const c of'CDE')ws.getCell(c+r).border={bottom:T};ws.getCell('F'+r).border={right:T,...(n===4&&{bottom:T})}}
   r+=2;for(const [t,f] of [['Nếu quý khách cần hỗ trợ thêm thông tin, vui lòng liên hệ với '+cfg.lh],['Số điện thoại: '+cfg.dt],['Số tài khoản Công Ty Cổ Phần Đầu Tư Điện Máy Xanh: '+cfg.tk],['Ngân hàng: '+cfg.nh],[''],['Cảm ơn Quý Khách đã cộng tác với Điện Máy Xanh.',{bold:true,italic:true}],['Đại diện cửa hàng ký đóng dấu:']]){put('B'+r,t,f);ht(r,21);r++}
   ws.pageSetup={paperSize:9,orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:N>16?0:1,horizontalCentered:true,printArea:`B1:F${r+3}`,printTitlesRow:'10:10',margins:{left:.4,right:.4,top:.4,bottom:.4,header:.2,footer:.2}};
   return new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 export async function taoPdf(B,cfg){
-  await lib('jspdf');const LOGO=await logo(),{FONTS}=await import('./vendor/baogia-font.js');
+  await lib('jspdf');const LOGO=await logo(),{FONTS}=await import('./vendor/baogia-font.js'),dk=dieuKhoan(B,cfg),DT=dongTong(B);
   const d=new jspdf.jsPDF({unit:'mm',format:'a4',compress:true});
   for(const [s,k] of [['normal','Regular'],['bold','Bold'],['italic','Italic'],['bolditalic','BoldItalic']]){d.addFileToVFS(k+'.ttf',FONTS[k]);d.addFont(k+'.ttf','S',s)}
   d.setProperties({title:'Báo giá - '+B.cust.n});d.setLineWidth(.2);
@@ -198,10 +207,10 @@ export async function taoPdf(B,cfg){
     if(i.img){const z=Math.min(15.5/i.img.w,(12.6-1.2)/i.img.h),w=i.img.w*z,g=i.img.h*z;d.addImage(i.img.d,'JPEG',X[1]+1.5+(16-w)/2,y+(h-g)/2,w,g)}
     let q=y+(h-th)/2+3;a.forEach(s=>{t(s,x0,q,{f:'bold'});q+=4});b.forEach(s=>{t(s,x0,q,{f:'italic',z:9});q+=4});
     const m=y+h/2+1.1;t(String(k+1),17.5,m,{f:'bold',a:'center'});t(String(i.q),140.5,m,{f:'bold',a:'center'});t(fmt(donGia(B,i)),160.5,m,{f:'bold',a:'center'});t(fmt(thanhTien(B,i)),R-2,m,{f:'bold',a:'right'});y+=h});
-  if(y+75>290){d.addPage();y=14}
-  d.rect(L,y,X[4]-L,8);d.rect(X[4],y,R-X[4],8);t('TỔNG CỘNG:',L+1,y+5.2,{f:'bold'});t(fmt(tong(B)),R-2,y+5.2,{f:'bold',a:'right'});y+=8;
+  if(y+67+8*DT.length>290){d.addPage();y=14}
+  for(const [l,v] of DT){d.rect(L,y,X[4]-L,8);d.rect(X[4],y,R-X[4],8);t(l,L+1,y+5.2,{f:'bold'});t(fmt(v),R-2,y+5.2,{f:'bold',a:'right'});y+=8}
   d.setFillColor(0);d.rect(L,y,R-L,4.6,'F');t('Các điều khoản lưu ý:',L+1,y+3.4,{f:'bold',c:255});y+=4.6;const y1=y;
-  for(let n=1;n<5;n++)for(const s of wrap(`${n}. ${cfg['dk'+n]}`,R-L-3,'normal')){y+=4.2;t(s,L+1,y-.8)}
+  for(let n=1;n<5;n++)for(const s of wrap(`${n}. ${dk[n-1]}`,R-L-3,'normal')){y+=4.2;t(s,L+1,y-.8)}
   y+=.8;d.rect(L,y1,R-L,y-y1);y+=6;
   for(const s of ['Nếu quý khách cần hỗ trợ thêm thông tin, vui lòng liên hệ với '+cfg.lh,'Số điện thoại: '+cfg.dt,'Số tài khoản Công Ty Cổ Phần Đầu Tư Điện Máy Xanh: '+cfg.tk,'Ngân hàng: '+cfg.nh]){t(s,L,y);y+=4.4}
   y+=4;t('Cảm ơn Quý Khách đã cộng tác với Điện Máy Xanh.',L,y,{f:'bolditalic'});t('Đại diện cửa hàng ký đóng dấu:',L,y+4.4);
